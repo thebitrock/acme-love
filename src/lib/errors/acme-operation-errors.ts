@@ -155,6 +155,22 @@ export class NonceError extends AcmeOperationError {
 }
 
 /**
+ * Errors related to the ACME directory
+ */
+export class DirectoryError extends AcmeOperationError {
+  public readonly code = 'DIRECTORY_ERROR';
+  public readonly type = 'directory';
+
+  /** The directory response is not a JSON object with the required URLs (RFC 8555 §7.1.1). */
+  public static invalid(directoryUrl: string, missing: string[]): DirectoryError {
+    return new DirectoryError(
+      `Invalid ACME directory at ${directoryUrl}: missing ${missing.join(', ')}`,
+      { directoryUrl, missing },
+    );
+  }
+}
+
+/**
  * Errors related to account operations
  */
 export class AccountError extends AcmeOperationError {
@@ -178,7 +194,7 @@ export class AccountError extends AcmeOperationError {
  * Union type for all ACME operation errors
  */
 export type AcmeOperationErrorType =
-  AuthorizationError | ChallengeError | OrderError | AccountError | NonceError;
+  AuthorizationError | ChallengeError | OrderError | AccountError | NonceError | DirectoryError;
 
 /**
  * Type guards for error type checking
@@ -193,6 +209,10 @@ export function isChallengeError(error: unknown): error is ChallengeError {
 
 export function isOrderError(error: unknown): error is OrderError {
   return error instanceof OrderError;
+}
+
+export function isDirectoryError(error: unknown): error is DirectoryError {
+  return error instanceof DirectoryError;
 }
 
 export function isAccountError(error: unknown): error is AccountError {
