@@ -121,6 +121,10 @@ export class OrderError extends AcmeOperationError {
     );
   }
 
+  public static invalidOrderUrl(orderUrl: string): OrderError {
+    return new OrderError(`Invalid order URL in Location header: "${orderUrl}"`, { orderUrl });
+  }
+
   public static noOrderUrl(): OrderError {
     return new OrderError('Order does not have order URL', { missing: 'url' });
   }
@@ -186,6 +190,12 @@ export class AccountError extends AcmeOperationError {
   public static noAccountUrl(): AccountError {
     return new AccountError('No account URL in registration response', {
       missing: 'location_header',
+    });
+  }
+
+  public static invalidAccountUrl(accountUrl: string): AccountError {
+    return new AccountError(`Invalid account URL in Location header: "${accountUrl}"`, {
+      accountUrl,
     });
   }
 }

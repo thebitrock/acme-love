@@ -16,6 +16,8 @@ npm run build:prod      # Production build: src/ only, emits to dist/ (this is w
 npm test                # Unit tests (excludes stress/ and e2e/)
 npm run test:unit       # __tests__/unit/ only
 npm run test:coverage   # Unit tests with coverage report
+scripts/pebble.sh up && PEBBLE_DIRECTORY=https://localhost:14000/dir npm run test:pebble
+                        # Integration tests against a local Pebble CA (Docker; runs in CI)
 npm run test:e2e        # E2E against Let's Encrypt staging (network; skipped in CI unless ACME_E2E_ENABLED=1)
 npm run lint:check      # ESLint
 npm run lint:arch       # dependency-cruiser layer rules
@@ -140,13 +142,14 @@ Tests in `__tests__/` are exempt.
 
 ### Branded types
 
-`src/lib/types/branded.ts` defines `AccountUrl`, `Nonce`, `Base64UrlString`, `PemString`, `ChallengeToken`, `DirectoryUrl` with `asAccountUrl()`, `asNonce()`, etc. Use them in new or changed signatures, and brand values at trust boundaries (after validation, after parsing a server response) with the helper functions, never with a direct cast. Existing core signatures still use plain `string`; migrating them is issue #29.
+`src/lib/types/branded.ts` defines `AccountUrl`, `Nonce`, `Base64UrlString`, `PemString`, `ChallengeToken`, `DirectoryUrl` with `asAccountUrl()`, `asNonce()`, etc. Use them in new or changed signatures, and brand values at trust boundaries (after validation, after parsing a server response) with the helper functions, never with a direct cast. Existing core signatures still use plain `string`; migrating them is issue #82.
 
 ## Tests
 
 - New unit tests go in `__tests__/unit/<module>.test.ts`. Files directly under `__tests__/` are older suites.
 - Import test globals from `@jest/globals`.
 - `npm test` must stay offline and deterministic. Anything that calls a real CA belongs in `__tests__/e2e/` or `__tests__/stress/`.
+- Full protocol flows against a real ACME server go in `__tests__/pebble/` (Pebble + challtestsrv from `scripts/pebble.sh`). Host ports are overridable with `PEBBLE_PORT`, `PEBBLE_EAB_PORT`, `CHALLTESTSRV_PORT` (and the matching `PEBBLE_DIRECTORY`, `PEBBLE_EAB_DIRECTORY`, `CHALLTESTSRV_URL`).
 - Use the Let's Encrypt **staging** directory for manual runs. Never point tests or examples at a production directory.
 - Fake timers or injected delays for polling code; do not add real multi-second sleeps to unit tests.
 

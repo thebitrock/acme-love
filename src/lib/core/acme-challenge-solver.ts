@@ -21,16 +21,51 @@ import {
   CHALLENGE_TYPE,
 } from '../types/status.js';
 import { createErrorFromProblem } from '../errors/factory.js';
+import { expectStatus, postAsGet } from './response.js';
 import { debugChallenge } from '../utils/debug.js';
 import { AuthorizationError, ChallengeError } from '../errors/acme-operation-errors.js';
 import type { AcmeRequestSigner } from './acme-request-signer.js';
-import type { AcmeOrderManager } from './acme-order-manager.js';
+import type { AcmeOrderManager, WaitOrderOptions } from './acme-order-manager.js';
 
 /** Challenge preparation data passed to user callbacks */
 export interface ChallengePreparation {
   target: string;
   value: string;
   additional?: Record<string, unknown>;
+}
+
+/** Options shared by {@link AcmeChallengeSolver.solveDns01} and `solveHttp01` */
+export interface SolveChallengeOptions {
+  /** Wait until the published record or file is visible to the CA */
+  waitFor: (preparation: ChallengePreparation) => Promise<void>;
+  /**
+   * Remove the record or file. Called for every published challenge once the
+   * order is ready or the solve failed. A failing cleanup is logged
+   * (`DEBUG=acme-love:challenge`) and does not hide the solve result.
+   */
+  cleanup?: (preparation: ChallengePreparation) => Promise<void>;
+  /**
+   * Publish every challenge first, then wait for each, then respond to each,
+   * so propagation is waited for once instead of once per name. Default
+   * `false`: set → wait → respond per authorization. With `true`, the
+   * callback must keep earlier values: a wildcard and its base name share
+   * one `_acme-challenge` TXT name.
+   */
+  setAllFirst?: boolean;
+  /** Polling of the order after the challenges were answered */
+  poll?: WaitOrderOptions;
+}
+
+/** Options for {@link AcmeChallengeSolver.solveDns01} */
+export interface SolveDns01Options extends SolveChallengeOptions {
+  /** Publish the `_acme-challenge` TXT record (`target`) with `value` */
+  setDns: (preparation: ChallengePreparation) => Promise<void>;
+}
+
+/** Options for {@link AcmeChallengeSolver.solveHttp01} */
+export interface SolveHttp01Options extends SolveChallengeOptions {
+  /** Serve `value` at the `target` URL (`/.well-known/acme-challenge/<token>`) */
+  setHttp: (preparation: ChallengePreparation) => Promise<void>;
 }
 
 /**
@@ -53,6 +88,22 @@ function throwIfChallengeErrors(authz: AcmeAuthorization): void {
       throw ChallengeError.invalidWithoutDetail(challenge.type);
     }
   }
+}
+
+/**
+ * Run `cleanup` for every published challenge. Failures are logged, not
+ * thrown: a leftover record must not replace the result of the solve.
+ */
+async function cleanupAll(
+  published: ChallengePreparation[],
+  cleanup: (preparation: ChallengePreparation) => Promise<void>,
+): Promise<void> {
+  const results = await Promise.allSettled(published.map((preparation) => cleanup(preparation)));
+  results.forEach((result, i) => {
+    if (result.status === 'rejected') {
+      debugChallenge('cleanup failed for %s: %s', published[i]?.target, String(result.reason));
+    }
+  });
 }
 
 /**
@@ -87,13 +138,7 @@ export class AcmeChallengeSolver {
   }
 
   private async defaultGetAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
-    const response = await this.signer.signedPost(authzUrl, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeAuthorization;
+    return postAsGet<AcmeAuthorization>(this.signer, authzUrl);
   }
 
   /**
@@ -103,13 +148,7 @@ export class AcmeChallengeSolver {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5.1
    */
   public async getChallenge(challengeUrl: string): Promise<AcmeChallenge> {
-    const response = await this.signer.signedPost(challengeUrl, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeChallenge;
+    return postAsGet<AcmeChallenge>(this.signer, challengeUrl);
   }
 
   /**
@@ -119,30 +158,17 @@ export class AcmeChallengeSolver {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5.1
    */
   public async acceptChallenge(challengeUrl: string): Promise<AcmeChallenge> {
-    const response = await this.signer.signedPost(challengeUrl, {});
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeChallenge;
+    return expectStatus(await this.signer.signedPost(challengeUrl, {})).body as AcmeChallenge;
   }
 
   /**
    * Solve DNS-01 challenge for all authorizations in an order
    *
    * @param order - Order object containing authorizations to validate
-   * @param opts.setDns - Callback to provision DNS TXT records
-   * @param opts.waitFor - Callback to wait for DNS propagation
+   * @param opts - See {@link SolveDns01Options}
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-8.4
    */
-  public async solveDns01(
-    order: AcmeOrder,
-    opts: {
-      waitFor: (preparation: ChallengePreparation) => Promise<void>;
-      setDns: (preparation: ChallengePreparation) => Promise<void>;
-    },
-  ): Promise<AcmeOrder> {
+  public async solveDns01(order: AcmeOrder, opts: SolveDns01Options): Promise<AcmeOrder> {
     return this.solveChallenge(order, {
       challengeType: CHALLENGE_TYPE.DNS_01,
       prepareChallenge: async (
@@ -155,8 +181,8 @@ export class AcmeChallengeSolver {
         const fqdn = `_acme-challenge.${authorization.identifier.value}`;
         return { target: fqdn, value: txtValue };
       },
+      ...opts,
       setChallenge: opts.setDns,
-      waitFor: opts.waitFor,
     });
   }
 
@@ -168,13 +194,7 @@ export class AcmeChallengeSolver {
    * @param opts.waitFor - Callback to wait for HTTP server setup
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-8.3
    */
-  public async solveHttp01(
-    order: AcmeOrder,
-    opts: {
-      waitFor: (preparation: ChallengePreparation) => Promise<void>;
-      setHttp: (preparation: ChallengePreparation) => Promise<void>;
-    },
-  ): Promise<AcmeOrder> {
+  public async solveHttp01(order: AcmeOrder, opts: SolveHttp01Options): Promise<AcmeOrder> {
     return this.solveChallenge(order, {
       challengeType: CHALLENGE_TYPE.HTTP_01,
       prepareChallenge: async (
@@ -185,8 +205,8 @@ export class AcmeChallengeSolver {
         const url = `http://${authorization.identifier.value}/.well-known/acme-challenge/${challenge.token}`;
         return { target: url, value: keyAuth, additional: { token: challenge.token } };
       },
+      ...opts,
       setChallenge: opts.setHttp,
-      waitFor: opts.waitFor,
     });
   }
 
@@ -195,7 +215,7 @@ export class AcmeChallengeSolver {
    */
   private async solveChallenge(
     order: AcmeOrder,
-    opts: {
+    opts: SolveChallengeOptions & {
       challengeType: AcmeChallengeType;
       prepareChallenge: (
         authorization: AcmeAuthorization,
@@ -203,9 +223,33 @@ export class AcmeChallengeSolver {
         challenge: AcmeChallenge,
       ) => Promise<ChallengePreparation>;
       setChallenge: (preparation: ChallengePreparation) => Promise<void>;
-      waitFor: (preparation: ChallengePreparation) => Promise<void>;
     },
   ): Promise<AcmeOrder> {
+    const published: ChallengePreparation[] = [];
+    try {
+      return await this.answerChallenges(order, opts, published);
+    } finally {
+      if (opts.cleanup) {
+        await cleanupAll(published, opts.cleanup);
+      }
+    }
+  }
+
+  private async answerChallenges(
+    order: AcmeOrder,
+    opts: SolveChallengeOptions & {
+      challengeType: AcmeChallengeType;
+      prepareChallenge: (
+        authorization: AcmeAuthorization,
+        keyAuth: string,
+        challenge: AcmeChallenge,
+      ) => Promise<ChallengePreparation>;
+      setChallenge: (preparation: ChallengePreparation) => Promise<void>;
+    },
+    published: ChallengePreparation[],
+  ): Promise<AcmeOrder> {
+    const deferred: { challenge: AcmeChallenge; preparation: ChallengePreparation }[] = [];
+
     for (const authzUrl of order.authorizations || []) {
       const authorization = await this.resolveAuthorization(authzUrl);
 
@@ -251,11 +295,27 @@ export class AcmeChallengeSolver {
       const preparation = await opts.prepareChallenge(authorization, keyAuth, challenge);
 
       await opts.setChallenge(preparation);
+      published.push(preparation);
+      if (opts.setAllFirst) {
+        deferred.push({ challenge, preparation });
+        continue;
+      }
       await opts.waitFor(preparation);
       await this.completeChallenge(challenge);
     }
 
-    return await this.orderManager.waitOrder(order, [ORDER_STATUS.READY, ORDER_STATUS.VALID]);
+    for (const { preparation } of deferred) {
+      await opts.waitFor(preparation);
+    }
+    for (const { challenge } of deferred) {
+      await this.completeChallenge(challenge);
+    }
+
+    return await this.orderManager.waitOrder(
+      order,
+      [ORDER_STATUS.READY, ORDER_STATUS.VALID],
+      opts.poll,
+    );
   }
 
   /**
@@ -266,10 +326,6 @@ export class AcmeChallengeSolver {
       return;
     }
 
-    const response = await this.signer.signedPost(challenge.url, {});
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
+    expectStatus(await this.signer.signedPost(challenge.url, {}));
   }
 }

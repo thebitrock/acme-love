@@ -256,9 +256,11 @@ describe('AcmeAccount', () => {
           body: { status: 'valid' },
         });
 
-        await expect(
-          diAccount.register({ contact: 'x@test.com', termsOfServiceAgreed: true }),
-        ).rejects.toThrow('Invalid account URL');
+        const error = await diAccount
+          .register({ contact: 'x@test.com', termsOfServiceAgreed: true })
+          .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(AccountError);
+        expect((error as Error).message).toContain('Invalid account URL');
       });
 
       test('includes EAB when configured', async () => {
@@ -397,7 +399,7 @@ describe('AcmeAccount', () => {
       test('waitOrder delegates to orders', async () => {
         const order = { status: 'processing' } as any;
         await diAccount.waitOrder(order, ['valid']);
-        expect(mockOrders.waitOrder).toHaveBeenCalledWith(order, ['valid']);
+        expect(mockOrders.waitOrder).toHaveBeenCalledWith(order, ['valid'], undefined);
       });
 
       test('downloadCertificate delegates to orders', async () => {

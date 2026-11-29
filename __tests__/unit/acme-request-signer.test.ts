@@ -209,6 +209,23 @@ describe('AcmeRequestSigner', () => {
     expect(parts[1]).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 
+  it('exports the account JWK once per signer, not on every request (#81)', async () => {
+    const signer = new AcmeRequestSigner(mockClient, keys, {
+      nonceManager: mockNonceManager,
+    });
+    const subtle = Object.getPrototypeOf(globalThis.crypto.subtle) as SubtleCrypto;
+    const exportKey = jest.spyOn(subtle, 'exportKey');
+    try {
+      for (let i = 0; i < 3; i++) {
+        await signer.keyAuthorization(`token-${i}`);
+        await signer.signedPost('https://acme.test/new-account', {}, true);
+      }
+      expect(exportKey.mock.calls.length).toBeLessThanOrEqual(1);
+    } finally {
+      exportKey.mockRestore();
+    }
+  });
+
   it('createExternalAccountBinding produces valid EAB', async () => {
     const signer = new AcmeRequestSigner(mockClient, keys, {
       nonceManager: mockNonceManager,

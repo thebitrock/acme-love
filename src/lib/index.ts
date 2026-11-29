@@ -18,8 +18,13 @@ export {
 
 // Internal sub-modules (advanced usage)
 export { AcmeRequestSigner, detectJwsAlgorithm } from './core/acme-request-signer.js';
-export { AcmeOrderManager } from './core/acme-order-manager.js';
-export { AcmeChallengeSolver } from './core/acme-challenge-solver.js';
+export { AcmeOrderManager, type WaitOrderOptions } from './core/acme-order-manager.js';
+export {
+  AcmeChallengeSolver,
+  type SolveChallengeOptions,
+  type SolveDns01Options,
+  type SolveHttp01Options,
+} from './core/acme-challenge-solver.js';
 
 // Error handling
 export {

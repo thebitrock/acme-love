@@ -320,6 +320,28 @@ await account.revokeCertificate(certificate); // no reason
 await account.revokeCertificate(certificate, REVOCATION_REASON.KEY_COMPROMISE); // with reason
 ```
 
+### Challenge and polling options
+
+`solveDns01()` and `solveHttp01()` take these options besides `setDns` / `setHttp` and `waitFor` (types `SolveDns01Options`, `SolveHttp01Options`):
+
+| Option        | Default     | Effect                                                                                                                                                                                                                                       |
+| ------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.      |
+| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record. |
+| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                |
+
+`waitOrder(order, statuses, { intervalMs, timeoutMs })` takes the same polling options. Between polls the client uses the server's `Retry-After` (clamped to 1–60 s) when it sends one. A timeout throws `OrderError`.
+
+```ts
+const ready = await account.solveDns01(order, {
+  setDns: (p) => dns.addTxt(p.target, p.value),
+  waitFor: (p) => waitForTxt(p.target, p.value),
+  cleanup: (p) => dns.removeTxt(p.target, p.value),
+  setAllFirst: true,
+  poll: { timeoutMs: 10 * 60_000 },
+});
+```
+
 <a id="external-account-binding-eab-support"></a>
 
 ### External Account Binding (EAB) Support

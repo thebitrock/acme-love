@@ -15,6 +15,11 @@ export const NONCE_WAITER_TIMEOUT_MS = 30_000; // 30 seconds
 // Order polling defaults
 export const ORDER_POLL_MAX_ATTEMPTS = 60;
 export const ORDER_POLL_INTERVAL_MS = 5_000; // 5 seconds
+/** Default overall waitOrder() timeout: the former 60 polls × 5 s */
+export const ORDER_POLL_TIMEOUT_MS = ORDER_POLL_MAX_ATTEMPTS * ORDER_POLL_INTERVAL_MS;
+/** Bounds for an order poll delay taken from the server's Retry-After */
+export const ORDER_POLL_RETRY_AFTER_MIN_MS = 1_000;
+export const ORDER_POLL_RETRY_AFTER_MAX_MS = 60_000;
 
 // Opt-in rate-limit retry defaults (AcmeAccountOptions.retry)
 export const RATE_LIMIT_MAX_RETRIES = 3;

@@ -15,8 +15,12 @@ import {
   type ExternalAccountBinding,
   type RateLimitRetryOptions,
 } from './acme-request-signer.js';
-import { AcmeOrderManager } from './acme-order-manager.js';
-import { AcmeChallengeSolver, type ChallengePreparation } from './acme-challenge-solver.js';
+import { AcmeOrderManager, type WaitOrderOptions } from './acme-order-manager.js';
+import {
+  AcmeChallengeSolver,
+  type SolveDns01Options,
+  type SolveHttp01Options,
+} from './acme-challenge-solver.js';
 import type { NonceManagerOptions } from '../managers/nonce-manager.js';
 import type {
   AcmeOrder,
@@ -25,7 +29,7 @@ import type {
   AcmeChallenge,
 } from '../types/order.js';
 import type { AcmeDirectory } from '../types/directory.js';
-import { createErrorFromProblem } from '../errors/factory.js';
+import { expectStatus, httpsLocation, postAsGet } from './response.js';
 import { AccountError } from '../errors/acme-operation-errors.js';
 import { pemToBase64Url } from '../utils/index.js';
 
@@ -167,23 +171,14 @@ export class AcmeAccount {
       );
     }
 
-    const response = await this.signer.signedPost(directory.newAccount, payload, true);
+    const response = expectStatus(
+      await this.signer.signedPost(directory.newAccount, payload, true),
+      [200, 201],
+    );
 
-    if (response.statusCode !== 200 && response.statusCode !== 201) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    const accountUrl = response.headers.location as string;
+    const accountUrl = httpsLocation(response, AccountError.invalidAccountUrl);
     if (!accountUrl) {
       throw AccountError.noAccountUrl();
-    }
-    try {
-      const parsed = new URL(accountUrl);
-      if (parsed.protocol !== 'https:') {
-        throw new Error('non-HTTPS');
-      }
-    } catch {
-      throw new Error(`Invalid account URL in Location header: "${accountUrl}"`);
     }
 
     this.signer.kid = accountUrl;
@@ -204,13 +199,7 @@ export class AcmeAccount {
       throw AccountError.notRegistered();
     }
 
-    const response = await this.signer.signedPost(this.signer.kid, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as Record<string, unknown>;
+    return postAsGet<Record<string, unknown>>(this.signer, this.signer.kid);
   }
 
   /**
@@ -219,13 +208,7 @@ export class AcmeAccount {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.3
    */
   public async fetch<T>(url: string): Promise<T> {
-    const response = await this.signer.signedPost(url, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as T;
+    return postAsGet<T>(this.signer, url);
   }
 
   /**
@@ -247,8 +230,12 @@ export class AcmeAccount {
     return this.orders.finalize(order, csrDerBase64Url);
   }
 
-  public async waitOrder(order: AcmeOrder, targetStatuses: AcmeOrderStatus[]): Promise<AcmeOrder> {
-    return this.orders.waitOrder(order, targetStatuses);
+  public async waitOrder(
+    order: AcmeOrder,
+    targetStatuses: AcmeOrderStatus[],
+    options?: WaitOrderOptions,
+  ): Promise<AcmeOrder> {
+    return this.orders.waitOrder(order, targetStatuses, options);
   }
 
   public async downloadCertificate(order: AcmeOrder): Promise<string> {
@@ -271,23 +258,13 @@ export class AcmeAccount {
       payload.reason = reason;
     }
 
-    const response = await this.signer.signedPost(directory.revokeCert, payload);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
+    expectStatus(await this.signer.signedPost(directory.revokeCert, payload));
   }
 
   // --- Challenge solving (delegated to AcmeChallengeSolver) ---
 
   public async getAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
-    const response = await this.signer.signedPost(authzUrl, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeAuthorization;
+    return postAsGet<AcmeAuthorization>(this.signer, authzUrl);
   }
 
   public async getChallenge(challengeUrl: string): Promise<AcmeChallenge> {
@@ -298,23 +275,11 @@ export class AcmeAccount {
     return this.challenges.acceptChallenge(challengeUrl);
   }
 
-  public async solveDns01(
-    order: AcmeOrder,
-    opts: {
-      waitFor: (preparation: ChallengePreparation) => Promise<void>;
-      setDns: (preparation: ChallengePreparation) => Promise<void>;
-    },
-  ): Promise<AcmeOrder> {
+  public async solveDns01(order: AcmeOrder, opts: SolveDns01Options): Promise<AcmeOrder> {
     return this.challenges.solveDns01(order, opts);
   }
 
-  public async solveHttp01(
-    order: AcmeOrder,
-    opts: {
-      waitFor: (preparation: ChallengePreparation) => Promise<void>;
-      setHttp: (preparation: ChallengePreparation) => Promise<void>;
-    },
-  ): Promise<AcmeOrder> {
+  public async solveHttp01(order: AcmeOrder, opts: SolveHttp01Options): Promise<AcmeOrder> {
     return this.challenges.solveHttp01(order, opts);
   }
 }
