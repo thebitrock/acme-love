@@ -1,7 +1,7 @@
 import { confirm, input, select } from '@inquirer/prompts';
 import chalk from 'chalk';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
-import { dirname, join, resolve } from 'path';
+import { dirname, join } from 'path';
 import {
   AcmeClient,
   AcmeAccount,
@@ -15,6 +15,7 @@ import {
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
 import { resolveDirectoryUrl } from '../utils/directories.js';
+import { certificateFilePaths } from '../utils/output.js';
 import {
   accountKeyAlgorithm,
   loadAccountKey,
@@ -42,6 +43,8 @@ export interface CertCommandOptions {
 /** Execute full certificate issuance flow for a single domain. */
 export async function handleCertCommand(options: CertCommandOptions) {
   const domain = options.domain || (await input({ message: 'Domain name for certificate:' }));
+  // Validated before any ACME request: the name becomes the output file name.
+  const { certPath, keyPath } = certificateFilePaths(options.output || './certificates', domain);
   const email = options.email || (await input({ message: 'Contact email for ACME account:' }));
 
   let challengeType = options.challenge;
@@ -183,15 +186,6 @@ export async function handleCertCommand(options: CertCommandOptions) {
   if (!privateKeyPem) throw new Error('Failed to export key');
   const privateKeyPemString = `-----BEGIN PRIVATE KEY-----\n${privateKeyPem}\n-----END PRIVATE KEY-----`;
 
-  const certPath = join(outputDir, `${domain}.crt`);
-  const keyPath = join(outputDir, `${domain}.key`);
-  const resolvedOutputDir = resolve(outputDir);
-  if (
-    !resolve(certPath).startsWith(resolvedOutputDir) ||
-    !resolve(keyPath).startsWith(resolvedOutputDir)
-  ) {
-    throw new Error(`Domain name "${domain}" would write files outside the output directory`);
-  }
   writeFileSync(certPath, certificate);
   writeFileSync(keyPath, privateKeyPemString);
   chmodSync(keyPath, 0o600);
