@@ -33,7 +33,6 @@ export const debugNonce = createDebugger('nonce');
 export const debugHttp = createDebugger('http');
 export const debugChallenge = createDebugger('challenge');
 export const debugClient = createDebugger('client');
-export const debugRateLimit = createDebugger('ratelimit');
 export const debugValidator = createDebugger('validator');
 
 export const debugMain = createDebugger('main');

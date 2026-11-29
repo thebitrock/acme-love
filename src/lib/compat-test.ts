@@ -6,7 +6,6 @@
  */
 
 import { NonceManager as NewNonceManager } from './managers/nonce-manager.js';
-import { RateLimiter as NewRateLimiter } from './managers/rate-limiter.js';
 
 /**
  * Legacy-compatible NonceManager wrapper
@@ -75,51 +74,11 @@ export class NonceManagerCompat {
 }
 
 /**
- * Legacy-compatible RateLimiter wrapper
- */
-export class RateLimiterCompat {
-  private rateLimiter: NewRateLimiter;
-
-  constructor(rateLimiter: NewRateLimiter) {
-    this.rateLimiter = rateLimiter;
-  }
-
-  /**
-   * Legacy executeWithRateLimit method
-   */
-  public async executeWithRateLimit<T>(fn: () => Promise<T>): Promise<T> {
-    await this.rateLimiter.acquire();
-    return fn();
-  }
-
-  /**
-   * Legacy getKnownEndpoints method - returns mock data for tests
-   */
-  public static getKnownEndpoints(): Record<string, string> {
-    return {
-      'new-account': '/acme/new-account',
-      'new-order': '/acme/new-order',
-      'new-authz': '/acme/new-authz',
-      'new-cert': '/acme/new-cert',
-      'revoke-cert': '/acme/revoke-cert',
-    };
-  }
-}
-
-/**
  * Create a legacy-compatible NonceManager from modern components
  */
 export function createCompatNonceManager(nonce: NewNonceManager): NonceManagerCompat {
   return new NonceManagerCompat(nonce);
 }
 
-/**
- * Create a legacy-compatible RateLimiter from modern components
- */
-export function createCompatRateLimiter(rateLimiter: NewRateLimiter): RateLimiterCompat {
-  return new RateLimiterCompat(rateLimiter);
-}
-
 // Re-export for convenience
 export { NonceManagerCompat as NonceManager };
-export { RateLimiterCompat as RateLimiter };

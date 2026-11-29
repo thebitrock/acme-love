@@ -12,6 +12,7 @@ export {
   type AcmeAccountRegistrationPayload,
   type AccountKeys,
   type ExternalAccountBinding,
+  type RateLimitRetryOptions,
   type ChallengePreparation,
 } from './core/acme-account.js';
 
@@ -91,7 +92,6 @@ export {
   type NonceManagerOptions,
   type FetchLike,
 } from './managers/nonce-manager.js';
-export { RateLimiter, type RateLimiterOptions, RateLimitError } from './managers/rate-limiter.js';
 
 // Challenge validators
 export {

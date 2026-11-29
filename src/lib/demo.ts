@@ -73,7 +73,7 @@ function demonstrateTreeShaking(): string {
   console.log('✅ Import only what you need:');
   console.log('  import { AcmeClient } from "acme-love/lib/core"');
   console.log('  import { NonceManager } from "acme-love/lib/managers"');
-  console.log('  import { RateLimiter } from "acme-love/lib/managers"');
+  console.log('  import { NonceManager } from "acme-love/lib/managers"');
   console.log('  import { createErrorFromProblem } from "acme-love/lib/errors"');
 
   return 'Modular architecture ready for optimal bundling';
@@ -100,7 +100,7 @@ function demonstrateTypeScriptExcellence(): string[] {
     'AcmeClientOptions',
     'AcmeAccountOptions',
     'NonceManagerOptions',
-    'RateLimiterOptions',
+    'RateLimitRetryOptions',
   ];
 
   console.log('✅ Available types:', types.join(', '));

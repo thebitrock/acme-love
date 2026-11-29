@@ -15,6 +15,9 @@ import type { AcmeClient } from './acme-client.js';
 import { NonceManager, type NonceManagerOptions } from '../managers/nonce-manager.js';
 import type { AcmeDirectory } from '../types/directory.js';
 import type { ParsedResponseData } from '../transport/http-client.js';
+import { withRetry } from '../transport/retry.js';
+import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
+import { RATE_LIMIT_MAX_RETRIES, RATE_LIMIT_MAX_WAIT_MS } from '../constants/defaults.js';
 
 /**
  * Keys bound to a single ACME account session
@@ -36,6 +39,36 @@ export interface ExternalAccountBinding {
   kid: string;
   /** HMAC key (base64url encoded) provided by the CA */
   hmacKey: string;
+}
+
+/**
+ * Opt-in wait-and-retry for rate-limited requests (RFC 8555 §6.6)
+ *
+ * With `rateLimited: true`, a 429 or 503 response is retried after its
+ * `Retry-After` (or exponential backoff when absent), re-signed with a fresh
+ * nonce each time. When retries run out, or `Retry-After` exceeds `maxWaitMs`,
+ * the last response is returned and the caller throws `RateLimitedError` as usual.
+ */
+export interface RateLimitRetryOptions {
+  /** Retry 429 and 503 responses */
+  rateLimited: boolean;
+  /** Retries after the first attempt (default: 3) */
+  maxRetries?: number;
+  /** Longest single wait in ms; a longer Retry-After is not waited for (default: 60000) */
+  maxWaitMs?: number;
+}
+
+const RATE_LIMIT_STATUSES = new Set([429, 503]);
+
+/** Internal: a rate-limited response raised so that withRetry retries it */
+class RetryableResponse extends Error {
+  constructor(public readonly response: ParsedResponseData) {
+    super(`HTTP ${response.statusCode}`);
+  }
+
+  public get headers(): ParsedResponseData['headers'] {
+    return this.response.headers;
+  }
 }
 
 /**
@@ -93,16 +126,23 @@ export class AcmeRequestSigner {
   private nonce: NonceManager | null = null;
   private readonly nonceOptions: Partial<NonceManagerOptions>;
   private jwsAlgorithm: string | null = null;
+  private readonly retry: RateLimitRetryOptions | undefined;
 
   constructor(
     client: AcmeClient,
     keys: AccountKeys,
-    opts: { kid?: string; nonce?: Partial<NonceManagerOptions>; nonceManager?: NonceManager },
+    opts: {
+      kid?: string;
+      nonce?: Partial<NonceManagerOptions>;
+      nonceManager?: NonceManager;
+      retry?: RateLimitRetryOptions;
+    },
   ) {
     this.client = client;
     this.keys = keys;
     this.kid = opts.kid || '';
     this.nonceOptions = opts.nonce || {};
+    this.retry = opts.retry;
     if (opts.nonceManager) {
       this.nonce = opts.nonceManager;
     }
@@ -130,34 +170,67 @@ export class AcmeRequestSigner {
     const namespace = new URL(this.client.directoryUrl).host;
     const alg = await this.getAlgorithm();
 
-    return nonceManager.withNonceRetry(namespace, async (nonce) => {
-      const protectedHeader: Record<string, unknown> = {
-        alg,
-        nonce,
-        url,
-      };
+    const send = (): Promise<ParsedResponseData> =>
+      nonceManager.withNonceRetry(namespace, async (nonce) => {
+        const protectedHeader: Record<string, unknown> = {
+          alg,
+          nonce,
+          url,
+        };
 
-      if (forceJwk || !this.kid) {
-        protectedHeader.jwk = await jose.exportJWK(this.keys.publicKey);
-      } else {
-        protectedHeader.kid = this.kid;
-      }
+        if (forceJwk || !this.kid) {
+          protectedHeader.jwk = await jose.exportJWK(this.keys.publicKey);
+        } else {
+          protectedHeader.kid = this.kid;
+        }
 
-      const encodedPayload =
-        payload === null || payload === undefined
-          ? new Uint8Array(0)
-          : new TextEncoder().encode(
-              typeof payload === 'string' ? payload : JSON.stringify(payload),
-            );
+        const encodedPayload =
+          payload === null || payload === undefined
+            ? new Uint8Array(0)
+            : new TextEncoder().encode(
+                typeof payload === 'string' ? payload : JSON.stringify(payload),
+              );
 
-      const jws = await new jose.FlattenedSign(encodedPayload)
-        .setProtectedHeader(protectedHeader)
-        .sign(this.keys.privateKey);
+        const jws = await new jose.FlattenedSign(encodedPayload)
+          .setProtectedHeader(protectedHeader)
+          .sign(this.keys.privateKey);
 
-      return this.client.getHttp().post(url, jws, {
-        'Content-Type': 'application/jose+json',
+        return this.client.getHttp().post(url, jws, {
+          'Content-Type': 'application/jose+json',
+        });
       });
-    });
+
+    if (!this.retry?.rateLimited) {
+      return send();
+    }
+
+    const maxWaitMs = this.retry.maxWaitMs ?? RATE_LIMIT_MAX_WAIT_MS;
+    try {
+      return await withRetry(
+        async () => {
+          const response = await send();
+          if (!RATE_LIMIT_STATUSES.has(response.statusCode)) {
+            return response;
+          }
+          const waitMs = retryAfterMsFromHeaders(response.headers);
+          if (waitMs !== null && waitMs > maxWaitMs) {
+            return response;
+          }
+          throw new RetryableResponse(response);
+        },
+        {
+          maxRetries: this.retry.maxRetries ?? RATE_LIMIT_MAX_RETRIES,
+          maxDelayMs: maxWaitMs,
+          shouldRetry: (error) => error instanceof RetryableResponse,
+        },
+        `POST ${url}`,
+      );
+    } catch (error) {
+      if (error instanceof RetryableResponse) {
+        return error.response;
+      }
+      throw error;
+    }
   }
 
   /**

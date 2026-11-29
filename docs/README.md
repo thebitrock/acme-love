@@ -20,7 +20,6 @@ Auto-generated reports in [reports/](reports/):
 | [QUICK-STRESS-TEST-RESULTS.md](reports/QUICK-STRESS-TEST-RESULTS.md)       | Quick stress test baseline                  |
 | [STANDARD-STRESS-TEST-RESULTS.md](reports/STANDARD-STRESS-TEST-RESULTS.md) | Standard load test results                  |
 | [HEAVY-STRESS-TEST-RESULTS.md](reports/HEAVY-STRESS-TEST-RESULTS.md)       | Heavy load test results                     |
-| [RATE-LIMITING-SUMMARY.md](reports/RATE-LIMITING-SUMMARY.md)               | Rate limiting analysis                      |
 | [DEADLOCK-FIX-REPORT.md](reports/DEADLOCK-FIX-REPORT.md)                   | NonceManager deadlock resolution (Aug 2025) |
 | [ACCOUNT-MANAGEMENT-SUMMARY.md](reports/ACCOUNT-MANAGEMENT-SUMMARY.md)     | Account key persistence system              |
 
