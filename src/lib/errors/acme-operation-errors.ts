@@ -142,6 +142,19 @@ export class OrderError extends AcmeOperationError {
 }
 
 /**
+ * Errors related to nonce management
+ */
+export class NonceError extends AcmeOperationError {
+  public readonly code = 'NONCE_ERROR';
+  public readonly type = 'nonce';
+
+  /** A nonce request was still waiting when its pool was cleared. */
+  public static cleared(namespace: string): NonceError {
+    return new NonceError(`Nonce pool for namespace ${namespace} was cleared`, { namespace });
+  }
+}
+
+/**
  * Errors related to account operations
  */
 export class AccountError extends AcmeOperationError {
@@ -165,7 +178,7 @@ export class AccountError extends AcmeOperationError {
  * Union type for all ACME operation errors
  */
 export type AcmeOperationErrorType =
-  AuthorizationError | ChallengeError | OrderError | AccountError;
+  AuthorizationError | ChallengeError | OrderError | AccountError | NonceError;
 
 /**
  * Type guards for error type checking
@@ -184,6 +197,10 @@ export function isOrderError(error: unknown): error is OrderError {
 
 export function isAccountError(error: unknown): error is AccountError {
   return error instanceof AccountError;
+}
+
+export function isNonceError(error: unknown): error is NonceError {
+  return error instanceof NonceError;
 }
 
 export function isAcmeOperationError(error: unknown): error is AcmeOperationErrorType {
