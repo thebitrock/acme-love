@@ -1,3 +1,9 @@
+## [2.6.9](https://github.com/thebitrock/acme-love/compare/v2.6.8...v2.6.9) (2026-11-29)
+
+### Bug Fixes
+
+- **directory:** deprecate the Buypass preset; drop it from the CLI and docs ([d775df2](https://github.com/thebitrock/acme-love/commit/d775df2cbe0ca31a5d4a6766e6436750cdc7e5b3)), closes [#19](https://github.com/thebitrock/acme-love/issues/19)
+
 ## [2.6.8](https://github.com/thebitrock/acme-love/compare/v2.6.7...v2.6.8) (2026-11-29)
 
 ### Bug Fixes
