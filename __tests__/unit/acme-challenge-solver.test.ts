@@ -5,20 +5,23 @@ import type { AcmeOrderManager } from '../../src/lib/core/acme-order-manager.js'
 import type { AcmeOrder, AcmeAuthorization, AcmeChallenge } from '../../src/lib/types/order.js';
 import { AuthorizationError, ChallengeError } from '../../src/lib/errors/acme-operation-errors.js';
 
+// Untyped jest.fn() is Mock<(...args: unknown[]) => unknown>; mocks here return anything
+type AnyFn = (...args: any[]) => any;
+
 function makeMockSigner(): AcmeRequestSigner {
   return {
-    signedPost: jest.fn().mockResolvedValue({
+    signedPost: jest.fn<AnyFn>().mockResolvedValue({
       statusCode: 200,
       headers: {},
       body: {},
     }),
-    keyAuthorization: jest.fn().mockResolvedValue('token.thumbprint'),
+    keyAuthorization: jest.fn<AnyFn>().mockResolvedValue('token.thumbprint'),
   } as unknown as AcmeRequestSigner;
 }
 
 function makeMockOrderManager(): AcmeOrderManager {
   return {
-    waitOrder: jest.fn().mockImplementation(async (order: AcmeOrder) => ({
+    waitOrder: jest.fn<AnyFn>().mockImplementation(async (order: AcmeOrder) => ({
       ...order,
       status: 'ready',
     })),
@@ -66,7 +69,7 @@ describe('AcmeChallengeSolver', () => {
 
   describe('getChallenge', () => {
     it('returns challenge on success', async () => {
-      (signer.signedPost as jest.Mock).mockResolvedValueOnce({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
         statusCode: 200,
         body: { type: 'dns-01', status: 'pending', token: 'abc' },
       });
@@ -76,7 +79,7 @@ describe('AcmeChallengeSolver', () => {
     });
 
     it('throws on non-200 response', async () => {
-      (signer.signedPost as jest.Mock).mockResolvedValueOnce({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
         statusCode: 403,
         body: { type: 'urn:ietf:params:acme:error:unauthorized', detail: 'no' },
       });
@@ -87,7 +90,7 @@ describe('AcmeChallengeSolver', () => {
 
   describe('acceptChallenge', () => {
     it('returns challenge on success', async () => {
-      (signer.signedPost as jest.Mock).mockResolvedValueOnce({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
         statusCode: 200,
         body: { type: 'dns-01', status: 'processing', token: 'abc' },
       });
@@ -97,7 +100,7 @@ describe('AcmeChallengeSolver', () => {
     });
 
     it('throws on non-200 response', async () => {
-      (signer.signedPost as jest.Mock).mockResolvedValueOnce({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
         statusCode: 400,
         body: { type: 'urn:ietf:params:acme:error:malformed', detail: 'bad' },
       });
@@ -111,13 +114,13 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'dns-01');
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
-      const setDns = jest.fn().mockResolvedValue(undefined);
-      const waitFor = jest.fn().mockResolvedValue(undefined);
+      const setDns = jest.fn<AnyFn>().mockResolvedValue(undefined);
+      const waitFor = jest.fn<AnyFn>().mockResolvedValue(undefined);
 
       // completeChallenge signedPost
-      (signer.signedPost as jest.Mock).mockResolvedValue({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValue({
         statusCode: 200,
         body: { status: 'processing' },
       });
@@ -144,9 +147,9 @@ describe('AcmeChallengeSolver', () => {
         challenges: [],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
-      const setDns = jest.fn();
-      const waitFor = jest.fn();
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
+      const setDns = jest.fn<AnyFn>();
+      const waitFor = jest.fn<AnyFn>();
 
       await solver.solveDns01(order, { setDns, waitFor });
 
@@ -162,12 +165,12 @@ describe('AcmeChallengeSolver', () => {
         challenges: [],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
         solver.solveDns01(order, {
-          setDns: jest.fn(),
-          waitFor: jest.fn(),
+          setDns: jest.fn<AnyFn>(),
+          waitFor: jest.fn<AnyFn>(),
         }),
       ).rejects.toThrow(AuthorizationError);
     });
@@ -180,10 +183,10 @@ describe('AcmeChallengeSolver', () => {
         challenges: [],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow(AuthorizationError);
     });
 
@@ -195,10 +198,10 @@ describe('AcmeChallengeSolver', () => {
         challenges: [],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow(AuthorizationError);
     });
 
@@ -210,10 +213,10 @@ describe('AcmeChallengeSolver', () => {
         challenges: [],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow(AuthorizationError);
     });
 
@@ -221,10 +224,10 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'http-01'); // wrong type
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow(ChallengeError);
     });
 
@@ -232,10 +235,10 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'dns-01', 'invalid');
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow(ChallengeError);
     });
 
@@ -243,9 +246,9 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'dns-01', 'valid');
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
-      const setDns = jest.fn();
-      const waitFor = jest.fn();
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
+      const setDns = jest.fn<AnyFn>();
+      const waitFor = jest.fn<AnyFn>();
 
       await solver.solveDns01(order, { setDns, waitFor });
 
@@ -256,9 +259,9 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'dns-01', 'processing');
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
-      const setDns = jest.fn();
-      const waitFor = jest.fn();
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
+      const setDns = jest.fn<AnyFn>();
+      const waitFor = jest.fn<AnyFn>();
 
       await solver.solveDns01(order, { setDns, waitFor });
 
@@ -280,10 +283,10 @@ describe('AcmeChallengeSolver', () => {
         ],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow(ChallengeError);
     });
 
@@ -296,8 +299,8 @@ describe('AcmeChallengeSolver', () => {
       } as AcmeOrder;
 
       const result = await solver.solveDns01(order, {
-        setDns: jest.fn(),
-        waitFor: jest.fn(),
+        setDns: jest.fn<AnyFn>(),
+        waitFor: jest.fn<AnyFn>(),
       });
 
       expect(result.status).toBe('ready');
@@ -309,12 +312,12 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'http-01');
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
-      const setHttp = jest.fn().mockResolvedValue(undefined);
-      const waitFor = jest.fn().mockResolvedValue(undefined);
+      const setHttp = jest.fn<AnyFn>().mockResolvedValue(undefined);
+      const waitFor = jest.fn<AnyFn>().mockResolvedValue(undefined);
 
-      (signer.signedPost as jest.Mock).mockResolvedValue({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValue({
         statusCode: 200,
         body: { status: 'processing' },
       });
@@ -355,10 +358,10 @@ describe('AcmeChallengeSolver', () => {
         ],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow();
     });
 
@@ -377,10 +380,10 @@ describe('AcmeChallengeSolver', () => {
         ],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await expect(
-        solver.solveDns01(order, { setDns: jest.fn(), waitFor: jest.fn() }),
+        solver.solveDns01(order, { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() }),
       ).rejects.toThrow(ChallengeError);
     });
 
@@ -388,17 +391,17 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'dns-01');
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
-      (signer.signedPost as jest.Mock).mockResolvedValue({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValue({
         statusCode: 200,
         body: { status: 'valid' },
       });
 
       // Should not throw
       await solver.solveDns01(order, {
-        setDns: jest.fn().mockResolvedValue(undefined),
-        waitFor: jest.fn().mockResolvedValue(undefined),
+        setDns: jest.fn<AnyFn>().mockResolvedValue(undefined),
+        waitFor: jest.fn<AnyFn>().mockResolvedValue(undefined),
       });
     });
   });
@@ -406,7 +409,7 @@ describe('AcmeChallengeSolver', () => {
   describe('getAuthorization', () => {
     it('uses resolveAuthorization callback', async () => {
       const authz = makePendingAuthz('example.com', 'dns-01');
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       const result = await solver.getAuthorization('https://acme.test/authz/1');
       expect(result).toBe(authz);
@@ -414,7 +417,7 @@ describe('AcmeChallengeSolver', () => {
 
     it('defaults to signedPost for resolution', async () => {
       const authz = makePendingAuthz('example.com', 'dns-01');
-      (signer.signedPost as jest.Mock).mockResolvedValueOnce({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
         statusCode: 200,
         body: authz,
       });
@@ -424,7 +427,7 @@ describe('AcmeChallengeSolver', () => {
     });
 
     it('throws when defaultGetAuthorization returns non-200', async () => {
-      (signer.signedPost as jest.Mock).mockResolvedValueOnce({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
         statusCode: 403,
         body: { type: 'urn:ietf:params:acme:error:unauthorized', detail: 'no' },
       });
@@ -450,11 +453,11 @@ describe('AcmeChallengeSolver', () => {
         ],
       } as AcmeAuthorization;
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
       await solver.solveDns01(order, {
-        setDns: jest.fn(),
-        waitFor: jest.fn(),
+        setDns: jest.fn<AnyFn>(),
+        waitFor: jest.fn<AnyFn>(),
       });
 
       // signedPost should NOT be called for completeChallenge
@@ -465,17 +468,17 @@ describe('AcmeChallengeSolver', () => {
       const order = makeOrder(['example.com']);
       const authz = makePendingAuthz('example.com', 'dns-01');
 
-      solver.resolveAuthorization = jest.fn().mockResolvedValue(authz);
+      solver.resolveAuthorization = jest.fn<AnyFn>().mockResolvedValue(authz);
 
-      (signer.signedPost as jest.Mock).mockResolvedValueOnce({
+      (signer.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
         statusCode: 403,
         body: { type: 'urn:ietf:params:acme:error:unauthorized', detail: 'nope' },
       });
 
       await expect(
         solver.solveDns01(order, {
-          setDns: jest.fn().mockResolvedValue(undefined),
-          waitFor: jest.fn().mockResolvedValue(undefined),
+          setDns: jest.fn<AnyFn>().mockResolvedValue(undefined),
+          waitFor: jest.fn<AnyFn>().mockResolvedValue(undefined),
         }),
       ).rejects.toThrow();
     });

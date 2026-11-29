@@ -51,8 +51,10 @@ export interface ExternalAccountBinding {
  * @returns JWS algorithm identifier (e.g., 'ES256', 'RS256')
  */
 export async function detectJwsAlgorithm(publicKey: webcrypto.CryptoKey): Promise<string> {
-  const jwk = await jose.exportJWK(publicKey);
+  return jwsAlgorithmFromJwk(await jose.exportJWK(publicKey), publicKey);
+}
 
+function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): string {
   if (jwk.kty === 'EC') {
     switch (jwk.crv) {
       case 'P-256':
@@ -93,6 +95,8 @@ export class AcmeRequestSigner {
   private nonce: NonceManager | null = null;
   private readonly nonceOptions: Partial<NonceManagerOptions>;
   private jwsAlgorithm: string | null = null;
+  private jwk: Promise<jose.JWK> | undefined;
+  private thumbprint: Promise<string> | undefined;
 
   constructor(
     client: AcmeClient,
@@ -138,7 +142,7 @@ export class AcmeRequestSigner {
       };
 
       if (forceJwk || !this.kid) {
-        protectedHeader.jwk = await jose.exportJWK(this.keys.publicKey);
+        protectedHeader.jwk = await this.publicJwk();
       } else {
         protectedHeader.kid = this.kid;
       }
@@ -169,9 +173,8 @@ export class AcmeRequestSigner {
    * @see https://datatracker.ietf.org/doc/html/rfc7638
    */
   public async keyAuthorization(token: string): Promise<string> {
-    const jwk = await jose.exportJWK(this.keys.publicKey);
-    const thumbprint = await jose.calculateJwkThumbprint(jwk, 'sha256');
-    return `${token}.${thumbprint}`;
+    this.thumbprint ??= this.publicJwk().then((jwk) => jose.calculateJwkThumbprint(jwk, 'sha256'));
+    return `${token}.${await this.thumbprint}`;
   }
 
   /**
@@ -193,7 +196,7 @@ export class AcmeRequestSigner {
       throw new Error('EAB HMAC key must be a valid base64url-encoded string');
     }
 
-    const publicKeyJwk = await jose.exportJWK(this.keys.publicKey);
+    const publicKeyJwk = await this.publicJwk();
     const hmacKey = jose.base64url.decode(eab.hmacKey);
 
     return await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(publicKeyJwk)))
@@ -231,8 +234,14 @@ export class AcmeRequestSigner {
 
   private async getAlgorithm(): Promise<string> {
     if (!this.jwsAlgorithm) {
-      this.jwsAlgorithm = await detectJwsAlgorithm(this.keys.publicKey);
+      this.jwsAlgorithm = jwsAlgorithmFromJwk(await this.publicJwk(), this.keys.publicKey);
     }
     return this.jwsAlgorithm;
+  }
+
+  /** Account public key as a JWK, exported once per signer (the keys are readonly) */
+  private publicJwk(): Promise<jose.JWK> {
+    this.jwk ??= jose.exportJWK(this.keys.publicKey);
+    return this.jwk;
   }
 }

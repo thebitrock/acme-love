@@ -36,9 +36,6 @@ export interface AcmeAccountKeyPair {
 const provider: Crypto =
   globalThis.crypto && 'subtle' in globalThis.crypto ? (globalThis.crypto as Crypto) : new Crypto();
 
-// Bind WebCrypto provider for @peculiar/x509
-cryptoProvider.set(provider);
-
 /**
  * ECDSA algorithm configuration for ACME certificates
  */
@@ -85,7 +82,15 @@ export interface CreateCsrResult {
   keys: AcmeCryptoKeyPair;
 }
 
-export async function generateKeyPair(algo: AcmeCertificateAlgorithm): Promise<AcmeCryptoKeyPair> {
+/**
+ * Generate a key pair for an account or a certificate.
+ *
+ * The private key is always present, so the result can be passed to
+ * `new AcmeAccount(client, keys)` as `AccountKeys`.
+ */
+export async function generateKeyPair(
+  algo: AcmeCertificateAlgorithm,
+): Promise<AcmeCryptoKeyPair & { privateKey: CryptoKey }> {
   if (algo.kind === 'ec') {
     return provider.subtle.generateKey(
       {
@@ -110,25 +115,37 @@ export async function generateKeyPair(algo: AcmeCertificateAlgorithm): Promise<A
   );
 }
 
+/** X.520 upper bound for commonName (ub-common-name) */
+const CN_MAX_LENGTH = 64;
+
 /**
  * Creates a CSR for ACME with SAN = all provided DNS names.
- * `commonName` defaults to the first DNS name.
+ * `commonName` defaults to the first DNS name when it is at most 64 characters;
+ * a longer first name gives a SAN-only CSR (no CN).
  */
 export async function createAcmeCsr(
   dnsNames: string[],
   algo: AcmeCertificateAlgorithm,
-  commonName: string = dnsNames[0],
+  commonName?: string,
   keys?: AcmeCryptoKeyPair,
 ): Promise<CreateCsrResult> {
   if (!dnsNames?.length) {
     throw new Error('dnsNames must contain at least one DNS name');
   }
 
+  // Bind the WebCrypto provider for @peculiar/x509 here, not at import time:
+  // the package declares "sideEffects": false
+  cryptoProvider.set(provider);
+
   // Reuse provided keys or generate new ones
   const keyPair = keys ?? (await generateKeyPair(algo));
 
-  // ACME CSR usually has CN = first SAN entry
-  const name: Pkcs10CertificateRequestCreateParamsName = `CN=${commonName}`;
+  // CN defaults to the first name, but only when it fits the X.520 limit of
+  // 64 characters; otherwise the CSR is SAN-only, which ACME CAs accept.
+  const firstName = dnsNames[0] ?? '';
+  const cn = commonName ?? (firstName.length <= CN_MAX_LENGTH ? firstName : undefined);
+  const name: Pkcs10CertificateRequestCreateParamsName | undefined =
+    cn === undefined ? undefined : `CN=${cn}`;
 
   // SAN extension: pass "dns:example.org" strings (see SubjectAlternativeNameExtension API)
   const san = new SubjectAlternativeNameExtension(dnsNames.map((n) => ({ type: 'dns', value: n })));
@@ -141,7 +158,7 @@ export async function createAcmeCsr(
 
   // Create PKCS#10 CSR
   const csr = await Pkcs10CertificateRequestGenerator.create({
-    name,
+    ...(name !== undefined && { name }),
     keys: keyPair,
     signingAlgorithm,
     extensions: [san],

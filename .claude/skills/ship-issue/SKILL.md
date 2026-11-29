@@ -76,6 +76,7 @@ Then run the Definition of Done and fix until everything passes:
 ```bash
 npm run lint:check && npm run lint:arch && npm run format:check
 npx tsc -p tsconfig.prod.json --noEmit
+npx tsc -p tsconfig.json --noEmit
 npm test
 ```
 

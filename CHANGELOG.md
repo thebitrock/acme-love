@@ -1,3 +1,57 @@
+## [2.9.2](https://github.com/thebitrock/acme-love/compare/v2.9.1...v2.9.2) (2026-11-29)
+
+### Bug Fixes
+
+- **cli:** reject a cert domain that is not a DNS name before using it as a file name ([a3c47bb](https://github.com/thebitrock/acme-love/commit/a3c47bbc671b6c587ae40bed52903e932494acd7)), closes [#97](https://github.com/thebitrock/acme-love/issues/97)
+
+## [2.9.1](https://github.com/thebitrock/acme-love/compare/v2.9.0...v2.9.1) (2026-11-29)
+
+### Bug Fixes
+
+- **pkg:** put types first in the exports map and drop dead package files ([9661aa2](https://github.com/thebitrock/acme-love/commit/9661aa2d0d482ade00e2492f6ac8b7ebdcda9974)), closes [#32](https://github.com/thebitrock/acme-love/issues/32)
+
+## [2.9.0](https://github.com/thebitrock/acme-love/compare/v2.8.2...v2.9.0) (2026-11-29)
+
+### Features
+
+- **core:** AbortSignal for waitOrder and challenge solving; retry idempotent reads ([f182506](https://github.com/thebitrock/acme-love/commit/f1825066614217927390614317bcba77e1537541)), closes [#72](https://github.com/thebitrock/acme-love/issues/72)
+
+## [2.8.2](https://github.com/thebitrock/acme-love/compare/v2.8.1...v2.8.2) (2026-11-29)
+
+### Bug Fixes
+
+- **managers:** validate Replay-Nonce from responses and keep nonces out of debug logs ([a50bd00](https://github.com/thebitrock/acme-love/commit/a50bd00be8116fdbb378345cd076eb483935b3e2)), closes [#55](https://github.com/thebitrock/acme-love/issues/55)
+
+## [2.8.1](https://github.com/thebitrock/acme-love/compare/v2.8.0...v2.8.1) (2026-11-29)
+
+### Bug Fixes
+
+- **errors:** keep the HTTP status and a body excerpt for non-problem error responses ([727ff43](https://github.com/thebitrock/acme-love/commit/727ff4345428a013d50d955125e2142c1bb691fd)), closes [#72](https://github.com/thebitrock/acme-love/issues/72)
+
+## [2.8.0](https://github.com/thebitrock/acme-love/compare/v2.7.6...v2.8.0) (2026-11-29)
+
+### Features
+
+- **core:** polling options, setAllFirst and cleanup for challenge solving ([513d2ba](https://github.com/thebitrock/acme-love/commit/513d2ba15ef9108e6c1f1453f69a7f07b88681ae)), closes [#80](https://github.com/thebitrock/acme-love/issues/80)
+
+## [2.7.6](https://github.com/thebitrock/acme-love/compare/v2.7.5...v2.7.6) (2026-11-29)
+
+### Bug Fixes
+
+- **crypto:** SAN-only CSR when the first name is longer than 64 characters ([066257f](https://github.com/thebitrock/acme-love/commit/066257fe862f336ed1f1d51fb1963d4829e5e1d4)), closes [#81](https://github.com/thebitrock/acme-love/issues/81)
+
+## [2.7.5](https://github.com/thebitrock/acme-love/compare/v2.7.4...v2.7.5) (2026-11-29)
+
+### Bug Fixes
+
+- **crypto:** type generateKeyPair() result with a required private key ([960496c](https://github.com/thebitrock/acme-love/commit/960496cc761d2c7d58b738876b9981f2f8c8bab5)), closes [#49](https://github.com/thebitrock/acme-love/issues/49) [#78](https://github.com/thebitrock/acme-love/issues/78)
+
+## [2.7.4](https://github.com/thebitrock/acme-love/compare/v2.7.3...v2.7.4) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** honour Retry-After when polling orders; deduplicate response handling ([b8cbdc8](https://github.com/thebitrock/acme-love/commit/b8cbdc8f37b2b84acd7e7fdebf897d50de345bb4)), closes [#82](https://github.com/thebitrock/acme-love/issues/82) [#29](https://github.com/thebitrock/acme-love/issues/29) [#80](https://github.com/thebitrock/acme-love/issues/80) [#81](https://github.com/thebitrock/acme-love/issues/81) [#29](https://github.com/thebitrock/acme-love/issues/29)
+
 ## [2.7.3](https://github.com/thebitrock/acme-love/compare/v2.7.2...v2.7.3) (2026-11-29)
 
 ### Bug Fixes

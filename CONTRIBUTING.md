@@ -43,8 +43,8 @@ npm run lint # Check code style
 npm run format # Format code
 
 # CLI development
-npm run cli:help # Test CLI
-npm run cli:staging # Interactive staging mode
+npm run cli -- --help # Run the CLI from source
+npm run cli -- interactive --staging # Interactive staging mode
 ```
 
 ## Testing
@@ -64,8 +64,8 @@ npm test
 
 # Run specific test types
 npm run test:unit
-npm run test:e2e
-npm run test:stress
+npm run test:e2e      # Let's Encrypt staging, needs network
+npm run test:pebble   # local Pebble CA, see docs/TESTING.md
 
 # Run with coverage
 npm run test:coverage
