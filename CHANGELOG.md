@@ -1,3 +1,9 @@
+## [2.6.4](https://github.com/thebitrock/acme-love/compare/v2.6.3...v2.6.4) (2026-11-29)
+
+### Bug Fixes
+
+- **utils:** User-Agent reports the real package version ([c6cfb1a](https://github.com/thebitrock/acme-love/commit/c6cfb1a75d3ba6556bb717ccd0e3e7c3fba64afa)), closes [#16](https://github.com/thebitrock/acme-love/issues/16)
+
 ## [2.6.3](https://github.com/thebitrock/acme-love/compare/v2.6.2...v2.6.3) (2026-11-29)
 
 ### Bug Fixes
