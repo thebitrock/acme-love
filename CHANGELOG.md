@@ -1,3 +1,15 @@
+## [2.7.3](https://github.com/thebitrock/acme-love/compare/v2.7.2...v2.7.3) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** parse PEM without backtracking regexes ([5e63ab6](https://github.com/thebitrock/acme-love/commit/5e63ab6ca3692695a516f6e3284a00c85887aa9d)), closes [#76](https://github.com/thebitrock/acme-love/issues/76) [#75](https://github.com/thebitrock/acme-love/issues/75)
+
+## [2.7.2](https://github.com/thebitrock/acme-love/compare/v2.7.1...v2.7.2) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** revokeCertificate() uses only the leaf of a PEM chain ([1487a2f](https://github.com/thebitrock/acme-love/commit/1487a2f4f6139dbfb375bcd6f8655ea5d8b6bb32)), closes [#31](https://github.com/thebitrock/acme-love/issues/31) [#75](https://github.com/thebitrock/acme-love/issues/75)
+
 ## [2.7.1](https://github.com/thebitrock/acme-love/compare/v2.7.0...v2.7.1) (2026-11-29)
 
 ### Bug Fixes
