@@ -41,7 +41,7 @@ export class AcmeOrderManager {
     const response = await this.signer.signedPost(directory.newOrder, payload);
 
     if (response.statusCode !== 201) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     const order = response.body as AcmeOrder;
@@ -77,7 +77,7 @@ export class AcmeOrderManager {
     const response = await this.signer.signedPost(order.finalize, payload);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     const finalizedOrder = response.body as AcmeOrder;
@@ -119,7 +119,7 @@ export class AcmeOrderManager {
 
       const response = await this.signer.signedPost(orderUrl, null);
       if (response.statusCode !== 200) {
-        throw createErrorFromProblem(response.body);
+        throw createErrorFromProblem(response.body, response.headers);
       }
 
       currentOrder = { ...(response.body as AcmeOrder), url: orderUrl };
@@ -153,7 +153,7 @@ export class AcmeOrderManager {
     for (const authzUrl of order.authorizations ?? []) {
       const response = await this.signer.signedPost(authzUrl, null);
       if (response.statusCode !== 200) {
-        return createErrorFromProblem(response.body);
+        return createErrorFromProblem(response.body, response.headers);
       }
       const authz = response.body as AcmeAuthorization;
       const failed = authz.challenges?.find((challenge) => challenge.error);
@@ -182,7 +182,7 @@ export class AcmeOrderManager {
     const response = await this.signer.signedPost(order.certificate, null);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     return response.body as string;

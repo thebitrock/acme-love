@@ -5,6 +5,7 @@
  */
 
 import { debugRateLimit } from '../utils/debug.js';
+import { parseRetryAfterMs, retryAfterMsFromHeaders } from '../utils/retry-after.js';
 import {
   RATE_LIMIT_MIN_INTERVAL_MS,
   RATE_LIMIT_MAX_RETRIES,
@@ -26,7 +27,7 @@ export interface RateLimiterOptions {
 export interface RateLimitInfo {
   /** The endpoint that was rate limited */
   endpoint: string;
-  /** Time when we can retry (Unix timestamp) */
+  /** Time when we can retry (Unix timestamp in milliseconds) */
   retryAfter: number;
   /** Original retry delay in seconds from server */
   retryDelaySeconds: number;
@@ -76,40 +77,17 @@ export class RateLimiter {
    * @param endpoint - Optional endpoint identifier for per-endpoint limiting
    */
   public async acquire(endpoint = 'default'): Promise<void> {
-    // Check if there's already a pending acquire for this endpoint
-    const pendingAcquire = this.pendingAcquires.get(endpoint);
-    if (pendingAcquire) {
-      // Show rate limit status while coordinating
-      const rateLimitedUntil = this.rateLimits.get(endpoint);
-      if (rateLimitedUntil && Date.now() < rateLimitedUntil) {
-        const waitMs = rateLimitedUntil - Date.now();
-        const waitSeconds = Math.ceil(waitMs / 1000);
-        debugRateLimit(
-          'RATE LIMIT COORDINATION: waiting for existing acquire on endpoint %s (rate limited for %ds more)',
-          endpoint,
-          waitSeconds,
-        );
-      } else {
-        debugRateLimit(
-          'RATE LIMIT COORDINATION: waiting for existing acquire on endpoint %s',
-          endpoint,
-        );
-      }
-
-      await pendingAcquire;
-      // After the first acquire completes, others can proceed without additional delay
-      return;
-    }
-
-    // Create and store the acquire promise for coordination
-    const acquirePromise = this.doAcquire(endpoint);
-    this.pendingAcquires.set(endpoint, acquirePromise);
-
+    // Queue behind earlier callers for this endpoint: each caller gets its own
+    // slot, so the minimum interval and any Retry-After apply to every request.
+    const previous = this.pendingAcquires.get(endpoint) ?? Promise.resolve();
+    const current = previous.then(() => this.doAcquire(endpoint));
+    this.pendingAcquires.set(endpoint, current);
     try {
-      await acquirePromise;
+      await current;
     } finally {
-      // Clean up the pending promise when done
-      this.pendingAcquires.delete(endpoint);
+      if (this.pendingAcquires.get(endpoint) === current) {
+        this.pendingAcquires.delete(endpoint);
+      }
     }
   }
 
@@ -135,8 +113,8 @@ export class RateLimiter {
       await this.sleep(waitMs);
     }
 
-    // Enforce minimum interval between requests
-    const timeSinceLastRequest = now - this.lastRequest;
+    // Enforce minimum interval between requests (measured after any Retry-After wait)
+    const timeSinceLastRequest = Date.now() - this.lastRequest;
     if (timeSinceLastRequest < this.minInterval) {
       const waitMs = this.minInterval - timeSinceLastRequest;
       debugRateLimit('Enforcing minimum interval, waiting %dms', waitMs);
@@ -220,8 +198,8 @@ export class RateLimiter {
               `Rate limit exceeded for ${endpoint} after ${this.opts.maxRetries + 1} attempts`,
               {
                 endpoint,
-                retryAfter,
-                retryDelaySeconds: Math.floor(retryAfter / 1000),
+                retryAfter: Date.now() + retryAfter * 1000,
+                retryDelaySeconds: retryAfter,
                 attempts: attempt,
               },
             );
@@ -262,23 +240,13 @@ export class RateLimiter {
       return true;
     }
 
-    // Check for HTTP 429 or 503 status codes (both direct and nested in response)
+    // HTTP 429 or 503 status (direct or nested in response). Messages are not
+    // inspected: wording is not a reliable signal.
     if (error && typeof error === 'object') {
       const errorObj = error as { status?: number; response?: { status?: number } };
       const status = errorObj.status || errorObj.response?.status;
       if (status === 429 || status === 503) {
         return true;
-      }
-    }
-
-    // Check for error messages containing rate limit keywords
-    if (error && typeof error === 'object' && 'message' in error) {
-      const message = (error as { message: string }).message;
-      if (typeof message === 'string') {
-        const lowerMessage = message.toLowerCase();
-        if (lowerMessage.includes('rate limit') || lowerMessage.includes('too many')) {
-          return true;
-        }
       }
     }
 
@@ -292,41 +260,28 @@ export class RateLimiter {
     if (error instanceof RateLimitError) {
       return error.rateLimitInfo.retryDelaySeconds;
     }
-
-    // Try to extract from error object headers (both direct and nested in response)
-    if (error && typeof error === 'object') {
-      const errorObj = error as {
-        retryAfter?: unknown;
-        headers?: { 'retry-after'?: string };
-        response?: { headers?: { 'retry-after'?: string } };
-      };
-
-      // First check for direct retryAfter property
-      if ('retryAfter' in errorObj) {
-        const retryAfter = errorObj.retryAfter;
-        if (typeof retryAfter === 'number') {
-          return retryAfter;
-        }
-        if (typeof retryAfter === 'string') {
-          const parsed = parseInt(retryAfter, 10);
-          if (!isNaN(parsed)) {
-            return parsed;
-          }
-        }
-      }
-
-      // Then check for retry-after header (both direct and nested)
-      const headers = errorObj.headers || errorObj.response?.headers;
-      if (headers && headers['retry-after']) {
-        const retryAfterHeader = headers['retry-after'];
-        const parsed = parseInt(retryAfterHeader, 10);
-        if (!isNaN(parsed)) {
-          return parsed;
-        }
-      }
+    if (!error || typeof error !== 'object') {
+      return 0;
     }
 
-    return 0;
+    const errorObj = error as {
+      retryAfter?: unknown;
+      headers?: Record<string, unknown>;
+      response?: { headers?: Record<string, unknown> };
+    };
+
+    // RateLimitedError (from a problem document) carries a Date
+    if (errorObj.retryAfter instanceof Date) {
+      return Math.max(0, Math.ceil((errorObj.retryAfter.getTime() - Date.now()) / 1000));
+    }
+    // Plain seconds, or a raw Retry-After value
+    const direct = parseRetryAfterMs(errorObj.retryAfter);
+    if (direct !== null) {
+      return Math.ceil(direct / 1000);
+    }
+
+    const fromHeaders = retryAfterMsFromHeaders(errorObj.headers ?? errorObj.response?.headers);
+    return fromHeaders === null ? 0 : Math.ceil(fromHeaders / 1000);
   }
 
   /**
