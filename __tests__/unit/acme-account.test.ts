@@ -6,49 +6,52 @@ import type { AcmeRequestSigner } from '../../src/lib/core/acme-request-signer.j
 import type { AcmeOrderManager } from '../../src/lib/core/acme-order-manager.js';
 import type { AcmeChallengeSolver } from '../../src/lib/core/acme-challenge-solver.js';
 
+// Untyped jest.fn() is Mock<(...args: unknown[]) => unknown>; mocks here return anything
+type AnyFn = (...args: any[]) => any;
+
 function makeMockSigner(keys: AccountKeys): AcmeRequestSigner {
   return {
     keys,
     kid: '',
-    signedPost: jest.fn().mockResolvedValue({
+    signedPost: jest.fn<AnyFn>().mockResolvedValue({
       statusCode: 200,
       headers: {},
       body: {},
     }),
-    keyAuthorization: jest.fn().mockResolvedValue('token.thumbprint'),
-    getDirectory: jest.fn().mockResolvedValue({
+    keyAuthorization: jest.fn<AnyFn>().mockResolvedValue('token.thumbprint'),
+    getDirectory: jest.fn<AnyFn>().mockResolvedValue({
       newNonce: 'https://acme.test/new-nonce',
       newAccount: 'https://acme.test/new-account',
       newOrder: 'https://acme.test/new-order',
       revokeCert: 'https://acme.test/revoke-cert',
     }),
     createExternalAccountBindingJws: jest
-      .fn()
+      .fn<AnyFn>()
       .mockResolvedValue({ protected: 'p', payload: 'q', signature: 's' }),
   } as unknown as AcmeRequestSigner;
 }
 
 function makeMockOrders(): AcmeOrderManager {
   return {
-    createOrder: jest.fn().mockResolvedValue({
+    createOrder: jest.fn<AnyFn>().mockResolvedValue({
       status: 'pending',
       identifiers: [{ type: 'dns', value: 'example.com' }],
       authorizations: [],
       finalize: 'https://acme.test/finalize/1',
     }),
-    finalize: jest.fn().mockResolvedValue({ status: 'processing' }),
-    waitOrder: jest.fn().mockResolvedValue({ status: 'valid' }),
-    downloadCertificate: jest.fn().mockResolvedValue('-----BEGIN CERTIFICATE-----\n...'),
+    finalize: jest.fn<AnyFn>().mockResolvedValue({ status: 'processing' }),
+    waitOrder: jest.fn<AnyFn>().mockResolvedValue({ status: 'valid' }),
+    downloadCertificate: jest.fn<AnyFn>().mockResolvedValue('-----BEGIN CERTIFICATE-----\n...'),
   } as unknown as AcmeOrderManager;
 }
 
 function makeMockChallenges(): AcmeChallengeSolver {
   return {
-    resolveAuthorization: jest.fn(),
-    getChallenge: jest.fn().mockResolvedValue({ type: 'dns-01', status: 'pending' }),
-    acceptChallenge: jest.fn().mockResolvedValue({ type: 'dns-01', status: 'processing' }),
-    solveDns01: jest.fn().mockResolvedValue({ status: 'ready' }),
-    solveHttp01: jest.fn().mockResolvedValue({ status: 'ready' }),
+    resolveAuthorization: jest.fn<AnyFn>(),
+    getChallenge: jest.fn<AnyFn>().mockResolvedValue({ type: 'dns-01', status: 'pending' }),
+    acceptChallenge: jest.fn<AnyFn>().mockResolvedValue({ type: 'dns-01', status: 'processing' }),
+    solveDns01: jest.fn<AnyFn>().mockResolvedValue({ status: 'ready' }),
+    solveHttp01: jest.fn<AnyFn>().mockResolvedValue({ status: 'ready' }),
   } as unknown as AcmeChallengeSolver;
 }
 
@@ -190,7 +193,7 @@ describe('AcmeAccount', () => {
 
     describe('register', () => {
       test('successful registration returns accountUrl', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 201,
           headers: { location: 'https://acme.test/acct/1' },
           body: { status: 'valid', contact: ['mailto:test@example.com'] },
@@ -207,7 +210,7 @@ describe('AcmeAccount', () => {
       });
 
       test('handles contact as array', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 200,
           headers: { location: 'https://acme.test/acct/2' },
           body: { status: 'valid' },
@@ -218,7 +221,7 @@ describe('AcmeAccount', () => {
           termsOfServiceAgreed: true,
         });
 
-        const call = (mockSigner.signedPost as jest.Mock).mock.calls[0];
+        const call = (mockSigner.signedPost as jest.Mock<AnyFn>).mock.calls[0];
         const payload = call[1] as Record<string, unknown>;
         const contacts = payload.contact as string[];
         expect(contacts).toContain('mailto:a@test.com');
@@ -226,7 +229,7 @@ describe('AcmeAccount', () => {
       });
 
       test('throws on non-200/201 response', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 403,
           headers: {},
           body: { type: 'urn:ietf:params:acme:error:unauthorized', detail: 'no' },
@@ -238,7 +241,7 @@ describe('AcmeAccount', () => {
       });
 
       test('throws AccountError when Location header missing', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 201,
           headers: {},
           body: { status: 'valid' },
@@ -250,7 +253,7 @@ describe('AcmeAccount', () => {
       });
 
       test('throws on non-HTTPS Location header', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 201,
           headers: { location: 'http://insecure.test/acct/1' },
           body: { status: 'valid' },
@@ -271,7 +274,7 @@ describe('AcmeAccount', () => {
           externalAccountBinding: { kid: 'eab-kid', hmacKey: 'dGVzdA' },
         });
 
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 201,
           headers: { location: 'https://acme.test/acct/3' },
           body: { status: 'valid' },
@@ -286,7 +289,7 @@ describe('AcmeAccount', () => {
           { kid: 'eab-kid', hmacKey: 'dGVzdA' },
           'https://acme.test/new-account',
         );
-        const payload = (mockSigner.signedPost as jest.Mock).mock.calls.at(-1)![1] as any;
+        const payload = (mockSigner.signedPost as jest.Mock<AnyFn>).mock.calls.at(-1)![1] as any;
         expect(payload.externalAccountBinding).toEqual({
           protected: 'p',
           payload: 'q',
@@ -298,7 +301,7 @@ describe('AcmeAccount', () => {
     describe('getAccount', () => {
       test('returns account info when registered', async () => {
         mockSigner.kid = 'https://acme.test/acct/1';
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 200,
           body: { status: 'valid', contact: ['mailto:test@example.com'] },
         });
@@ -315,7 +318,7 @@ describe('AcmeAccount', () => {
 
       test('throws on non-200 response', async () => {
         mockSigner.kid = 'https://acme.test/acct/1';
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 403,
           body: { type: 'urn:ietf:params:acme:error:unauthorized', detail: 'gone' },
         });
@@ -326,7 +329,7 @@ describe('AcmeAccount', () => {
 
     describe('fetch', () => {
       test('returns parsed body on success', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 200,
           body: { data: 'value' },
         });
@@ -336,7 +339,7 @@ describe('AcmeAccount', () => {
       });
 
       test('throws on non-200 response', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 404,
           body: { type: 'urn:ietf:params:acme:error:malformed', detail: 'not found' },
         });
@@ -347,7 +350,7 @@ describe('AcmeAccount', () => {
 
     describe('revokeCertificate', () => {
       test('succeeds on 200 response', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 200,
           body: {},
         });
@@ -358,7 +361,7 @@ describe('AcmeAccount', () => {
       });
 
       test('includes reason code when provided', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 200,
           body: {},
         });
@@ -367,13 +370,13 @@ describe('AcmeAccount', () => {
           '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIJALRiMLAh9lvBMA0GCSqGSIb3DQEBCwUA\n-----END CERTIFICATE-----';
         await diAccount.revokeCertificate(pem, 1);
 
-        const call = (mockSigner.signedPost as jest.Mock).mock.calls[0];
+        const call = (mockSigner.signedPost as jest.Mock<AnyFn>).mock.calls[0];
         const payload = call[1] as Record<string, unknown>;
         expect(payload.reason).toBe(1);
       });
 
       test('throws on non-200 response', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 403,
           body: { type: 'urn:ietf:params:acme:error:unauthorized', detail: 'no' },
         });
@@ -421,14 +424,14 @@ describe('AcmeAccount', () => {
 
       test('solveDns01 delegates to challenges', async () => {
         const order = { status: 'pending' } as any;
-        const opts = { setDns: jest.fn(), waitFor: jest.fn() };
+        const opts = { setDns: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() };
         await diAccount.solveDns01(order, opts);
         expect(mockChallenges.solveDns01).toHaveBeenCalledWith(order, opts);
       });
 
       test('solveHttp01 delegates to challenges', async () => {
         const order = { status: 'pending' } as any;
-        const opts = { setHttp: jest.fn(), waitFor: jest.fn() };
+        const opts = { setHttp: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() };
         await diAccount.solveHttp01(order, opts);
         expect(mockChallenges.solveHttp01).toHaveBeenCalledWith(order, opts);
       });
@@ -462,7 +465,7 @@ describe('AcmeAccount', () => {
 
     describe('getAuthorization', () => {
       test('returns authorization on success', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 200,
           body: { identifier: { type: 'dns', value: 'example.com' }, status: 'pending' },
         });
@@ -472,7 +475,7 @@ describe('AcmeAccount', () => {
       });
 
       test('throws on non-200 response', async () => {
-        (mockSigner.signedPost as jest.Mock).mockResolvedValueOnce({
+        (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 404,
           body: { type: 'urn:ietf:params:acme:error:malformed', detail: 'not found' },
         });

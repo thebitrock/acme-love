@@ -68,6 +68,6 @@ describe('External Account Binding (RFC 8555 §7.3.4)', () => {
     const eab = (payload as any).externalAccountBinding;
     expect(typeof eab).toBe('object');
     const { protectedHeader } = await jose.flattenedVerify(eab, jose.base64url.decode(EAB.hmacKey));
-    expect(protectedHeader.url).toBe(NEW_ACCOUNT);
+    expect(protectedHeader?.url).toBe(NEW_ACCOUNT);
   });
 });
