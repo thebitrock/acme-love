@@ -33,6 +33,9 @@ jobs:
       - name: Format
         run: npm run format:check
 
+      - name: README table of contents
+        run: npm run toc:check
+
       - name: Architecture rules
         run: npm run lint:arch
 
