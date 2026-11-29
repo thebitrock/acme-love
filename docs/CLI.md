@@ -139,7 +139,6 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | `--directory <url>`     | Custom ACME directory                         | `--directory https://acme.ca.com/dir` |
 | `-o, --output <path>`   | Output directory for certificates             | `-o ./certs`                          |
 | `--account-key <path>`  | Path to account key                           | `--account-key ./account.json`        |
-| `--force`               | Force certificate renewal                     | `--force`                             |
 | `--challenge <type>`    | Challenge type: `dns-01` or `http-01`         | `--challenge dns-01`                  |
 | `--account-algo <algo>` | Account key algorithm                         | `--account-algo ec-p256`              |
 | `--cert-algo <algo>`    | Certificate key algorithm                     | `--cert-algo ec-p384`                 |
@@ -369,8 +368,7 @@ acme-love cert \
  -e "$EMAIL" \
  --production \
  --account-key "$ACCOUNT_KEY" \
- -o "$CERT_DIR" \
- --force
+ -o "$CERT_DIR"
 
 # Restart web server (example for nginx)
 if [ $? -eq 0 ]; then
