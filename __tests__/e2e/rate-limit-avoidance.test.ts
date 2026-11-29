@@ -10,9 +10,9 @@
  * 4. Using different domains to avoid duplicate certificate limits
  */
 
-import { NonceManager } from '../src/lib/managers/nonce-manager.js';
-import { RateLimiter } from '../src/lib/managers/rate-limiter.js';
-import { cleanupTestResources } from './test-utils.js';
+import { NonceManager } from '../../src/lib/managers/nonce-manager.js';
+import { RateLimiter } from '../../src/lib/managers/rate-limiter.js';
+import { cleanupTestResources } from '../test-utils.js';
 
 // Use a real HTTP client for this test
 async function realFetch(url: string) {
