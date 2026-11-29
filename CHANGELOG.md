@@ -1,3 +1,9 @@
+## [2.6.3](https://github.com/thebitrock/acme-love/compare/v2.6.2...v2.6.3) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** waitOrder fails fast on invalid orders with the server's error ([ad752e0](https://github.com/thebitrock/acme-love/commit/ad752e08d2599c26d77d4250aceb35915a8ec80c)), closes [#15](https://github.com/thebitrock/acme-love/issues/15)
+
 ## [2.6.2](https://github.com/thebitrock/acme-love/compare/v2.6.1...v2.6.2) (2026-11-29)
 
 ### Bug Fixes
