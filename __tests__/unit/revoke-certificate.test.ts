@@ -28,10 +28,10 @@ describe('pemToBase64Url', () => {
     expect(buf.length).toBeGreaterThan(0);
   });
 
-  it('handles multi-certificate PEM (chain)', () => {
-    const chain = `${SAMPLE_PEM}\n${SAMPLE_PEM}`;
-    const result = pemToBase64Url(chain);
-    expect(result).toMatch(/^[A-Za-z0-9_-]+$/);
+  it('uses only the first (leaf) certificate of a chain (RFC 8555 §7.6)', () => {
+    const issuer = SAMPLE_PEM.replace('MIIB', 'MIIC');
+    const leafOnly = pemToBase64Url(SAMPLE_PEM);
+    expect(pemToBase64Url(`${SAMPLE_PEM}\n${issuer}\n`)).toBe(leafOnly);
   });
 
   it('handles PEM with extra whitespace', () => {
