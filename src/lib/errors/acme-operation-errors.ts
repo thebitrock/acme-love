@@ -154,10 +154,7 @@ export class AccountError extends AcmeOperationError {
  * Union type for all ACME operation errors
  */
 export type AcmeOperationErrorType =
-  | AuthorizationError
-  | ChallengeError
-  | OrderError
-  | AccountError;
+  AuthorizationError | ChallengeError | OrderError | AccountError;
 
 /**
  * Type guards for error type checking
