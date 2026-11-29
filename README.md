@@ -321,13 +321,14 @@ await account.revokeCertificate(certificate, REVOCATION_REASON.KEY_COMPROMISE); 
 
 `solveDns01()` and `solveHttp01()` take these options besides `setDns` / `setHttp` and `waitFor` (types `SolveDns01Options`, `SolveHttp01Options`):
 
-| Option        | Default     | Effect                                                                                                                                                                                                                                       |
-| ------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.      |
-| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record. |
-| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                |
+| Option        | Default     | Effect                                                                                                                                                                                                                                                                    |
+| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.                                   |
+| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record.                              |
+| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                                             |
+| `signal`      | none        | `AbortSignal` to cancel the solve. It is checked before each authorization and each challenge response, and passed to the order poll. The solve rejects with `signal.reason` and `cleanup` still runs. A request already in flight finishes, bounded by `http.timeoutMs`. |
 
-`waitOrder(order, statuses, { intervalMs, timeoutMs })` takes the same polling options. Between polls the client uses the server's `Retry-After` (clamped to 1–60 s) when it sends one. A timeout throws `OrderError`.
+`waitOrder(order, statuses, { intervalMs, timeoutMs, signal })` takes the same polling options. Between polls the client uses the server's `Retry-After` (clamped to 1–60 s) when it sends one. A timeout throws `OrderError`.
 
 ```ts
 const ready = await account.solveDns01(order, {
@@ -1113,7 +1114,7 @@ const client2 = new AcmeClient('https://dv.acme-v02.api.pki.goog/directory');
 const client3 = new AcmeClient('https://my-custom-ca.com/acme/directory');
 ```
 
-**Private CA, proxy and timeouts.** `http.dispatcher` takes any undici `Dispatcher`. With it you can trust a private root (step-ca, Pebble, an internal Boulder) without `NODE_EXTRA_CA_CERTS`, or send requests through a proxy. `http.timeoutMs` limits the wait for response headers, and again for each pause while the body is read.
+**Private CA, proxy and timeouts.** `http.dispatcher` takes any undici `Dispatcher`. With it you can trust a private root (step-ca, Pebble, an internal Boulder) without `NODE_EXTRA_CA_CERTS`, or send requests through a proxy. `http.timeoutMs` limits the wait for response headers, and again for each pause while the body is read. The directory GET and the certificate download are idempotent and are retried up to 3 times on network errors, 408, 429 and 5xx, with backoff and `Retry-After`. Other ACME requests are not retried automatically.
 
 ```ts
 import { Agent, ProxyAgent } from 'undici';
