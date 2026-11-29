@@ -1,3 +1,9 @@
+## [2.8.1](https://github.com/thebitrock/acme-love/compare/v2.8.0...v2.8.1) (2026-11-29)
+
+### Bug Fixes
+
+- **errors:** keep the HTTP status and a body excerpt for non-problem error responses ([727ff43](https://github.com/thebitrock/acme-love/commit/727ff4345428a013d50d955125e2142c1bb691fd)), closes [#72](https://github.com/thebitrock/acme-love/issues/72)
+
 ## [2.8.0](https://github.com/thebitrock/acme-love/compare/v2.7.6...v2.8.0) (2026-11-29)
 
 ### Features
