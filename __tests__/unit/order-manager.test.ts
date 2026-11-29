@@ -140,6 +140,144 @@ describe('AcmeOrderManager', () => {
     });
   });
 
+  describe('waitOrder on invalid orders', () => {
+    const processing = { statusCode: 200, headers: {}, body: { status: 'processing' } };
+    const unauthorized = {
+      type: 'urn:ietf:params:acme:error:unauthorized',
+      detail: 'Incorrect TXT record found at _acme-challenge.example.com',
+      status: 403,
+    };
+
+    async function runWithFakeTimers(manager: AcmeOrderManager, order: AcmeOrder) {
+      jest.useFakeTimers();
+      try {
+        const settled = manager.waitOrder(order, ['ready', 'valid']).then(
+          (value) => ({ value }),
+          (error: unknown) => ({ error }),
+        );
+        for (let i = 0; i < 5; i++) {
+          await jest.advanceTimersByTimeAsync(5_000);
+        }
+        return await settled;
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+
+    it('stops polling and throws the order error once the order becomes invalid', async () => {
+      const signer = makeMockSigner([
+        processing,
+        processing,
+        { statusCode: 200, headers: {}, body: { status: 'invalid', error: unauthorized } },
+        processing,
+      ]);
+      const manager = new AcmeOrderManager(signer);
+      const order = makeOrder({ status: 'pending', url: 'https://acme.test/order/1' });
+
+      const result = (await runWithFakeTimers(manager, order)) as { error?: any };
+
+      expect(signer.signedPost).toHaveBeenCalledTimes(3);
+      expect(result.error).toBeDefined();
+      expect(result.error.name).toBe('UnauthorizedError');
+      expect(result.error.detail).toBe(unauthorized.detail);
+    });
+
+    it('fails immediately when the order passed in is already invalid', async () => {
+      const signer = makeMockSigner();
+      const manager = new AcmeOrderManager(signer);
+      const order = makeOrder({
+        status: 'invalid',
+        url: 'https://acme.test/order/1',
+        error: unauthorized,
+      } as Partial<AcmeOrder>);
+
+      await expect(manager.waitOrder(order, ['ready'])).rejects.toMatchObject({
+        detail: unauthorized.detail,
+      });
+      expect(signer.signedPost).not.toHaveBeenCalled();
+    });
+
+    it('without order.error, fetches the authorizations and throws the challenge error', async () => {
+      const signer = makeMockSigner([
+        processing,
+        {
+          statusCode: 200,
+          headers: {},
+          body: {
+            status: 'invalid',
+            authorizations: ['https://acme.test/authz/1', 'https://acme.test/authz/2'],
+          },
+        },
+        {
+          statusCode: 200,
+          headers: {},
+          body: {
+            status: 'valid',
+            identifier: { type: 'dns', value: 'a.example.com' },
+            challenges: [{ type: 'dns-01', status: 'valid', url: 'https://acme.test/chall/1' }],
+          },
+        },
+        {
+          statusCode: 200,
+          headers: {},
+          body: {
+            status: 'invalid',
+            identifier: { type: 'dns', value: 'example.com' },
+            challenges: [
+              {
+                type: 'dns-01',
+                status: 'invalid',
+                url: 'https://acme.test/chall/2',
+                error: unauthorized,
+              },
+            ],
+          },
+        },
+      ]);
+      const manager = new AcmeOrderManager(signer);
+      const order = makeOrder({ status: 'pending', url: 'https://acme.test/order/1' });
+
+      const result = (await runWithFakeTimers(manager, order)) as { error?: any };
+
+      expect(result.error?.name).toBe('UnauthorizedError');
+      expect(result.error?.detail).toBe(unauthorized.detail);
+      expect(signer.signedPost.mock.calls.map((c: any[]) => c[0])).toEqual([
+        'https://acme.test/order/1',
+        'https://acme.test/order/1',
+        'https://acme.test/authz/1',
+        'https://acme.test/authz/2',
+      ]);
+      expect(signer.signedPost.mock.calls.every((c: any[]) => c[1] === null)).toBe(true);
+    });
+
+    it('without any error detail, throws an invalid-order OrderError', async () => {
+      const signer = makeMockSigner([
+        {
+          statusCode: 200,
+          headers: {},
+          body: { status: 'invalid', authorizations: ['https://acme.test/authz/1'] },
+        },
+        {
+          statusCode: 200,
+          headers: {},
+          body: {
+            status: 'invalid',
+            identifier: { type: 'dns', value: 'example.com' },
+            challenges: [],
+          },
+        },
+      ]);
+      const manager = new AcmeOrderManager(signer);
+      const order = makeOrder({ status: 'pending', url: 'https://acme.test/order/1' });
+
+      const result = (await runWithFakeTimers(manager, order)) as { error?: any };
+
+      expect(result.error?.name).toBe('AuthorizationError');
+      expect(result.error?.message).toContain('example.com');
+      expect(signer.signedPost).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('waitOrder', () => {
     it('returns immediately when order already in target status', async () => {
       const signer = makeMockSigner();
