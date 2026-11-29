@@ -1,6 +1,6 @@
-import { NonceManager, type NonceManagerOptions } from '../src/lib/managers/nonce-manager.js';
-import { RateLimiter } from '../src/lib/managers/rate-limiter.js';
-import type { ParsedResponseData } from '../src/lib/transport/http-client.js';
+import { NonceManager, type NonceManagerOptions } from '../../src/lib/managers/nonce-manager.js';
+import { RateLimiter } from '../../src/lib/managers/rate-limiter.js';
+import type { ParsedResponseData } from '../../src/lib/transport/http-client.js';
 
 // Helper to create complete ParsedResponseData mock objects
 function createMockResponse(partial: {

@@ -43,8 +43,8 @@ npm run lint # Check code style
 npm run format # Format code
 
 # CLI development
-npm run cli:help # Test CLI
-npm run cli:staging # Interactive staging mode
+npm run cli -- --help # Run the CLI from source
+npm run cli -- interactive --staging # Interactive staging mode
 ```
 
 ## Testing

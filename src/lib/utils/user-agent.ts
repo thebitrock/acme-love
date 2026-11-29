@@ -13,7 +13,8 @@ let cachedPkg: PackageInfo | null = null;
  *
  * Resolved from this module's URL (the package is pure ESM, so `require` and
  * `__dirname` do not exist): three levels up from `src/lib/utils/` and from
- * the published `dist/lib/utils/`, four from the dev build's `dist/src/lib/utils/`.
+ * the published `dist/lib/utils/`. The four-level path is kept for builds that
+ * emit with `rootDir: ./` (`dist/src/lib/utils/`).
  */
 export function getPackageInfo(): PackageInfo {
   if (cachedPkg) return cachedPkg;

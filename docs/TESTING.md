@@ -101,8 +101,6 @@ npm run test:e2e:ci # E2E for CI (requires ACME_E2E_ENABLED=1)
 npm run test:coverage
 
 # Focused component tests
-npm run test:nonce-manager # Nonce manager focused tests (in-band)
-npm run test:rate-limiting # Rate limiting behavior & backoff
 npm run test:deadlock # Deadlock detection / concurrency safety
 
 # Stress tiers (instrumented performance runs)

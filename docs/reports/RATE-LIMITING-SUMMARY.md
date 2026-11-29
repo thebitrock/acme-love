@@ -27,7 +27,7 @@
 
 ### 2. Comprehensive Testing
 
-**Unit Tests** (`__tests__/rate-limiting.test.ts`)
+**Unit Tests** (`__tests__/unit/rate-limiter.test.ts`)
 
 - Testing of 503 response handling with Retry-After headers
 - Parsing of rate limit messages in error text
