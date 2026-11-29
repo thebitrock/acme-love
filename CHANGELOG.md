@@ -1,3 +1,9 @@
+## [2.6.5](https://github.com/thebitrock/acme-love/compare/v2.6.4...v2.6.5) (2026-11-29)
+
+### Bug Fixes
+
+- **cli:** reuse account keys of every supported algorithm ([c191633](https://github.com/thebitrock/acme-love/commit/c1916338014cbb6fe04d36316989ed3437f804e3)), closes [#17](https://github.com/thebitrock/acme-love/issues/17)
+
 ## [2.6.4](https://github.com/thebitrock/acme-love/compare/v2.6.3...v2.6.4) (2026-11-29)
 
 ### Bug Fixes
