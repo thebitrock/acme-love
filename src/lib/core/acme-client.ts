@@ -148,7 +148,7 @@ export class AcmeClient {
   private async fetchDirectory(): Promise<AcmeDirectory> {
     const res = await this.http.get(this.directoryUrl);
     if (res.statusCode !== 200) {
-      throw createErrorFromProblem(res.body, res.headers);
+      throw createErrorFromProblem(res.body, res.headers, res.statusCode);
     }
 
     const body = res.body;
