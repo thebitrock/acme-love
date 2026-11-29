@@ -13,8 +13,7 @@ src/lib/
 │   ├── acme-challenge-solver.ts   # DNS-01 and HTTP-01 challenge solving (Section 8)
 │   └── acme-request-signer.ts     # JWS signing, nonce management, EAB (Section 6.2)
 ├── managers/                      # State management
-│   ├── nonce-manager.ts           # Anti-replay nonce pool with prefetching
-│   └── rate-limiter.ts            # Rate limit detection, backoff, retry
+│   └── nonce-manager.ts           # Anti-replay nonce pool with prefetching, newNonce retries
 ├── transport/                     # HTTP transport layer
 │   ├── http-client.ts             # HTTPS-enforced undici client with size limits
 │   ├── middleware.ts              # Request/response pipeline (logging, UA, rate-limit)

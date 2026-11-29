@@ -518,7 +518,6 @@ import {
   AccountDoesNotExistError,
   OrderNotReadyError,
   ExternalAccountRequiredError,
-  RateLimitError, // From rate limiter
 } from 'acme-love';
 
 try {
@@ -567,13 +566,6 @@ try {
   if (error instanceof ExternalAccountRequiredError) {
     console.log(' This CA requires External Account Binding (EAB)');
     console.log(' Use --eab-hmac-key option or provide EAB credentials');
-  }
-
-  // Rate limiter errors (from internal rate limiting system)
-  if (error instanceof RateLimitError) {
-    console.log(` Internal rate limit: ${error.message}`);
-    console.log(` Attempts: ${error.rateLimitInfo.attempts}`);
-    console.log(` Retry in ${error.rateLimitInfo.retryDelaySeconds}s`);
   }
 
   // Generic ACME error with details
@@ -635,9 +627,7 @@ try {
 - `MalformedError` - Malformed request message
 - `CompoundError` - Multiple errors (check subproblems array)
 
-**Rate Limiting Errors:**
-
-- `RateLimitError` - Internal rate limiter exceeded retry attempts
+To have the library wait for `Retry-After` and retry 429/503 responses, pass `retry: { rateLimited: true }` to `AcmeAccount`. See [docs/RATE-LIMIT-GUIDE.md](docs/RATE-LIMIT-GUIDE.md).
 
 #### Error Handling Patterns
 

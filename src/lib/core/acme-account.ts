@@ -13,6 +13,7 @@ import {
   AcmeRequestSigner,
   type AccountKeys,
   type ExternalAccountBinding,
+  type RateLimitRetryOptions,
 } from './acme-request-signer.js';
 import { AcmeOrderManager } from './acme-order-manager.js';
 import { AcmeChallengeSolver, type ChallengePreparation } from './acme-challenge-solver.js';
@@ -29,7 +30,11 @@ import { AccountError } from '../errors/acme-operation-errors.js';
 import { pemToBase64Url } from '../utils/index.js';
 
 // Re-export types that were originally defined here
-export type { AccountKeys, ExternalAccountBinding } from './acme-request-signer.js';
+export type {
+  AccountKeys,
+  ExternalAccountBinding,
+  RateLimitRetryOptions,
+} from './acme-request-signer.js';
 export type { ChallengePreparation } from './acme-challenge-solver.js';
 
 /**
@@ -56,6 +61,8 @@ export interface AcmeAccountOptions {
   nonce?: Partial<NonceManagerOptions>;
   /** External account binding for CAs that require it */
   externalAccountBinding?: ExternalAccountBinding;
+  /** Opt-in wait-and-retry for 429/503 responses (off by default) */
+  retry?: RateLimitRetryOptions;
   /** @internal Test-only: inject a pre-built request signer */
   _signer?: AcmeRequestSigner;
   /** @internal Test-only: inject a pre-built order manager */
@@ -99,6 +106,7 @@ export class AcmeAccount {
       new AcmeRequestSigner(client, keys, {
         ...(opts.kid !== undefined && { kid: opts.kid }),
         ...(opts.nonce !== undefined && { nonce: opts.nonce }),
+        ...(opts.retry !== undefined && { retry: opts.retry }),
       });
     this.orders = opts._orders ?? new AcmeOrderManager(this.signer);
     this.challenges = opts._challenges ?? new AcmeChallengeSolver(this.signer, this.orders);

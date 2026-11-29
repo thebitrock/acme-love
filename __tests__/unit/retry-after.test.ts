@@ -1,6 +1,8 @@
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import { parseRetryAfterMs, retryAfterMsFromHeaders } from '../../src/lib/utils/retry-after.js';
-import { RateLimiter } from '../../src/lib/managers/rate-limiter.js';
+import { NonceManager } from '../../src/lib/managers/nonce-manager.js';
+import { withRetry } from '../../src/lib/transport/retry.js';
+import type { ParsedResponseData } from '../../src/lib/transport/http-client.js';
 import { createErrorFromProblem } from '../../src/lib/errors/factory.js';
 import { RateLimitedError } from '../../src/lib/errors/acme-server-errors.js';
 import { AcmeOrderManager } from '../../src/lib/core/acme-order-manager.js';
@@ -63,49 +65,48 @@ describe('createErrorFromProblem with headers', () => {
   });
 });
 
-describe('RateLimiter timing (fake timers)', () => {
+describe('withRetry (fake timers)', () => {
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it('gives every concurrent acquire its own slot, spaced by the minimum interval', async () => {
-    jest.useFakeTimers({ now: NOW });
-    const rl = new RateLimiter();
-    const acquiredAt: number[] = [];
-    const all = Promise.all(
-      [1, 2, 3].map(() => rl.acquire('/acme/new-nonce').then(() => acquiredAt.push(Date.now()))),
-    );
-    await jest.advanceTimersByTimeAsync(1_000);
-    await all;
-
-    expect(acquiredAt).toHaveLength(3);
-    expect(acquiredAt[1]! - acquiredAt[0]!).toBeGreaterThanOrEqual(100);
-    expect(acquiredAt[2]! - acquiredAt[1]!).toBeGreaterThanOrEqual(100);
-    rl.clear();
+  it('retries only what shouldRetry accepts', async () => {
+    const fn = jest.fn(async () => {
+      throw Object.assign(new Error('HTTP 503'), { statusCode: 503 });
+    });
+    await expect(withRetry(fn, { shouldRetry: () => false })).rejects.toThrow('HTTP 503');
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it('waits for the Retry-After of a 503 before the next attempt', async () => {
+  it('NonceManager waits for the Retry-After of a 503 newNonce before the next attempt', async () => {
     jest.useFakeTimers({ now: NOW });
-    const rl = new RateLimiter({ maxRetries: 2, baseDelayMs: 1, maxDelayMs: 5 });
     const callTimes: number[] = [];
-    const fn = jest.fn(async () => {
+    const fetch = jest.fn(async (): Promise<ParsedResponseData> => {
       callTimes.push(Date.now());
-      if (callTimes.length === 1) {
-        const err: any = new Error('newNonce failed: HTTP 503');
-        err.status = 503;
-        err.headers = { 'retry-after': new Date(NOW + 3_000).toUTCString() };
-        throw err;
-      }
-      return 'ok';
+      return callTimes.length === 1
+        ? ({
+            statusCode: 503,
+            headers: { 'retry-after': new Date(NOW + 3_000).toUTCString() },
+            body: undefined,
+          } as ParsedResponseData)
+        : ({
+            statusCode: 200,
+            headers: { 'replay-nonce': 'abc_123' },
+            body: undefined,
+          } as ParsedResponseData);
+    });
+    const nm = new NonceManager({
+      newNonceUrl: 'https://acme.test/new-nonce',
+      fetch,
+      prefetchLowWater: 0,
     });
 
-    const result = rl.executeWithRetry(fn, '/acme/new-nonce');
+    const nonce = nm.get('acme.test');
     await jest.advanceTimersByTimeAsync(5_000);
 
-    await expect(result).resolves.toBe('ok');
-    expect(fn).toHaveBeenCalledTimes(2);
+    await expect(nonce).resolves.toBe('abc_123');
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(callTimes[1]! - callTimes[0]!).toBeGreaterThanOrEqual(3_000);
-    rl.clear();
   });
 });
 
