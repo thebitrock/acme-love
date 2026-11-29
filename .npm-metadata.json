@@ -1,7 +1,7 @@
 {
   "name": "acme-love",
   "displayName": "ACME Love - Modern ACME Client",
-  "description": "🔐 Modern TypeScript ACME client & CLI for Let's Encrypt certificates. Supports DNS-01/HTTP-01 validation, wildcard domains, EAB (ZeroSSL/Google), nonce pooling. RFC 8555 compliant. Node.js 20+",
+  "description": "🔐 Modern TypeScript ACME client & CLI for Let's Encrypt certificates. Supports DNS-01/HTTP-01 validation, wildcard domains, EAB (ZeroSSL/Google), nonce pooling. RFC 8555 compliant. Node.js 22+",
   "tags": [
     "acme",
     "letsencrypt",
@@ -75,8 +75,6 @@
     "Comprehensive testing with unit, integration, and stress tests"
   ],
   "compatibility": {
-    "node": ">=20.18.1",
-    "platforms": ["linux", "darwin", "win32"],
-    "architectures": ["x64", "arm64"]
+    "node": ">=22"
   }
 }

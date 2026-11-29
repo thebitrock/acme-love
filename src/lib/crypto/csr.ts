@@ -10,14 +10,13 @@
  * - Cross-platform compatibility
  */
 
-import { Crypto, CryptoKey } from '@peculiar/webcrypto';
 import {
   cryptoProvider,
   Pkcs10CertificateRequestGenerator,
   SubjectAlternativeNameExtension,
   type Pkcs10CertificateRequestCreateParamsName,
 } from '@peculiar/x509';
-import type { webcrypto } from 'crypto';
+import { webcrypto } from 'crypto';
 
 /**
  * ACME Account Cryptographic Keys (RFC 8555)
@@ -32,9 +31,8 @@ export interface AcmeAccountKeyPair {
   keyId?: string;
 }
 
-// Use Node's global WebCrypto if available, otherwise fall back to @peculiar/webcrypto
-const provider: Crypto =
-  globalThis.crypto && 'subtle' in globalThis.crypto ? (globalThis.crypto as Crypto) : new Crypto();
+// Node's built-in WebCrypto (always present on Node 22+)
+const provider = webcrypto;
 
 // Bind WebCrypto provider for @peculiar/x509
 cryptoProvider.set(provider);
@@ -70,8 +68,8 @@ export type AcmeCertificateAlgorithm = AcmeEcAlgorithm | AcmeRsaAlgorithm;
  * Crypto key pair interface for ACME operations
  */
 export interface AcmeCryptoKeyPair {
-  publicKey: CryptoKey;
-  privateKey?: CryptoKey | undefined;
+  publicKey: webcrypto.CryptoKey;
+  privateKey?: webcrypto.CryptoKey | undefined;
 }
 
 export interface CreateCsrResult {

@@ -125,24 +125,12 @@
   },
   "homepage": "https://github.com/thebitrock/acme-love#readme",
   "engines": {
-    "node": ">=20.18.1",
+    "node": ">=22",
     "npm": ">=10.0.0"
   },
   "packageManager": "npm@10.9.3",
-  "os": [
-    "linux",
-    "darwin",
-    "win32"
-  ],
-  "cpu": [
-    "x64",
-    "arm64"
-  ],
   "dependencies": {
     "@inquirer/prompts": "^7.8.4",
-    "@peculiar/asn1-schema": "^2.4.0",
-    "@peculiar/asn1-x509": "^2.4.0",
-    "@peculiar/webcrypto": "^1.5.0",
     "@peculiar/x509": "^1.13.0",
     "chalk": "^5.6.0",
     "commander": "^14.0.0",
@@ -164,7 +152,6 @@
     "@semantic-release/release-notes-generator": "^14.0.3",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.3.0",
-    "@types/punycode": "^2.1.4",
     "@typescript-eslint/eslint-plugin": "^8.41.0",
     "@typescript-eslint/parser": "^8.41.0",
     "babel-jest": "^30.1.2",
@@ -180,7 +167,6 @@
     "prettier": "^3.6.2",
     "semantic-release": "^25.0.3",
     "ts-jest": "^29.4.1",
-    "ts-node": "^10.9.2",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2"
   },
@@ -191,13 +177,5 @@
     "registry": "https://registry.npmjs.org/",
     "provenance": true,
     "tag": "latest"
-  },
-  "directories": {
-    "doc": "./docs",
-    "test": "./__tests__",
-    "lib": "./dist"
-  },
-  "config": {
-    "unsafe-perm": true
   }
 }

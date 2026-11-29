@@ -1259,7 +1259,7 @@ chmod 755 ./certificates/
 
 ## Requirements
 
-- **Node.js ≥ 20** (WebCrypto, modern URL, base64url support)
+- **Node.js ≥ 22** (built-in WebCrypto). Node 20 users: stay on acme-love 2.x.
 - **TypeScript ≥ 5** (for development)
 
 <a id="performance-stress-testing"></a>
