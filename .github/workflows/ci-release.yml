@@ -36,6 +36,9 @@ jobs:
       - name: Type-check tests and examples
         run: npx tsc -p tsconfig.json --noEmit
 
+      - name: README table of contents
+        run: npm run toc:check
+
       - name: Architecture rules
         run: npm run lint:arch
 
