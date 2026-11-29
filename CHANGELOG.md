@@ -1,3 +1,9 @@
+## [2.7.6](https://github.com/thebitrock/acme-love/compare/v2.7.5...v2.7.6) (2026-11-29)
+
+### Bug Fixes
+
+- **crypto:** SAN-only CSR when the first name is longer than 64 characters ([066257f](https://github.com/thebitrock/acme-love/commit/066257fe862f336ed1f1d51fb1963d4829e5e1d4)), closes [#81](https://github.com/thebitrock/acme-love/issues/81)
+
 ## [2.7.5](https://github.com/thebitrock/acme-love/compare/v2.7.4...v2.7.5) (2026-11-29)
 
 ### Bug Fixes
