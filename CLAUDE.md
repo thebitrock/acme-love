@@ -1,120 +1,172 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code (claude.ai/code) when working in this repository.
 
 ## What This Is
 
-`acme-love` is an RFC 8555 ACME v2 client library and CLI for Node.js/TypeScript. It automates TLS certificate issuance with Let's Encrypt, ZeroSSL, Buypass, Google Trust Services, and custom ACME CAs. Supports DNS-01, HTTP-01 challenges, wildcard domains, and External Account Binding (EAB).
+`acme-love` is an RFC 8555 ACME v2 client library and CLI for Node.js/TypeScript, published to npm. It issues and revokes TLS certificates with Let's Encrypt, ZeroSSL, Google Trust Services and custom ACME CAs. Supports DNS-01 and HTTP-01 challenges, wildcard domains, and External Account Binding (EAB).
+
+Planned work, known bugs and their order live in GitHub issues; start from the pinned roadmap: https://github.com/thebitrock/acme-love/issues/42
 
 ## Commands
 
 ```bash
-npm run build           # Dev build (includes tests in tsconfig)
-npm run build:prod      # Production build (src/ only, no sourcemaps)
-npm test                # Unit tests (excludes stress, rate-limiting, e2e)
-npm run test:unit       # Unit tests only (__tests__/unit/)
-npm run test:e2e        # E2E tests (needs ACME_E2E_ENABLED=1 for CI)
+npm run build           # Dev build: emits to dist/src, dist/__tests__ (includes tests, sourcemaps)
+npm run build:prod      # Production build: src/ only, emits to dist/ (this is what is published)
+npm test                # Unit tests (excludes stress/, e2e/ and *rate-limiting*)
+npm run test:unit       # __tests__/unit/ only
 npm run test:coverage   # Unit tests with coverage report
-npm run lint:check      # ESLint check
-npm run format:check    # Prettier check
-npm run lint:format     # Fix both lint and format
-npm run cli             # Build + run CLI
-npm run dev             # Nodemon watch mode (tsx)
+npm run test:e2e        # E2E against Let's Encrypt staging (network; skipped in CI unless ACME_E2E_ENABLED=1)
+npm run lint:check      # ESLint
+npm run lint:arch       # dependency-cruiser layer rules
+npm run format:check    # Prettier
+npm run lint:format     # Fix lint and format
+npm run cli             # Dev build + run CLI
 ```
 
-Run a single test file:
+Run one test file:
 
 ```bash
 cross-env NODE_OPTIONS=--experimental-vm-modules npx jest __tests__/unit/some-file.test.ts
 ```
 
-All Jest invocations require `NODE_OPTIONS=--experimental-vm-modules` (ESM support). Tests run with `--runInBand` by default.
+Every Jest invocation needs `NODE_OPTIONS=--experimental-vm-modules` (ESM). The npm scripts set it.
+
+## Definition of Done
+
+Before reporting a code change as finished, run all of these and report the real result:
+
+```bash
+npm run lint:check && npm run lint:arch && npm run format:check
+npx tsc -p tsconfig.prod.json --noEmit
+npm test
+```
+
+- `lint:arch` is **not** run by the CI workflow. Run it locally.
+- A bug fix comes with a test that fails without the fix.
+- A change to protocol behaviour (anything in `src/lib/core/`, `managers/`, `transport/`) needs a test that drives more than one request/poll cycle. Unit tests mock every HTTP exchange, so single-step mocks have hidden real defects before (see issues #14, #15).
+- If a change alters the public API, update `README.md` and `docs/` in the same change.
 
 ## Architecture
 
 Two entry points:
 
-- **`src/index.ts`** - Library entry. Re-exports everything from `src/lib/` and `src/directory.ts`.
-- **`src/cli.ts`** - CLI entry. Thin orchestrator delegating to `src/cli/program.ts` and `src/cli/commands/`.
+- **`src/index.ts`** — library entry. Re-exports `src/lib/index.ts` and `src/directory.ts`.
+- **`src/cli.ts`** — CLI entry. Delegates to `src/cli/program.ts` and `src/cli/commands/`.
 
-### `src/lib/` - Core Library Layers
+### `src/lib/` layers
 
-| Layer           | Path                                                                                                               | Purpose                                                                                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **core/**       | `acme-client.ts`, `acme-account.ts`, `acme-order-manager.ts`, `acme-challenge-solver.ts`, `acme-request-signer.ts` | ACME protocol implementation. `AcmeClient` is the main entry: discovers directory, manages nonces. `AcmeAccount` handles registration/auth. `AcmeOrderManager` drives the order lifecycle. |
-| **transport/**  | `http-client.ts`, `middleware.ts`, `retry.ts`                                                                      | HTTP layer using `undici`. Middleware pipeline (timing, logging, rate-limit, user-agent). Retry with exponential backoff.                                                                  |
-| **managers/**   | `nonce-manager.ts`, `rate-limiter.ts`                                                                              | Nonce pooling (RFC 8555 Section 6.5 anti-replay). Rate limiter with configurable windows.                                                                                                  |
-| **crypto/**     | `csr.ts`, `signer.ts`, `index.ts`                                                                                  | Key generation (ECDSA P-256/384/521, RSA 2048/3072/4096), CSR creation, JWS signing via `jose` + `@peculiar/x509`.                                                                         |
-| **challenges/** | `dns-txt-validator.ts`, `http-validator.ts`                                                                        | DNS-01 TXT record validation, HTTP-01 challenge validation.                                                                                                                                |
-| **errors/**     | `acme-server-errors.ts`, `acme-operation-errors.ts`, `factory.ts`, `codes.ts`                                      | Typed error hierarchy mapping RFC 8555 problem+json to specific error classes. `createErrorFromProblem()` factory.                                                                         |
-| **types/**      | `directory.ts`, `order.ts`, `account.ts`, `status.ts`                                                              | TypeScript interfaces for ACME protocol objects.                                                                                                                                           |
-| **constants/**  | `defaults.ts`, `status.ts`                                                                                         | Default config values and ACME status enums.                                                                                                                                               |
+| Layer           | Files                                                                                                              | Purpose                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **core/**       | `acme-client.ts`, `acme-account.ts`, `acme-request-signer.ts`, `acme-order-manager.ts`, `acme-challenge-solver.ts` | ACME protocol. `AcmeClient` fetches the directory. `AcmeAccount` is the public facade over the signer (JWS + nonce), order manager and challenge solver.      |
+| **transport/**  | `http-client.ts`, `retry.ts`, `middleware.ts`                                                                      | HTTP over `undici`. Only `http-client.ts` is on the live request path; `retry.ts` and `middleware.ts` are exported but not used by core (issue #27).          |
+| **managers/**   | `nonce-manager.ts`, `rate-limiter.ts`                                                                              | Nonce pool per namespace (RFC 8555 §6.5), badNonce retry, rate limiting of `newNonce` fetches.                                                                |
+| **crypto/**     | `csr.ts`, `signer.ts`                                                                                              | Key generation (ECDSA P-256/384/521, RSA 2048/3072/4096) and CSR creation with `@peculiar/x509`. `signer.ts` (`JoseAcmeSigner`) is legacy and unused by core. |
+| **challenges/** | `dns-txt-validator.ts`, `http-validator.ts`                                                                        | Client-side pre-checks that a DNS-01 TXT record / HTTP-01 file is in place. They do not talk to the ACME server.                                              |
+| **errors/**     | `acme-server-errors.ts`, `acme-operation-errors.ts`, `factory.ts`, `codes.ts`                                      | Typed errors. `createErrorFromProblem()` maps RFC 7807 problem documents to classes; `*OperationError` classes cover client-side failures.                    |
+| **types/**      | `directory.ts`, `order.ts`, `status.ts`, `branded.ts`, `account.ts`                                                | Protocol object types and status constants.                                                                                                                   |
+| **constants/**  | `defaults.ts`, `status.ts`                                                                                         | Default timings and pool sizes. `status.ts` duplicates `types/status.ts`; core imports from `types/status.ts`.                                                |
+| **utils/**      | `debug.ts`, `user-agent.ts`, `index.ts`                                                                            | Debug logger, User-Agent builder, PEM/body helpers.                                                                                                           |
+
+Request path: `AcmeAccount` → `AcmeRequestSigner.signedPost()` → `NonceManager.withNonceRetry()` → `AcmeHttpClient.post()`.
+
+`src/lib/demo.ts`, `example.ts` and `compat-test.ts` are leftovers excluded from lint/coverage rules. Do not add to them or import from them.
 
 ### `src/directory.ts`
 
-Pre-configured ACME provider URLs (Let's Encrypt, Buypass, Google, ZeroSSL) exported as `provider` / `directory`.
+Preset ACME directory URLs, exported as `provider` (preferred) and `directory`. The Buypass entries are dead (issue #19).
 
 ### `src/cli/`
 
-CLI built with `commander`. `program.ts` registers subcommands from `commands/`. Interactive prompts use `@inquirer/prompts`.
+Built with `commander`; prompts use `@inquirer/prompts`. `program.ts` registers `cert`, `create-account-key` and `interactive`. CLI code imports the library through `src/index.ts`, never the other way round.
 
-## Key Conventions
+## Conventions
 
-- **Pure ESM** (`"type": "module"` in package.json). All internal imports use `.js` extensions.
-- **Strict TypeScript** - `noUnusedLocals`, `noUnusedParameters`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` are all enabled.
-- **Two tsconfigs**: `tsconfig.json` (dev, includes `__tests__/` and `examples/`), `tsconfig.prod.json` (extends base, `rootDir: ./src`, no sourcemaps).
-- **Conventional Commits** required (`feat(scope):`, `fix(scope):`, etc.). Semantic-release automates versioning and npm publish via `ci-release.yml`.
-- **Prettier**: single quotes, trailing commas, 100 char line width, LF endings.
-- **Debug logging**: namespaced under `acme-love:*` (enable with `DEBUG=acme-love:*`).
+- **Pure ESM** (`"type": "module"`). Internal imports use `.js` extensions. `require`, `__dirname` and `__filename` do not exist at runtime; use `import.meta.url`.
+- **Strict TypeScript**: `noUnusedLocals`, `noUnusedParameters`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`. With `exactOptionalPropertyTypes`, do not pass `undefined` for an optional property; omit it (see the conditional spreads in `acme-account.ts`).
+- **Two tsconfigs**: `tsconfig.json` (dev: `src/`, `__tests__/`, `examples/`) and `tsconfig.prod.json` (`rootDir: ./src`, no sourcemaps).
+- **Prettier**: single quotes, trailing commas, 100 columns, LF.
+- **Debug logging**: `DEBUG=acme-love:*`; namespaces `nonce`, `http`, `challenge`, `client`, `ratelimit`, `validator`, `main`. Use the helpers in `utils/debug.ts`, not `console.log`, in `src/lib/`.
+- **Node support**: `engines.node` in `package.json` is the contract. Do not use APIs newer than the lowest supported version.
 
 ## Architecture Rules
 
-These rules are enforced automatically via `npm run lint:arch` (dependency-cruiser) and ESLint.
-
-### Layer Dependency Rules (enforced by dependency-cruiser)
+### Layer dependencies (enforced by `npm run lint:arch`)
 
 ```
 cli/ ──→ lib/core/ ──→ lib/transport/
-              │              │
               ├──→ lib/managers/
-              │
               ├──→ lib/crypto/
-              │
               └──→ lib/challenges/
 
 lib/types/, lib/errors/, lib/utils/, lib/constants/ ← shared, no upward deps
 ```
 
-**Forbidden imports:**
+Forbidden:
 
-- `lib/` must NOT import from `cli/` — library code cannot depend on CLI
-- `transport/` must NOT import from `core/` — HTTP layer cannot depend on ACME protocol
-- `managers/` must NOT import from `core/` — infrastructure cannot depend on ACME protocol
-- `types/` and `errors/` must NOT import from runtime modules (core, transport, managers, challenges)
-- No circular dependencies allowed
+- `lib/` importing from `cli/`
+- `transport/` or `managers/` importing from `core/`
+- `types/` or `errors/` importing from `core`, `transport`, `managers`, `challenges`
+- circular dependencies
 
-Run `npm run lint:arch` to validate. This runs in CI via prepublishOnly.
+### ESLint strict rules (`src/lib/` only, all `error`)
 
-### ESLint Strict Rules (src/lib/ only)
+- `no-explicit-any`
+- `no-non-null-assertion`
+- `explicit-function-return-type`
+- `explicit-member-accessibility` (`public` / `private` / `protected` on every member; constructors without modifier)
 
-- `@typescript-eslint/no-explicit-any`: **error** — no `any` in library code
-- `@typescript-eslint/no-non-null-assertion`: **error** — no `!` assertions
-- `@typescript-eslint/explicit-function-return-type`: **error** — all exported functions must have return types
-- `@typescript-eslint/explicit-member-accessibility`: **error** — all class members must have `public`/`private`/`protected`
+Tests in `__tests__/` are exempt.
 
-Test files (`__tests__/`) are exempt from these rules.
+### Public API and versioning
 
-### Branded Types
+- Everything exported from `src/lib/index.ts` and `src/directory.ts` is public API. Removing or renaming an export, or changing a signature, is a breaking change.
+- New exports go through `src/lib/index.ts` explicitly; no `export *` from implementation files.
+- Do not add test-only hooks to public option types.
+- Do not add a runtime dependency without a clear need. CLI dependencies are installed for every library user.
 
-Use branded types from `src/lib/types/branded.ts` for semantically distinct string values:
+### Protocol rules
 
-| Type              | Use for                       | Example                                          |
-| ----------------- | ----------------------------- | ------------------------------------------------ |
-| `AccountUrl`      | Account kid URLs              | `https://acme.test/acct/123`                     |
-| `Nonce`           | Replay-nonce values           | Anti-replay tokens                               |
-| `Base64UrlString` | Base64url-encoded data        | CSR DER, JWK thumbprints                         |
-| `PemString`       | PEM-encoded certificates/keys | `-----BEGIN CERTIFICATE-----`                    |
-| `ChallengeToken`  | ACME challenge tokens         | RFC 8555 §8.1 tokens                             |
-| `DirectoryUrl`    | ACME directory URLs           | `https://acme-v02.api.letsencrypt.org/directory` |
+- Cite the RFC section in the JSDoc of anything that implements protocol behaviour (`@see https://datatracker.ietf.org/doc/html/rfc8555#section-…`).
+- ACME requests are HTTPS only. URLs that come from the server (`Location`, directory entries, order fields) are untrusted: validate them before use.
+- Authenticated reads are POST-as-GET (`signedPost(url, null)`), never plain GET.
+- An order's own URL is not part of the order body. It comes from the `Location` header and must be carried along by the client.
+- Honour terminal states: `invalid` on an order, authorization or challenge ends polling with the server's error.
+- Never log account private keys, EAB HMAC keys or full JWS bodies.
 
-Use `asAccountUrl()`, `asNonce()`, etc. at trust boundaries (after validation, after parsing server responses). Never cast raw strings directly — use the helper functions.
+### Errors
+
+- Server responses → `createErrorFromProblem(body)`.
+- Client-side failures in the ACME flow → `AccountError`, `OrderError`, `AuthorizationError`, `ChallengeError` factory methods in `errors/acme-operation-errors.ts`. Add a factory method rather than throwing a bare `Error`.
+- Do not swallow errors with an empty `catch`. If a fallback is intended, say why in a comment.
+
+### Branded types
+
+`src/lib/types/branded.ts` defines `AccountUrl`, `Nonce`, `Base64UrlString`, `PemString`, `ChallengeToken`, `DirectoryUrl` with `asAccountUrl()`, `asNonce()`, etc. Use them in new or changed signatures, and brand values at trust boundaries (after validation, after parsing a server response) with the helper functions, never with a direct cast. Existing core signatures still use plain `string`; migrating them is issue #29.
+
+## Tests
+
+- New unit tests go in `__tests__/unit/<module>.test.ts`. Files directly under `__tests__/` are older suites.
+- Import test globals from `@jest/globals`.
+- `npm test` must stay offline and deterministic. Anything that calls a real CA belongs in `__tests__/e2e/` or `__tests__/stress/`.
+- Use the Let's Encrypt **staging** directory for manual runs. Never point tests or examples at a production directory.
+- Fake timers or injected delays for polling code; do not add real multi-second sleeps to unit tests.
+
+## Git and Releases
+
+- Work on `development` (or a branch from it); open a PR to `main`. CI runs on PRs to `main` and pushes to `main` only.
+- A push to `main` runs semantic-release, which publishes to npm. Commit types decide the version:
+  - `fix:` / `perf:` → patch
+  - `feat:` → minor
+  - `feat!:` / `fix!:` or a `BREAKING CHANGE:` footer → major
+  - `docs:`, `test:`, `refactor:`, `chore:`, `ci:` → no release
+- Use the type that matches the effect on users. A refactor that changes exported behaviour is not `refactor:`.
+- `CHANGELOG.md` and the `version` field are written by the release job. Do not edit them by hand.
+- Do not commit or push unless asked.
+
+## Issues
+
+- Milestones: `2.7 – stabilization` (fixes, no breaking changes), `3.0 – modernization` (breaking cleanup), `Backlog – features`.
+- Labels: `bug`, `enhancement`, `refactor`, `dependencies`, `ci`, `tests`, `cli`, `documentation`, `security`, `rfc-compliance`, `breaking-change`, `needs-verification`, `priority:high`.
+- Issue titles follow the Conventional Commits form of the commit that will close them.
+- When a task turns up a defect outside its scope, open an issue instead of widening the change.
