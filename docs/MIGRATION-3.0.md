@@ -19,7 +19,7 @@
 
 2.x supported Node 20. 3.0 requires Node 22.19 or newer, because undici 8 needs it. The `os` and `cpu` restrictions in `package.json` are removed.
 
-Node 20 users: stay on `acme-love@2`.
+Node 20 users: stay on `acme-love@2` (`npm i acme-love@^2`). The `2.x` branch gets security and critical fixes until **2027-05-31**, and no new features.
 
 `AcmeCryptoKeyPair.publicKey` / `privateKey` now have Node's `webcrypto.CryptoKey` type, not the `CryptoKey` type from `@peculiar/webcrypto`. The runtime objects are the same. Only code that imported the `@peculiar` type changes:
 
