@@ -17,6 +17,24 @@ import {
   NONCE_WAITER_TIMEOUT_MS,
 } from '../constants/defaults.js';
 import { debugNonce } from '../utils/debug.js';
+
+/** RFC 8555 §6.5.1: a nonce is base64url; the length cap keeps the pool sane */
+function isValidNonce(nonce: string): boolean {
+  return nonce.length <= 256 && /^[A-Za-z0-9_-]+$/.test(nonce);
+}
+
+/** Whether a response is a badNonce problem (RFC 8555 §6.5) */
+async function isBadNonceResponse(res: ParsedResponseData): Promise<boolean> {
+  if (res.statusCode < 400) {
+    return false;
+  }
+  const rawCt = res.headers['content-type'] ?? '';
+  const ct = String(Array.isArray(rawCt) ? (rawCt[0] ?? '') : rawCt).toLowerCase();
+  if (!ct.includes('application/problem+json')) {
+    return false;
+  }
+  return createErrorFromProblem(await safeReadBody(res)) instanceof BadNonceError;
+}
 import { RateLimiter } from './rate-limiter.js';
 
 /**
@@ -322,11 +340,11 @@ export class NonceManager {
         throw new BadNonceError('No replay-nonce header in response');
       }
       // RFC 8555: nonce must be base64url, enforce reasonable length
-      if (!/^[A-Za-z0-9_-]+$/.test(nonceHeader) || nonceHeader.length > 256) {
+      if (!isValidNonce(nonceHeader)) {
         throw new BadNonceError(`Invalid nonce format or length (${nonceHeader.length} chars)`);
       }
 
-      debugNonce('Fetched new nonce: namespace=%s, nonce=%s', namespace, nonceHeader);
+      debugNonce('Fetched new nonce: namespace=%s', namespace);
       this.putNonce(namespace, nonceHeader);
       return nonceHeader;
     }, 'new-nonce');
@@ -422,9 +440,7 @@ export class NonceManager {
     fn: (nonce: string) => Promise<ParsedResponseData>,
     maxAttempts = 3,
   ): Promise<ParsedResponseData> {
-    let lastErr: unknown = null;
-
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    for (let attempt = 1; ; attempt++) {
       const nonce = await this.get(namespace);
       const res = await fn(nonce);
 
@@ -437,42 +453,11 @@ export class NonceManager {
         this.getStats(namespace).poolSize,
       );
 
-      // Success (2xx/3xx)
-      if (res.statusCode >= 200 && res.statusCode < 400) {
+      // Only a badNonce problem is retried, with the next nonce
+      if (attempt >= maxAttempts || !(await isBadNonceResponse(res))) {
         return res;
       }
-
-      // Try to detect badNonce ACME problem
-      let isBadNonce = false;
-      try {
-        const rawCt = res.headers['content-type'] ?? '';
-        const ctStr = Array.isArray(rawCt) ? (rawCt[0] ?? '') : rawCt;
-        const ct = String(ctStr).toLowerCase();
-
-        if (ct.includes('application/problem+json')) {
-          const problem = await safeReadBody(res);
-          const error = createErrorFromProblem(problem);
-          isBadNonce = error instanceof BadNonceError;
-
-          if (!isBadNonce) {
-            return res;
-          }
-        } else {
-          return res;
-        }
-      } catch (e) {
-        lastErr = e;
-        return res;
-      }
-
-      // Only badNonce reaches here → try again if attempts remain
-      if (attempt < maxAttempts) {
-        continue;
-      }
-      return res;
     }
-
-    throw lastErr ?? new Error('Nonce retry exhausted');
   }
 
   /**
@@ -485,9 +470,17 @@ export class NonceManager {
 
       const nonce = Array.isArray(raw) ? raw[raw.length - 1] : raw;
       if (!nonce) return;
+      if (!isValidNonce(nonce)) {
+        debugNonce(
+          'Ignored invalid Replay-Nonce: namespace=%s, length=%d',
+          namespace,
+          nonce.length,
+        );
+        return;
+      }
 
       this.putNonce(namespace, nonce);
-      debugNonce('Extracted nonce from response: namespace=%s, nonce=%s', namespace, nonce);
+      debugNonce('Extracted nonce from response: namespace=%s', namespace);
 
       // Drain waiters after adding nonce
       this.drain(namespace);
