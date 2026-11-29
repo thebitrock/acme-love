@@ -64,8 +64,8 @@ npm test
 
 # Run specific test types
 npm run test:unit
-npm run test:e2e
-npm run test:stress
+npm run test:e2e      # Let's Encrypt staging, needs network
+npm run test:pebble   # local Pebble CA, see docs/TESTING.md
 
 # Run with coverage
 npm run test:coverage

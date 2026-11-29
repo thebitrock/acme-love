@@ -72,7 +72,6 @@ Which ACME providers should support this feature?
 - [ ] Let's Encrypt
 - [ ] ZeroSSL
 - [ ] Google Trust Services
-- [ ] Buypass
 - [ ] Custom/Other
 
 ## References

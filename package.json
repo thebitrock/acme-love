@@ -61,6 +61,7 @@
     "seo:check": "node scripts/check-seo.mjs",
     "toc": "node scripts/generate-toc.mjs",
     "toc:check": "node scripts/generate-toc.mjs --check",
+    "links:check": "node scripts/check-links.mjs",
     "pack:dry": "npm run clean && npm run build:prod && npm pack --dry-run",
     "package:analyze": "npm run seo:check && npm run pack:dry",
     "cli": "npm run build && node dist/src/cli.js",

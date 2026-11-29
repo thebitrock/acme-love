@@ -45,7 +45,7 @@ npx tsc -p tsconfig.prod.json --noEmit
 npm test
 ```
 
-- After changing README headings, run `npm run toc`; CI fails on a stale table of contents.
+- After changing README headings, run `npm run toc`; CI fails on a stale table of contents. `npm run links:check` checks relative links and anchors in every Markdown file.
 - A bug fix comes with a test that fails without the fix.
 - A change to protocol behaviour (anything in `src/lib/core/`, `managers/`, `transport/`) needs a test that drives more than one request/poll cycle. Unit tests mock every HTTP exchange, so single-step mocks have hidden real defects before (see issues #14, #15).
 - If a change alters the public API, update `README.md` and `docs/` in the same change.
