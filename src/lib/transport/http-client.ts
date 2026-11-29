@@ -73,7 +73,7 @@ export class AcmeHttpClient {
       }
     } catch (e) {
       if (e instanceof Error && e.message.startsWith('ACME protocol')) throw e;
-      throw new Error(`Invalid URL: ${url}`);
+      throw new Error(`Invalid URL: ${url}`, { cause: e });
     }
   }
 
