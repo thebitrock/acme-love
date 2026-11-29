@@ -34,6 +34,17 @@ describe('pemToBase64Url', () => {
     expect(pemToBase64Url(`${SAMPLE_PEM}\n${issuer}\n`)).toBe(leafOnly);
   });
 
+  it('runs in linear time on adversarial input (no regex backtracking)', () => {
+    const inputs = [
+      '-----BEGIN ' + '-'.repeat(200_000),
+      '-----BEGIN X-----' + ' '.repeat(200_000) + '=',
+      '='.repeat(200_000) + 'a',
+    ];
+    const start = Date.now();
+    for (const input of inputs) pemToBase64Url(input);
+    expect(Date.now() - start).toBeLessThan(500);
+  });
+
   it('handles PEM with extra whitespace', () => {
     const messy = `  -----BEGIN CERTIFICATE-----\n  MIIB  \n  -----END CERTIFICATE-----  `;
     const result = pemToBase64Url(messy);
