@@ -273,7 +273,7 @@ const ready = await account.solveDns01(order, solver);
 
 ## Requirements
 
-- **Node.js ≥ 22** (built-in WebCrypto). Node 20 users: stay on acme-love 2.x.
+- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Node 20 users: stay on acme-love 2.x.
 - **TypeScript ≥ 5** (for development)
 
 <a id="license"></a>
