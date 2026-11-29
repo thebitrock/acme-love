@@ -1,0 +1,796 @@
+# Library guide
+
+The [README](../README.md) shows a minimal issuance flow. This page covers the rest of the library API.
+
+## Challenge and polling options
+
+`solveDns01()` and `solveHttp01()` take these options besides `setDns` / `setHttp` and `waitFor` (types `SolveDns01Options`, `SolveHttp01Options`):
+
+| Option        | Default     | Effect                                                                                                                                                                                                                                                                    |
+| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.                                   |
+| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record.                              |
+| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                                             |
+| `signal`      | none        | `AbortSignal` to cancel the solve. It is checked before each authorization and each challenge response, and passed to the order poll. The solve rejects with `signal.reason` and `cleanup` still runs. A request already in flight finishes, bounded by `http.timeoutMs`. |
+
+`waitOrder(order, statuses, { intervalMs, timeoutMs, signal })` takes the same polling options. Between polls the client uses the server's `Retry-After` (clamped to 1–60 s) when it sends one. A timeout throws `OrderError`.
+
+```ts
+const ready = await account.solveDns01(order, {
+  setDns: (p) => dns.addTxt(p.target, p.value),
+  waitFor: (p) => waitForTxt(p.target, p.value),
+  cleanup: (p) => dns.removeTxt(p.target, p.value),
+  setAllFirst: true,
+  poll: { timeoutMs: 10 * 60_000 },
+});
+```
+
+<a id="external-account-binding-eab-support"></a>
+
+## External Account Binding (EAB) Support
+
+For Certificate Authorities that require EAB (ZeroSSL, Google Trust Services), provide credentials during account creation:
+
+```ts
+const account = new AcmeAccount(client, accountKeys, {
+  externalAccountBinding: {
+    kid: 'your-key-identifier-from-ca',
+    hmacKey: 'your-base64url-hmac-key-from-ca',
+  },
+});
+```
+
+**EAB-enabled CAs:** ZeroSSL (required), Google Trust Services (required).
+
+For complete EAB setup including CLI usage and credential acquisition, see [docs/EAB.md](./EAB.md).
+
+<a id="supported-cryptographic-algorithms"></a>
+
+## Supported Cryptographic Algorithms
+
+ACME Love supports multiple cryptographic algorithms for both account keys and certificate keys:
+
+### ECDSA (Elliptic Curve Digital Signature Algorithm)
+
+- **P-256** (recommended) - Fast, secure, widely supported
+- **P-384** - Higher security, larger keys
+- **P-521** - Maximum security, largest keys
+
+```ts
+// P-256 (recommended for most cases)
+const p256Algo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+
+// P-384 for enhanced security
+const p384Algo = { kind: 'ec', namedCurve: 'P-384', hash: 'SHA-384' };
+
+// P-521 for maximum security
+const p521Algo = { kind: 'ec', namedCurve: 'P-521', hash: 'SHA-512' };
+```
+
+### RSA (Rivest-Shamir-Adleman)
+
+- **2048-bit** - Minimum supported, fast
+- **3072-bit** - Enhanced security
+- **4096-bit** - Maximum security, slower
+
+```ts
+// RSA 2048-bit (minimum)
+const rsa2048Algo = { kind: 'rsa', modulusLength: 2048, hash: 'SHA-256' };
+
+// RSA 3072-bit (enhanced security)
+const rsa3072Algo = { kind: 'rsa', modulusLength: 3072, hash: 'SHA-256' };
+
+// RSA 4096-bit (maximum security)
+const rsa4096Algo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-384' };
+```
+
+### Algorithm Selection Guidelines
+
+- **P-256 ECDSA**: Default choice, excellent performance/security balance
+- **P-384/P-521 ECDSA**: For compliance requirements or enhanced security
+- **RSA 2048**: Legacy compatibility, larger certificate size
+- **RSA 3072/4096**: High-security environments, significantly slower
+
+**Important**: You can use different algorithms for account keys and certificate keys independently. Account keys are used for ACME protocol authentication, while certificate keys are embedded in the final TLS certificate.
+
+**TypeScript Types**: The library exports `AcmeEcAlgorithm`, `AcmeRsaAlgorithm`, and their union `AcmeCertificateAlgorithm` for type-safe algorithm specification:
+
+```ts
+import type { AcmeEcAlgorithm, AcmeRsaAlgorithm, AcmeCertificateAlgorithm } from 'acme-love';
+
+// Type-safe algorithm definitions
+const ecAlgo: AcmeEcAlgorithm = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const rsaAlgo: AcmeRsaAlgorithm = { kind: 'rsa', modulusLength: 2048, hash: 'SHA-256' };
+const algo: AcmeCertificateAlgorithm = ecAlgo; // Union type
+```
+
+### Example: Different Algorithms for Account and Certificate
+
+```ts
+import { generateKeyPair, createAcmeCsr } from 'acme-love';
+
+// Use P-256 for account keys (fast ACME protocol operations)
+const accountAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const accountKeys = await generateKeyPair(accountAlgo);
+
+// Use P-384 for certificate keys (enhanced security in final certificate)
+const certAlgo = { kind: 'ec', namedCurve: 'P-384', hash: 'SHA-384' };
+const { derBase64Url, keys: certKeys } = await createAcmeCsr(['acme-love.com'], certAlgo);
+
+// Or mix ECDSA and RSA
+const accountAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' }; // Fast ECDSA for account
+const certAlgo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-256' }; // RSA for certificate compatibility
+```
+
+<a id="working-with-existing-accounts"></a>
+
+## Working with Existing Accounts
+
+When you already have a registered ACME account, you can reuse it by providing the `kid` (Key ID) to avoid creating duplicate registrations:
+
+```ts
+// First time: Register new account and save the registration details
+const account = new AcmeAccount(client, accountKeys);
+const registration = await account.register({
+  contact: 'admin@acme-love.com',
+  termsOfServiceAgreed: true,
+});
+
+// Save the account URL (kid) for future use
+const accountUrl = registration.accountUrl;
+
+// Save account information for reuse
+const accountInfo = {
+  accountUrl, // This is the kid
+  privateKey: await crypto.subtle.exportKey('jwk', accountKeys.privateKey),
+  publicKey: await crypto.subtle.exportKey('jwk', accountKeys.publicKey),
+};
+await fs.writeFile('account.json', JSON.stringify(accountInfo, null, 2));
+```
+
+```ts
+// Later: Load existing account with kid
+const savedAccount = JSON.parse(await fs.readFile('account.json', 'utf8'));
+const accountKeys = {
+  privateKey: await crypto.subtle.importKey(
+    'jwk',
+    savedAccount.privateKey,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign'],
+  ),
+  publicKey: await crypto.subtle.importKey(
+    'jwk',
+    savedAccount.publicKey,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['verify'],
+  ),
+};
+
+// Create account with existing account URL (kid)
+const account = new AcmeAccount(client, accountKeys, {
+  kid: savedAccount.accountUrl, // Use existing account URL
+});
+
+// No need to call register() - account already exists
+const order = await account.createOrder(['acme-love.com']);
+```
+
+<a id="certificate-revocation"></a>
+
+## Certificate Revocation
+
+Revoke a previously issued certificate per [RFC 8555 Section 7.6](https://datatracker.ietf.org/doc/html/rfc8555#section-7.6):
+
+```ts
+import { REVOCATION_REASON } from 'acme-love';
+
+// Revoke without a reason
+await account.revokeCertificate(certificatePem);
+
+// Revoke with an RFC 5280 reason code
+await account.revokeCertificate(certificatePem, REVOCATION_REASON.KEY_COMPROMISE);
+```
+
+Available reason codes (`REVOCATION_REASON`):
+
+| Constant                 | Value | When to use                           |
+| ------------------------ | ----- | ------------------------------------- |
+| `UNSPECIFIED`            | 0     | No specific reason                    |
+| `KEY_COMPROMISE`         | 1     | Private key was compromised           |
+| `CA_COMPROMISE`          | 2     | CA private key was compromised        |
+| `AFFILIATION_CHANGED`    | 3     | Certificate owner changed affiliation |
+| `SUPERSEDED`             | 4     | Certificate replaced by a new one     |
+| `CESSATION_OF_OPERATION` | 5     | Domain/service no longer in operation |
+
+<a id="advanced-features"></a>
+
+## Advanced Features
+
+**Comprehensive Error Handling**
+
+ACME Love provides detailed error types for precise error handling in your applications. All ACME-specific errors extend the base `AcmeError` class and follow RFC 8555 error specifications.
+
+### ACME Protocol Errors
+
+```ts
+import {
+  AcmeError,
+  ServerMaintenanceError,
+  RateLimitedError,
+  BadNonceError,
+  AccountDoesNotExistError,
+  OrderNotReadyError,
+  ExternalAccountRequiredError,
+  RateLimitError, // From rate limiter
+} from 'acme-love';
+
+try {
+  await account.createOrder(['acme-love.com']);
+} catch (error) {
+  // Server maintenance detection
+  if (error instanceof ServerMaintenanceError) {
+    console.log(' Service is under maintenance');
+    console.log(' Check https://letsencrypt.status.io/');
+    console.log(' Please try again later when the service is restored.');
+    return;
+  }
+
+  // Rate limiting with automatic retry information
+  if (error instanceof RateLimitedError) {
+    const retrySeconds = error.getRetryAfterSeconds();
+    console.log(` Rate limited. Retry in ${retrySeconds} seconds`);
+    console.log(` Details: ${error.detail}`);
+
+    // Wait and retry automatically
+    if (retrySeconds && retrySeconds < 300) {
+      // Max 5 minutes
+      await new Promise((resolve) => setTimeout(resolve, retrySeconds * 1000));
+      // Retry the operation...
+    }
+    return;
+  }
+
+  // Nonce issues (automatically handled by nonce manager)
+  if (error instanceof BadNonceError) {
+    console.log(' Invalid nonce - this should be handled automatically');
+    // The NonceManager typically retries these automatically
+  }
+
+  // Account-related errors
+  if (error instanceof AccountDoesNotExistError) {
+    console.log(' Account does not exist - need to register first');
+  }
+
+  // Order state errors
+  if (error instanceof OrderNotReadyError) {
+    console.log(' Order not ready for finalization - complete challenges first');
+  }
+
+  // EAB requirement
+  if (error instanceof ExternalAccountRequiredError) {
+    console.log(' This CA requires External Account Binding (EAB)');
+    console.log(' Use --eab-hmac-key option or provide EAB credentials');
+  }
+
+  // Rate limiter errors (from internal rate limiting system)
+  if (error instanceof RateLimitError) {
+    console.log(` Internal rate limit: ${error.message}`);
+    console.log(` Attempts: ${error.rateLimitInfo.attempts}`);
+    console.log(` Retry in ${error.rateLimitInfo.retryDelaySeconds}s`);
+  }
+
+  // Generic ACME error with details
+  if (error instanceof AcmeError) {
+    console.log(` ACME Error: ${error.detail}`);
+    console.log(` Type: ${error.type}`);
+    console.log(` Status: ${error.status}`);
+
+    // Handle subproblems for compound errors
+    if (error.subproblems?.length) {
+      console.log(' Subproblems:');
+      error.subproblems.forEach((sub, i) => {
+        console.log(` ${i + 1}. ${sub.detail} (${sub.type})`);
+      });
+    }
+  }
+}
+```
+
+### Complete Error Types Reference
+
+**Account & Registration Errors:**
+
+- `AccountDoesNotExistError` - Account doesn't exist, need to register
+- `ExternalAccountRequiredError` - CA requires EAB for registration
+- `InvalidContactError` - Invalid contact information (email format, etc.)
+- `UnsupportedContactError` - Unsupported contact protocol scheme
+
+**Authentication & Authorization Errors:**
+
+- `BadNonceError` - Invalid anti-replay nonce (auto-retried by NonceManager)
+- `BadPublicKeyError` - Unsupported public key algorithm
+- `BadSignatureAlgorithmError` - Unsupported signature algorithm
+- `UnauthorizedError` - Insufficient authorization for requested action
+- `UserActionRequiredError` - Manual action required (visit instance URL)
+
+**Certificate & CSR Errors:**
+
+- `BadCSRError` - Invalid Certificate Signing Request
+- `BadRevocationReasonError` - Invalid revocation reason provided
+- `AlreadyRevokedError` - Certificate already revoked
+- `OrderNotReadyError` - Order not ready for finalization
+- `RejectedIdentifierError` - Server won't issue for this identifier
+
+**Validation Errors:**
+
+- `CAAError` - CAA DNS records forbid certificate issuance
+- `ConnectionError` - Can't connect to validation target
+- `DNSError` - DNS resolution problems during validation
+- `IncorrectResponseError` - Challenge response doesn't match requirements
+- `TLSError` - TLS issues during validation
+- `UnsupportedIdentifierError` - Unsupported identifier type
+
+**Server & Network Errors:**
+
+- `ServerInternalError` - Internal server error (500)
+- `ServerMaintenanceError` - Service under maintenance (503)
+- `RateLimitedError` - ACME rate limit exceeded; `retryAfter` / `getRetryAfterSeconds()` come from the `Retry-After` header
+- `MalformedError` - Malformed request message
+- `CompoundError` - Multiple errors (check subproblems array)
+
+**Rate Limiting Errors:**
+
+- `RateLimitError` - Internal rate limiter exceeded retry attempts
+
+### Error Handling Patterns
+
+**Pattern 1: Graceful Degradation**
+
+```ts
+async function createCertificateWithFallback(domain: string) {
+  try {
+    return await createCertificate(domain);
+  } catch (error) {
+    if (error instanceof RateLimitedError) {
+      // Wait and retry once
+      const retrySeconds = error.getRetryAfterSeconds();
+      if (retrySeconds && retrySeconds < 3600) {
+        // Max 1 hour
+        await new Promise((resolve) => setTimeout(resolve, retrySeconds * 1000));
+        return await createCertificate(domain);
+      }
+    }
+
+    if (error instanceof ServerMaintenanceError) {
+      // Try staging environment as fallback
+      return await createCertificateStaging(domain);
+    }
+
+    throw error; // Re-throw unhandled errors
+  }
+}
+```
+
+**Pattern 2: Retry with Exponential Backoff**
+
+```ts
+async function robustCertificateCreation(domain: string, maxRetries = 3) {
+  let attempt = 0;
+
+  while (attempt < maxRetries) {
+    try {
+      return await createCertificate(domain);
+    } catch (error) {
+      attempt++;
+
+      if (error instanceof BadNonceError && attempt < maxRetries) {
+        // Exponential backoff for nonce errors
+        const delay = Math.min(1000 * Math.pow(2, attempt), 30000);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+
+      if (error instanceof RateLimitedError) {
+        const retrySeconds = error.getRetryAfterSeconds();
+        if (retrySeconds && retrySeconds < 1800) {
+          // Max 30 minutes
+          await new Promise((resolve) => setTimeout(resolve, retrySeconds * 1000));
+          continue;
+        }
+      }
+
+      // Don't retry these errors
+      if (
+        error instanceof ExternalAccountRequiredError ||
+        error instanceof BadCSRError ||
+        error instanceof RejectedIdentifierError
+      ) {
+        throw error;
+      }
+
+      if (attempt >= maxRetries) throw error;
+    }
+  }
+}
+```
+
+**Pattern 3: Error Categorization**
+
+```ts
+function categorizeError(error: unknown): 'retry' | 'reconfigure' | 'fatal' {
+  if (
+    error instanceof RateLimitedError ||
+    error instanceof BadNonceError ||
+    error instanceof ServerMaintenanceError ||
+    error instanceof ConnectionError
+  ) {
+    return 'retry';
+  }
+
+  if (
+    error instanceof ExternalAccountRequiredError ||
+    error instanceof BadCSRError ||
+    error instanceof InvalidContactError ||
+    error instanceof UnsupportedContactError
+  ) {
+    return 'reconfigure';
+  }
+
+  return 'fatal';
+}
+
+async function handleCertificateError(error: unknown) {
+  const category = categorizeError(error);
+
+  switch (category) {
+    case 'retry':
+      console.log(' Temporary issue - will retry automatically');
+      break;
+    case 'reconfigure':
+      console.log(' Configuration issue - please check your settings');
+      break;
+    case 'fatal':
+      console.log(' Fatal error - manual intervention required');
+      break;
+  }
+}
+```
+
+### JSON Serialization
+
+All ACME errors support JSON serialization for logging and debugging:
+
+```ts
+try {
+  await acct.createOrder(['acme-love.com']);
+} catch (error) {
+  if (error instanceof AcmeError) {
+    // Structured error logging
+    const errorData = error.toJSON();
+    console.log('ACME Error Details:', JSON.stringify(errorData, null, 2));
+
+    // Send to monitoring system
+    await sendToMonitoring({
+      event: 'acme_error',
+      error: errorData,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+```
+
+**HTTP-01 Challenge with Validation**
+
+```ts
+const ready = await acct.solveHttp01(order, {
+  setHttp: async (preparation) => {
+    // Serve challenge at: preparation.target
+    // Content: preparation.value
+    console.log(`Serve ${preparation.value} at ${preparation.target}`);
+  },
+  waitFor: async (preparation) => {
+    // Built-in HTTP validator
+    const { validateHttp01ChallengeByUrl } = await import('acme-love/validator');
+    const result = await validateHttp01ChallengeByUrl(preparation.target, preparation.value);
+    if (!result.ok) throw new Error('HTTP validation failed');
+  },
+});
+```
+
+**Custom Cryptographic Algorithms**
+
+```ts
+import { generateKeyPair, createAcmeCsr } from 'acme-love';
+
+// High-security setup: P-521 for account, RSA-4096 for certificate
+const accountAlgo = { kind: 'ec', namedCurve: 'P-521', hash: 'SHA-512' };
+const certAlgo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-384' };
+
+const accountKeys = await generateKeyPair(accountAlgo);
+const { derBase64Url, keys: certKeys } = await createAcmeCsr(['acme-love.com'], certAlgo);
+
+// Performance-optimized setup: P-256 for both
+const fastAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const accountKeys = await generateKeyPair(fastAlgo);
+const { derBase64Url } = await createAcmeCsr(['acme-love.com'], fastAlgo);
+```
+
+An RSA **account** key should use `hash: 'SHA-256'`. Requests are signed with the JWS algorithm that matches the key's hash (RS256, RS384 or RS512), and Let's Encrypt and Pebble accept only RS256 for RSA. They reject RS384 and RS512 with `BadSignatureAlgorithmError`. Certificate keys (`createAcmeCsr`) can use any listed hash.
+
+**Debug Logging for Library Usage**
+
+```ts
+import { enableDebug, debugNonce, debugHttp } from 'acme-love';
+
+// Enable debug for development
+enableDebug();
+
+// Use specific debug loggers in your code
+debugNonce('Custom nonce debug message');
+debugHttp('HTTP operation debug info');
+```
+
+<a id="client-initialization"></a>
+
+## Client Initialization
+
+ACME Love supports two convenient ways to initialize the `AcmeClient`:
+
+<a id="method-1-using-provider-presets-recommended"></a>
+
+### Method 1: Using Provider Presets (Recommended)
+
+```ts
+import { AcmeClient, provider } from 'acme-love';
+
+// Using predefined provider entries (recommended)
+const client = new AcmeClient(provider.letsencrypt.staging);
+const client2 = new AcmeClient(provider.google.production);
+const client3 = new AcmeClient(provider.zerossl.production);
+
+// With configuration options
+const client4 = new AcmeClient(provider.letsencrypt.production, {
+  nonce: { maxPool: 64 },
+});
+```
+
+<a id="method-2-using-string-urls"></a>
+
+### Method 2: Using String URLs
+
+```ts
+import { AcmeClient } from 'acme-love';
+
+// Using string URLs directly
+const client = new AcmeClient('https://acme-staging-v02.api.letsencrypt.org/directory');
+const client2 = new AcmeClient('https://dv.acme-v02.api.pki.goog/directory');
+
+// Custom ACME directory
+const client3 = new AcmeClient('https://my-custom-ca.com/acme/directory');
+```
+
+**Private CA, proxy and timeouts.** `http.dispatcher` takes any undici `Dispatcher`. With it you can trust a private root (step-ca, Pebble, an internal Boulder) without `NODE_EXTRA_CA_CERTS`, or send requests through a proxy. `http.timeoutMs` limits the wait for response headers, and again for each pause while the body is read. The directory GET and the certificate download are idempotent and are retried up to 3 times on network errors, 408, 429 and 5xx, with backoff and `Retry-After`. Other ACME requests are not retried automatically.
+
+```ts
+import { Agent, ProxyAgent } from 'undici';
+import { readFileSync } from 'node:fs';
+
+const privateCa = new AcmeClient('https://ca.internal:9000/acme/acme/directory', {
+  http: {
+    dispatcher: new Agent({ connect: { ca: readFileSync('root_ca.pem', 'utf8') } }),
+    timeoutMs: 30_000,
+  },
+});
+
+const viaProxy = new AcmeClient(provider.letsencrypt.production, {
+  http: { dispatcher: new ProxyAgent('http://proxy.internal:3128') },
+});
+```
+
+The directory is checked when it is fetched. A response without `newNonce`, `newAccount` and `newOrder`, such as an HTML page from a proxy, throws `DirectoryError`.
+
+<a id="benefits-of-provider-presets"></a>
+
+### Benefits of Provider Presets
+
+**Type Safety**: Full TypeScript support with autocomplete
+**Validation**: Pre-validated directory URLs
+**Convenience**: No need to remember complex URLs
+**Consistency**: Standardized configuration across projects
+**Updates**: Automatic URL updates with library updates
+
+**Recommendation**: Use provider presets for standard CAs (Let's Encrypt, Google, etc.) and string URLs for custom or enterprise ACME directories.
+
+<a id="nonce-management"></a>
+
+## Nonce Management
+
+ACME Love includes a **NonceManager** that optimizes nonce handling for high-performance certificate operations. Nonces are automatically pooled, prefetched, and recycled to minimize network round-trips.
+
+```ts
+const client = new AcmeClient(provider.letsencrypt.production, {
+  nonce: {
+    maxPool: 64,
+    prefetchLowWater: 12,
+    prefetchHighWater: 40,
+    maxAgeMs: 5 * 60_000,
+  },
+});
+```
+
+| Option              | Default | Description                                        |
+| ------------------- | ------- | -------------------------------------------------- |
+| `maxPool`           | 32      | Maximum cached nonces per namespace                |
+| `prefetchLowWater`  | 0       | Start prefetch when pool below this (0 = disabled) |
+| `prefetchHighWater` | 0       | Target fill level for prefetch                     |
+| `maxAgeMs`          | 300000  | Discard nonces older than 5 minutes                |
+
+For performance scenarios, per-account overrides, and advanced configuration see [docs/NONCE-MANAGER.md](./NONCE-MANAGER.md).
+
+<a id="debug-logging"></a>
+
+### Debug Logging
+
+```bash
+# Enable all ACME Love debug output
+DEBUG=acme-love:* node your-app.js
+
+# Available namespaces: acme-love:nonce, acme-love:http, acme-love:challenge, acme-love:client, acme-love:validator
+```
+
+<a id="advanced-validators-utilities"></a>
+
+## Advanced Validators & Utilities
+
+<a id="dns-validation-functions"></a>
+
+### DNS Validation Functions
+
+For advanced DNS-01 challenge handling, ACME Love provides powerful DNS validation utilities:
+
+```ts
+import {
+  resolveAndValidateAcmeTxtAuthoritative,
+  resolveAndValidateAcmeTxt,
+  resolveNsToIPs,
+  findZoneWithNs,
+} from 'acme-love/validator';
+
+// Authoritative DNS validation (queries actual NS servers)
+const result = await resolveAndValidateAcmeTxtAuthoritative(
+  '_acme-challenge.acme-love.com',
+  'expected-challenge-value',
+);
+
+if (result.ok) {
+  console.log(' DNS challenge validated');
+} else {
+  console.log(' DNS validation failed:', result.error);
+}
+
+// Standard DNS validation with fallback to public resolvers
+const quickResult = await resolveAndValidateAcmeTxt(
+  '_acme-challenge.acme-love.com',
+  'expected-challenge-value',
+);
+```
+
+<a id="http-validation-functions"></a>
+
+### HTTP Validation Functions
+
+```ts
+import { validateHttp01ChallengeByUrl, validateHttp01Challenge } from 'acme-love/validator';
+
+// Direct URL validation
+const result = await validateHttp01ChallengeByUrl(
+  'http://acme-love.com/.well-known/acme-challenge/token123',
+  'expected-key-authorization',
+);
+
+// Domain + token validation
+const result2 = await validateHttp01Challenge(
+  'acme-love.com',
+  'token123',
+  'expected-key-authorization',
+);
+```
+
+<a id="csr-generation"></a>
+
+## CSR Generation
+
+The `createAcmeCsr` helper generates everything needed for certificate finalization:
+
+```ts
+import { createAcmeCsr } from 'acme-love';
+
+const { pem, derBase64Url, keys } = await createAcmeCsr(
+  ['acme-love.com', 'www.acme-love.com'], // domains (first = CN)
+  { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' },
+);
+
+// pem: PEM-encoded CSR for storage
+// derBase64Url: base64url DER for ACME finalize
+// keys: Certificate private/public key pair
+```
+
+<a id="supported-cryptographic-algorithms-1"></a>
+
+### Supported Cryptographic Algorithms
+
+ACME Love supports modern cryptographic algorithms via WebCrypto API:
+
+```ts
+import { generateKeyPair, type AcmeCertificateAlgorithm } from 'acme-love';
+
+// ECDSA with P-256 curve (Recommended - smaller keys, faster)
+const ecAlgo: AcmeCertificateAlgorithm = {
+  kind: 'ec',
+  namedCurve: 'P-256',
+  hash: 'SHA-256',
+};
+
+// ECDSA with P-384 curve (Higher security)
+const ec384Algo: AcmeCertificateAlgorithm = {
+  kind: 'ec',
+  namedCurve: 'P-384',
+  hash: 'SHA-384',
+};
+
+// RSA 2048-bit (Widely compatible, larger keys)
+const rsaAlgo: AcmeCertificateAlgorithm = {
+  kind: 'rsa',
+  modulusLength: 2048,
+  hash: 'SHA-256',
+};
+
+// RSA 4096-bit (Maximum security, slower)
+const rsa4096Algo: AcmeCertificateAlgorithm = {
+  kind: 'rsa',
+  modulusLength: 4096,
+  hash: 'SHA-256',
+};
+
+// Generate key pair with chosen algorithm
+const keyPair = await generateKeyPair(ecAlgo);
+```
+
+**Algorithm Recommendations:**
+
+- **ECDSA P-256**: Best balance of security, performance, and compatibility
+- **ECDSA P-384**: For applications requiring higher security
+- **RSA 2048**: For maximum compatibility with older systems
+- **RSA 4096**: For maximum security (slower operations)
+
+**Key Storage Formats:**
+
+- **JWK** (JSON Web Key): Used for account keys and internal storage
+- **PEM**: Standard format for certificate keys and CSRs
+- **DER**: Binary format for ACME protocol communication
+
+<a id="rfc-8555-compliance"></a>
+
+## RFC 8555 Compliance
+
+acme-love implements the ACME protocol as defined in [RFC 8555](https://www.rfc-editor.org/rfc/rfc8555). This includes the full order lifecycle (newAccount, newOrder, authorization, challenge, finalize, certificate download), JWS-signed requests with nonce replay protection, `problem+json` error handling, and Retry-After / rate-limit awareness. The library also supports RFC 8555 External Account Binding (EAB) for commercial CAs like ZeroSSL and Google Trust Services.
+
+<a id="comparison-with-other-acme-clients"></a>
+
+## Comparison with Other ACME Clients
+
+| Feature          | **acme-love**                  | **acme-client** | **greenlock** | **certbot**   |
+| ---------------- | ------------------------------ | --------------- | ------------- | ------------- |
+| Language         | TypeScript / Node.js           | Node.js         | Node.js       | Python        |
+| TypeScript types | Built-in                       | Community       | No            | N/A           |
+| CLI included     | Yes                            | No              | Yes           | Yes           |
+| DNS-01 / HTTP-01 | Both                           | Both            | Both          | Both          |
+| Wildcard support | Yes                            | Yes             | Yes           | Yes           |
+| EAB support      | Yes                            | Limited         | No            | Yes           |
+| Nonce pooling    | Yes                            | No              | No            | No            |
+| ESM native       | Yes                            | Yes             | No            | N/A           |
+| Multiple CAs     | Let's Encrypt, ZeroSSL, Google | Let's Encrypt   | Let's Encrypt | Let's Encrypt |
+
+acme-love focuses on a modern, typed developer experience with built-in CLI, nonce pooling for high-throughput scenarios, and first-class support for multiple ACME-compliant Certificate Authorities. If you are migrating from `acme-client`, `greenlock`, or `certbot`, the programmatic API and CLI cover the same core workflows with additional TypeScript safety and multi-CA support.

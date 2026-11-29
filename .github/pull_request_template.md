@@ -67,7 +67,6 @@ Tested with:
 - [ ] Let's Encrypt
 - [ ] ZeroSSL
 - [ ] Google Trust Services
-- [ ] Buypass
 - [ ] Custom ACME directory
 
 ## CLI Changes (if applicable)

@@ -39,6 +39,9 @@ jobs:
       - name: README table of contents
         run: npm run toc:check
 
+      - name: Markdown links (relative paths and anchors)
+        run: npm run links:check
+
       - name: Architecture rules
         run: npm run lint:arch
 
