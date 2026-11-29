@@ -1,5 +1,9 @@
 {
-  "branches": ["main", { "name": "next", "prerelease": true }],
+  "branches": [
+    { "name": "2.x", "range": "2.x", "channel": "release-2.x" },
+    "main",
+    { "name": "next", "prerelease": true }
+  ],
   "tagFormat": "v${version}",
   "plugins": [
     ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
