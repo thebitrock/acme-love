@@ -42,7 +42,10 @@ export interface ExternalAccountBinding {
  * Detect JWS algorithm from a WebCrypto public key
  *
  * Inspects the JWK representation of the key to determine the appropriate
- * JWS algorithm. Supports EC (P-256, P-384, P-521) and RSA keys.
+ * JWS algorithm. Supports EC (P-256, P-384, P-521) and RSA keys; for RSA the
+ * algorithm follows the key's hash (SHA-256 → RS256, SHA-384 → RS384, SHA-512 → RS512).
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.2
  *
  * @param publicKey - WebCrypto public key to inspect
  * @returns JWS algorithm identifier (e.g., 'ES256', 'RS256')
@@ -64,6 +67,12 @@ export async function detectJwsAlgorithm(publicKey: webcrypto.CryptoKey): Promis
   }
 
   if (jwk.kty === 'RSA') {
+    // A WebCrypto RSASSA key is bound to one hash, so the JWS alg must match it.
+    // Most CAs (Let's Encrypt, Pebble) accept only RS256 and answer RS384/RS512
+    // with badSignatureAlgorithm; use SHA-256 for RSA account keys.
+    const hash = (publicKey.algorithm as webcrypto.RsaHashedKeyAlgorithm).hash?.name;
+    if (hash === 'SHA-384') return 'RS384';
+    if (hash === 'SHA-512') return 'RS512';
     return 'RS256';
   }
 

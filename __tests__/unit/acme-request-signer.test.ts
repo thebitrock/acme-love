@@ -28,6 +28,52 @@ describe('detectJwsAlgorithm', () => {
     const { publicKey } = await jose.generateKeyPair('RS256');
     expect(await detectJwsAlgorithm(publicKey as CryptoKey)).toBe('RS256');
   });
+
+  it.each([
+    ['RS384', 'SHA-384'],
+    ['RS512', 'SHA-512'],
+  ])('detects %s for an RSA key bound to %s', async (alg) => {
+    const { publicKey } = await jose.generateKeyPair(alg);
+    expect(await detectJwsAlgorithm(publicKey as CryptoKey)).toBe(alg);
+  });
+});
+
+describe('AcmeRequestSigner with an RSA SHA-384 key', () => {
+  it('signs every request with RS384, verifiable with the account key', async () => {
+    const keyPair = await jose.generateKeyPair('RS384');
+    const keys = {
+      privateKey: keyPair.privateKey as CryptoKey,
+      publicKey: keyPair.publicKey as CryptoKey,
+    };
+    const post = jest.fn().mockResolvedValue({ statusCode: 200, headers: {}, body: {} });
+    let n = 0;
+    const client = {
+      directoryUrl: 'https://acme.test/directory',
+      getDirectory: jest.fn().mockResolvedValue({ newNonce: 'https://acme.test/new-nonce' }),
+      getHttp: jest.fn().mockReturnValue({ post, head: jest.fn() }),
+      getDefaultNonceOptions: jest.fn().mockReturnValue({}),
+    } as unknown as AcmeClient;
+    const nonceManager = {
+      withNonceRetry: jest.fn(async (_ns: string, fn: (nonce: string) => Promise<unknown>) =>
+        fn(`nonce-${++n}`),
+      ),
+    } as unknown as NonceManager;
+    const signer = new AcmeRequestSigner(client, keys, {
+      kid: 'https://acme.test/acct/1',
+      nonceManager,
+    });
+
+    await signer.signedPost('https://acme.test/new-order', { identifiers: [] });
+    await signer.signedPost('https://acme.test/order/1', null);
+
+    expect(post).toHaveBeenCalledTimes(2);
+    for (const [i, call] of post.mock.calls.entries()) {
+      const jws = call[1] as jose.FlattenedJWSInput;
+      const { protectedHeader } = await jose.flattenedVerify(jws, keys.publicKey);
+      expect(protectedHeader.alg).toBe('RS384');
+      expect(protectedHeader.nonce).toBe(`nonce-${i + 1}`);
+    }
+  });
 });
 
 describe('AcmeRequestSigner', () => {
