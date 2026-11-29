@@ -1,3 +1,5 @@
+import type { ChallengeToken } from './branded.js';
+
 /**
  * RFC 8555 ACME Order and Challenge Types
  *
@@ -57,8 +59,8 @@ export interface AcmeChallenge {
   url: string;
   /** Challenge status */
   status: AcmeChallengeStatus;
-  /** Challenge token */
-  token: string;
+  /** Challenge token (base64url, RFC 8555 §8.1) */
+  token: ChallengeToken;
   /** Validation timestamp */
   validated?: string;
   /** Error information if validation failed */

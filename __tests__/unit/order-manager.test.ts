@@ -1,4 +1,5 @@
 import { describe, it, expect, jest } from '@jest/globals';
+import { asBase64Url } from '../../src/lib/types/branded.js';
 import { AcmeOrderManager } from '../../src/lib/core/acme-order-manager.js';
 import { OrderError } from '../../src/lib/errors/acme-operation-errors.js';
 import type { AcmeOrder } from '../../src/lib/types/order.js';
@@ -111,7 +112,7 @@ describe('AcmeOrderManager', () => {
       ]);
       const manager = new AcmeOrderManager(signer);
       const order = makeOrder({ status: 'ready', url: 'https://acme.test/order/1' });
-      const result = await manager.finalize(order, 'base64url-csr');
+      const result = await manager.finalize(order, asBase64Url('base64url-csr'));
       expect(result.status).toBe('processing');
       expect(result.url).toBe('https://acme.test/order/1');
       expect(signer.signedPost).toHaveBeenCalledWith('https://acme.test/order/1/finalize', {
@@ -123,7 +124,7 @@ describe('AcmeOrderManager', () => {
       const signer = makeMockSigner();
       const manager = new AcmeOrderManager(signer);
       const order = makeOrder({ status: 'ready', finalize: undefined as any });
-      await expect(manager.finalize(order, 'csr')).rejects.toThrow('finalize');
+      await expect(manager.finalize(order, asBase64Url('csr'))).rejects.toThrow('finalize');
     });
 
     it('throws on non-200 response', async () => {
@@ -139,7 +140,7 @@ describe('AcmeOrderManager', () => {
       ]);
       const manager = new AcmeOrderManager(signer);
       const order = makeOrder({ status: 'ready' });
-      await expect(manager.finalize(order, 'csr')).rejects.toThrow();
+      await expect(manager.finalize(order, asBase64Url('csr'))).rejects.toThrow();
     });
   });
 

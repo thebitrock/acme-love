@@ -2,6 +2,7 @@ import { AcmeHttpClient, type AcmeHttpClientOptions } from '../transport/http-cl
 import type { AcmeDirectory } from '../types/directory.js';
 import type { AcmeDirectoryEntry } from '../../directory.js';
 import type { NonceManagerOptions } from '../managers/nonce-manager.js';
+import { asDirectoryUrl, type DirectoryUrl } from '../types/branded.js';
 import { createErrorFromProblem } from '../errors/factory.js';
 import { DirectoryError } from '../errors/acme-operation-errors.js';
 import { retryIdempotent } from './response.js';
@@ -54,7 +55,7 @@ export interface AcmeClientOptions {
  * @see {@link https://datatracker.ietf.org/doc/html/rfc8555 | RFC 8555 - ACME Protocol}
  */
 export class AcmeClient {
-  public readonly directoryUrl: string;
+  public readonly directoryUrl: DirectoryUrl;
   private readonly opts: AcmeClientOptions;
   private readonly http: AcmeHttpClient;
 
@@ -103,10 +104,11 @@ export class AcmeClient {
   constructor(directoryEntry: AcmeDirectoryEntry, opts?: AcmeClientOptions);
 
   constructor(directoryUrlOrEntry: string | AcmeDirectoryEntry, opts: AcmeClientOptions = {}) {
-    this.directoryUrl =
+    this.directoryUrl = asDirectoryUrl(
       typeof directoryUrlOrEntry === 'string'
         ? directoryUrlOrEntry
-        : directoryUrlOrEntry.directoryUrl;
+        : directoryUrlOrEntry.directoryUrl,
+    );
     this.opts = opts;
     this.http = new AcmeHttpClient(opts.http);
   }
@@ -116,8 +118,7 @@ export class AcmeClient {
    *
    * Retrieves the ACME server directory object as defined in RFC 8555 Section 7.1.1.
    * The directory contains URLs for all ACME operations (newAccount, newOrder, etc.)
-   * and optional metadata about the server. This method also initializes the default
-   * NonceManager for anti-replay protection as required by RFC 8555 Section 6.5.
+   * and optional metadata about the server.
    *
    * The directory is cached after the first successful fetch to avoid unnecessary
    * network requests. Per RFC 8555, the directory should be the only URL needed

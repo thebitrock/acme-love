@@ -74,7 +74,6 @@ describe('challenge compound error propagation', () => {
       newAccount: 'https://example.test/acme/new-account',
       newOrder: 'https://example.test/acme/new-order',
     }),
-    getDefaultNonce: () => ({}),
     getDefaultNonceOptions: () => ({}),
   };
 
@@ -92,11 +91,8 @@ describe('challenge compound error propagation', () => {
   class TestAccount extends AcmeAccount {
     constructor(keys: AccountKeys) {
       super(clientStub as any, keys, {});
-    }
-
-    // Override getAuthorization to return our authorization fixture
-    override async getAuthorization(_authzUrl: string): Promise<any> {
-      return AUTHZ_FIXTURE;
+      // The solve loop reads authorizations through the solver (#82)
+      (this as any).challenges.getAuthorization = async () => AUTHZ_FIXTURE;
     }
   }
   it('throws CompoundError with mapped IncorrectResponse subproblems', async () => {

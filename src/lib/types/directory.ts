@@ -29,6 +29,12 @@ export interface AcmeDirectory {
   /** URL for key change operations (RFC 8555 Section 7.3.5) */
   keyChange: string;
 
+  /**
+   * ACME Renewal Information endpoint, when the CA supports ARI
+   * @see https://datatracker.ietf.org/doc/html/rfc9773
+   */
+  renewalInfo?: string;
+
   /** Optional metadata about the ACME server */
   meta?: AcmeDirectoryMeta;
 }
@@ -48,4 +54,10 @@ export interface AcmeDirectoryMeta {
 
   /** Whether external account binding is required */
   externalAccountRequired?: boolean;
+
+  /**
+   * Certificate profiles the CA offers: profile name → human-readable description
+   * @see https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/
+   */
+  profiles?: Record<string, string>;
 }

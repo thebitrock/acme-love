@@ -1,4 +1,5 @@
 import { describe, test, expect, jest, beforeEach } from '@jest/globals';
+import { asBase64Url } from '../../src/lib/types/branded.js';
 import { accountWith } from './account-with.js';
 import * as jose from 'jose';
 // Updated to import from public entrypoint
@@ -48,7 +49,6 @@ function makeMockOrders(): AcmeOrderManager {
 
 function makeMockChallenges(): AcmeChallengeSolver {
   return {
-    resolveAuthorization: jest.fn<AnyFn>(),
     getChallenge: jest.fn<AnyFn>().mockResolvedValue({ type: 'dns-01', status: 'pending' }),
     acceptChallenge: jest.fn<AnyFn>().mockResolvedValue({ type: 'dns-01', status: 'processing' }),
     solveDns01: jest.fn<AnyFn>().mockResolvedValue({ status: 'ready' }),
@@ -397,8 +397,8 @@ describe('AcmeAccount', () => {
 
       test('finalize delegates to orders', async () => {
         const order = { status: 'ready' } as any;
-        await diAccount.finalize(order, 'csr-base64url');
-        expect(mockOrders.finalize).toHaveBeenCalledWith(order, 'csr-base64url');
+        await diAccount.finalize(order, asBase64Url('csr-base64url'));
+        expect(mockOrders.finalize).toHaveBeenCalledWith(order, asBase64Url('csr-base64url'));
       });
 
       test('waitOrder delegates to orders', async () => {
@@ -472,7 +472,9 @@ describe('AcmeAccount', () => {
           body: { identifier: { type: 'dns', value: 'example.com' }, status: 'pending' },
         });
 
-        const authz = await diAccount.getAuthorization('https://acme.test/authz/1');
+        const authz = await accountWith(client, keys, {}, { signer: mockSigner }).getAuthorization(
+          'https://acme.test/authz/1',
+        );
         expect(authz.identifier.value).toBe('example.com');
       });
 
@@ -483,7 +485,9 @@ describe('AcmeAccount', () => {
         });
 
         await expect(
-          diAccount.getAuthorization('https://acme.test/authz/missing'),
+          accountWith(client, keys, {}, { signer: mockSigner }).getAuthorization(
+            'https://acme.test/authz/missing',
+          ),
         ).rejects.toThrow();
       });
     });

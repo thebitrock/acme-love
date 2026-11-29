@@ -124,6 +124,20 @@ const certAlgo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-256' }; // RSA f
 
 <a id="working-with-existing-accounts"></a>
 
+## Branded values
+
+Some values have branded string types, so they cannot be mixed up with other strings at compile time. They are still plain strings at runtime.
+
+| Value                                  | Type              | Comes from                           |
+| -------------------------------------- | ----------------- | ------------------------------------ |
+| `register().accountUrl`, `account.kid` | `AccountUrl`      | `Location` header of newAccount      |
+| CSR passed to `finalize()`             | `Base64UrlString` | `createAcmeCsr().derBase64Url`       |
+| `downloadCertificate()` result         | `PemString`       | checked to contain a PEM certificate |
+| `AcmeChallenge.token`                  | `ChallengeToken`  | the server's challenge object        |
+| `AcmeClient.directoryUrl`              | `DirectoryUrl`    | constructor argument                 |
+
+A CSR from another tool goes through `asBase64Url(csr)`. `register()` and `getAccount()` return an `AcmeAccountObject` (`status`, `contact`, `orders`, ...). `AcmeDirectory` has the optional `renewalInfo` (ARI, RFC 9773) and `meta.profiles` fields.
+
 ## Working with Existing Accounts
 
 When you already have a registered ACME account, you can reuse it by providing the `kid` (Key ID) to avoid creating duplicate registrations:

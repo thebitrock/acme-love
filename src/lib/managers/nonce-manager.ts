@@ -17,10 +17,11 @@ import {
   NONCE_WAITER_TIMEOUT_MS,
 } from '../constants/defaults.js';
 import { debugNonce } from '../utils/debug.js';
+import type { Nonce } from '../types/branded.js';
 import { withRetry, type RetryConfig } from '../transport/retry.js';
 
 /** RFC 8555 §6.5.1: a nonce is base64url; the length cap keeps the pool sane */
-function isValidNonce(nonce: string): boolean {
+function isValidNonce(nonce: string): nonce is Nonce {
   return nonce.length <= 256 && /^[A-Za-z0-9_-]+$/.test(nonce);
 }
 
@@ -71,7 +72,7 @@ export interface NonceManagerOptions {
 
 /** Outstanding nonce requests waiting for a nonce */
 interface PendingWaiter {
-  resolve: (value: string) => void;
+  resolve: (value: Nonce) => void;
   reject: (error: unknown) => void;
   timeout?: NodeJS.Timeout;
 }
@@ -81,7 +82,7 @@ interface PendingWaiter {
  */
 export interface NonceEntry {
   /** The nonce value from the ACME server */
-  value: string;
+  value: Nonce;
   /** When this nonce was fetched (for staleness detection) */
   timestamp: number;
 }
@@ -116,7 +117,7 @@ export class NonceManager {
    * @returns Promise resolving to a fresh nonce value
    * @throws {BadNonceError} When nonce fetch fails
    */
-  public async get(namespace = 'default'): Promise<string> {
+  public async get(namespace = 'default'): Promise<Nonce> {
     debugNonce('NonceManager.get() namespace=%s', namespace);
 
     // Clean stale nonces first
@@ -150,7 +151,7 @@ export class NonceManager {
 
     // No nonces available, queue waiter and start refill
     debugNonce('No cached nonce available, queueing request: namespace=%s', namespace);
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<Nonce>((resolve, reject) => {
       const waiter: PendingWaiter = {
         resolve: (value) => {
           if (waiter.timeout) clearTimeout(waiter.timeout);
@@ -313,7 +314,7 @@ export class NonceManager {
   /**
    * Fetch a new nonce and add it to the pool
    */
-  private async fetchNewNonce(namespace: string): Promise<string> {
+  private async fetchNewNonce(namespace: string): Promise<Nonce> {
     debugNonce('Fetching new nonce: namespace=%s', namespace);
 
     return withRetry(
@@ -438,7 +439,7 @@ export class NonceManager {
    */
   public async withNonceRetry(
     namespace: string,
-    fn: (nonce: string) => Promise<ParsedResponseData>,
+    fn: (nonce: Nonce) => Promise<ParsedResponseData>,
     maxAttempts = 3,
   ): Promise<ParsedResponseData> {
     for (let attempt = 1; ; attempt++) {
@@ -493,7 +494,7 @@ export class NonceManager {
   /**
    * Add a nonce to the pool for a namespace
    */
-  private putNonce(namespace: string, nonce: string): void {
+  private putNonce(namespace: string, nonce: Nonce): void {
     const pool = this.pool.get(namespace) || [];
 
     // Deduplicate - don't add if already exists

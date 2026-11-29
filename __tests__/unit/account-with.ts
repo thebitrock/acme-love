@@ -18,6 +18,5 @@ export function accountWith(
   const account = new AcmeAccount(client, keys, opts);
   const orders = parts.orders ?? new AcmeOrderManager(parts.signer);
   const challenges = parts.challenges ?? new AcmeChallengeSolver(parts.signer, orders);
-  challenges.resolveAuthorization = (url) => account.getAuthorization(url);
   return Object.assign(account, { signer: parts.signer, orders, challenges });
 }
