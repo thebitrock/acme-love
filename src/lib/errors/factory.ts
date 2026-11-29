@@ -60,22 +60,44 @@ const FACTORY: Partial<Record<AcmeErrorType, Ctor>> = {
   [ACME_ERROR.userActionRequired]: UserActionRequiredError,
 } as const;
 
+/** Characters of a non-problem body kept in the error message */
+const BODY_EXCERPT_LENGTH = 200;
+
+function nonProblemError(body: unknown, httpStatus: number | undefined): AcmeError {
+  const text =
+    typeof body === 'string'
+      ? body
+      : body instanceof Uint8Array
+        ? Buffer.from(body).toString()
+        : '';
+  const excerpt = text.replace(/\s+/g, ' ').trim().slice(0, BODY_EXCERPT_LENGTH);
+  const prefix =
+    httpStatus === undefined ? 'Unknown error shape' : `Unexpected response HTTP ${httpStatus}`;
+  return new AcmeError(excerpt ? `${prefix}: ${excerpt}` : prefix, httpStatus);
+}
+
 /**
  * Map an RFC 7807 problem document to a typed error.
+ *
+ * A body that is not a problem document (an HTML error page from a proxy,
+ * plain text, bytes) gives an `AcmeError` with the HTTP status and a short
+ * excerpt of the body.
  *
  * @param problem - Response body (problem document)
  * @param headers - Response headers; a `Retry-After` header sets
  *   `RateLimitedError.retryAfter` (RFC 8555 §6.6). A `retryAfter` body field is
  *   used only when the header is absent.
+ * @param httpStatus - Response status code, used when the body has no `status`
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.7
  */
 export function createErrorFromProblem(
   problem: unknown,
   headers?: Readonly<Record<string, unknown>>,
+  httpStatus?: number,
 ): AcmeError {
   // RFC7807/ACME
-  if (!problem || typeof problem !== 'object') {
-    return new AcmeError('Unknown error shape');
+  if (!problem || typeof problem !== 'object' || problem instanceof Uint8Array) {
+    return nonProblemError(problem, httpStatus);
   }
 
   type Problem = {
@@ -103,7 +125,7 @@ export function createErrorFromProblem(
   ) {
     effectiveType = ACME_ERROR.compound;
   }
-  const status: number | undefined = p.status;
+  const status: number | undefined = p.status ?? httpStatus;
   const instance: string | undefined = p.instance;
 
   const ctor = FACTORY[effectiveType as AcmeErrorType] ?? AcmeError;

@@ -19,7 +19,7 @@ export function expectStatus(
   ok: readonly number[] = [200],
 ): ParsedResponseData {
   if (!ok.includes(response.statusCode)) {
-    throw createErrorFromProblem(response.body, response.headers);
+    throw createErrorFromProblem(response.body, response.headers, response.statusCode);
   }
   return response;
 }

@@ -161,7 +161,7 @@ export class AcmeOrderManager {
     for (const authzUrl of order.authorizations ?? []) {
       const response = await this.signer.signedPost(authzUrl, null);
       if (response.statusCode !== 200) {
-        return createErrorFromProblem(response.body, response.headers);
+        return createErrorFromProblem(response.body, response.headers, response.statusCode);
       }
       const authz = response.body as AcmeAuthorization;
       const failed = authz.challenges?.find((challenge) => challenge.error);
