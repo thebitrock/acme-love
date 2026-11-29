@@ -64,26 +64,6 @@ describe('REVOCATION_REASON', () => {
 });
 
 describe('AcmeAccount.revokeCertificate', () => {
-  function makeMockSigner(responses: any[] = []) {
-    let callIndex = 0;
-    return {
-      signedPost: jest.fn<any>(async () => {
-        if (callIndex < responses.length) return responses[callIndex++];
-        return { statusCode: 200, headers: {}, body: {} };
-      }),
-      getDirectory: jest.fn<any>(async () => ({
-        newNonce: 'https://acme.test/new-nonce',
-        newAccount: 'https://acme.test/new-acct',
-        newOrder: 'https://acme.test/new-order',
-        revokeCert: 'https://acme.test/revoke-cert',
-        keyChange: 'https://acme.test/key-change',
-      })),
-      keys: {},
-      kid: 'https://acme.test/acct/1',
-      keyAuthorization: jest.fn<any>(),
-    };
-  }
-
   // We can't easily import AcmeAccount without real crypto keys,
   // so we test the revoke logic via the signer mock pattern used in order-manager tests.
   // The actual integration is: AcmeAccount.revokeCertificate calls signer.signedPost(revokeCert, payload)

@@ -1,6 +1,9 @@
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import { RateLimiter, RateLimitError } from '../../src/index.js';
 
+// Untyped jest.fn() is Mock<(...args: unknown[]) => unknown>; mocks here return anything
+type AnyFn = (...args: any[]) => any;
+
 describe('RateLimiter', () => {
   // Clean up any pending timers from recordRateLimit
   const instances: RateLimiter[] = [];
@@ -23,7 +26,7 @@ describe('RateLimiter', () => {
     });
     let attempt = 0;
 
-    const fn = jest.fn().mockImplementation(async () => {
+    const fn = jest.fn<AnyFn>().mockImplementation(async () => {
       attempt++;
       if (attempt === 1) {
         const err: any = new Error('HTTP 503');
@@ -48,7 +51,7 @@ describe('RateLimiter', () => {
       maxDelayMs: 5,
       respectRetryAfter: false,
     });
-    const fn = jest.fn().mockImplementation(async () => {
+    const fn = jest.fn<AnyFn>().mockImplementation(async () => {
       const err: any = new Error('HTTP 503');
       err.status = 503;
       throw err;
@@ -62,7 +65,7 @@ describe('RateLimiter', () => {
 
   it('does not retry non-rate-limit errors', async () => {
     const rl = createRL({ maxRetries: 3, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockRejectedValue(new Error('network failure'));
+    const fn = jest.fn<AnyFn>().mockRejectedValue(new Error('network failure'));
 
     await expect(
       rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test'),
@@ -72,7 +75,7 @@ describe('RateLimiter', () => {
 
   it('detects rate limit from HTTP 429 status', async () => {
     const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockImplementation(async () => {
+    const fn = jest.fn<AnyFn>().mockImplementation(async () => {
       const err: any = new Error('HTTP 429');
       err.status = 429;
       throw err;
@@ -88,7 +91,7 @@ describe('RateLimiter', () => {
     async (message) => {
       const rl = createRL({ maxRetries: 2, baseDelayMs: 1, maxDelayMs: 5 });
       const err = new Error(message);
-      const fn = jest.fn().mockRejectedValue(err);
+      const fn = jest.fn<AnyFn>().mockRejectedValue(err);
 
       await expect(
         rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test'),
@@ -99,7 +102,7 @@ describe('RateLimiter', () => {
 
   it('detects rate limit from response.status nested property', async () => {
     const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockImplementation(async () => {
+    const fn = jest.fn<AnyFn>().mockImplementation(async () => {
       const err: any = new Error('fail');
       err.response = { status: 429 };
       throw err;
@@ -113,7 +116,7 @@ describe('RateLimiter', () => {
   /** Run fn once (maxRetries 0) and return the RateLimitError it produces. */
   async function rateLimitErrorFor(decorate: (err: any) => void): Promise<RateLimitError> {
     const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockImplementation(async () => {
+    const fn = jest.fn<AnyFn>().mockImplementation(async () => {
       const err: any = new Error('HTTP 429');
       err.status = 429;
       decorate(err);
@@ -219,7 +222,7 @@ describe('RateLimiter', () => {
 
   it('succeeds on first try without retry', async () => {
     const rl = createRL({ maxRetries: 3, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockResolvedValue('success');
+    const fn = jest.fn<AnyFn>().mockResolvedValue('success');
 
     const result = await rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test');
     expect(result).toBe('success');
@@ -229,7 +232,7 @@ describe('RateLimiter', () => {
   it('retries multiple times before success', async () => {
     const rl = createRL({ maxRetries: 3, baseDelayMs: 1, maxDelayMs: 5 });
     let attempt = 0;
-    const fn = jest.fn().mockImplementation(async () => {
+    const fn = jest.fn<AnyFn>().mockImplementation(async () => {
       attempt++;
       if (attempt <= 2) {
         const err: any = new Error('HTTP 503');
