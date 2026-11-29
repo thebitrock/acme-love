@@ -35,13 +35,15 @@ docker run -d --name "$PREFIX-cts" --network "$NET" --ip 10.30.50.3 \
   -p "$CHALLTESTSRV_PORT:8055" "$CTS_IMAGE" \
   -defaultIPv6 "" -defaultIPv4 10.30.50.3 >/dev/null
 
-# PEBBLE_VA_SLEEPTIME=3: validation takes up to 3 s, so orders stay pending across polls
+# PEBBLE_VA_SLEEPTIME=3: validation takes up to 3 s, so orders stay pending across polls.
+# PEBBLE_WFE_NONCEREJECT=1: reject 1% of nonces (default 5%). acme-love tries a request
+# 3 times, and 5% made three rejections in a row likely enough to flake the suite.
 docker run -d --name "$PREFIX" --network "$NET" --ip 10.30.50.2 \
-  -e PEBBLE_VA_SLEEPTIME=3 -p "$PEBBLE_PORT:14000" "$PEBBLE_IMAGE" \
+  -e PEBBLE_VA_SLEEPTIME=3 -e PEBBLE_WFE_NONCEREJECT=1 -p "$PEBBLE_PORT:14000" "$PEBBLE_IMAGE" \
   -config test/config/pebble-config.json -strict -dnsserver 10.30.50.3:8053 >/dev/null
 
 docker run -d --name "$PREFIX-eab" --network "$NET" --ip 10.30.50.4 \
-  -e PEBBLE_VA_NOSLEEP=1 -p "$PEBBLE_EAB_PORT:14000" "$PEBBLE_IMAGE" \
+  -e PEBBLE_VA_NOSLEEP=1 -e PEBBLE_WFE_NONCEREJECT=1 -p "$PEBBLE_EAB_PORT:14000" "$PEBBLE_IMAGE" \
   -config test/config/pebble-config-external-account-bindings.json -strict \
   -dnsserver 10.30.50.3:8053 >/dev/null
 

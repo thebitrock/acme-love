@@ -134,7 +134,7 @@ suite('Pebble integration', () => {
     );
   });
 
-  it('retries badNonce rejections transparently (Pebble rejects ~5% of nonces)', async () => {
+  it('retries badNonce rejections transparently (Pebble rejects 1% of nonces)', async () => {
     const account = await newAccount();
     let badNonce = 0;
     const http = (account as unknown as { signer: { client: AcmeClient } }).signer.client.getHttp();
@@ -144,10 +144,11 @@ suite('Pebble integration', () => {
       if ((res.body as { type?: string } | undefined)?.type?.endsWith(':badNonce')) badNonce++;
       return res;
     }) as typeof http.post;
-    for (let i = 0; i < 150; i++) {
+    // Until three rejections were seen and retried; ~300 requests on average
+    for (let i = 0; i < 3000 && badNonce < 3; i++) {
       expect((await account.getAccount()).status).toBe('valid');
     }
-    expect(badNonce).toBeGreaterThan(0);
+    expect(badNonce).toBeGreaterThanOrEqual(3);
   });
 
   it('registers with External Account Binding when the CA requires it', async () => {
