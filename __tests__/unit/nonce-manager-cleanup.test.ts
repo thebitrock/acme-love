@@ -1,5 +1,6 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { NonceManager } from '../../src/lib/managers/nonce-manager.js';
 import { RateLimiter } from '../../src/lib/managers/rate-limiter.js';
 import type { ParsedResponseData } from '../../src/lib/transport/http-client.js';
@@ -71,7 +72,9 @@ describe('NonceManager cleanup (#55)', () => {
       await nm.withNonceRetry('ns', async () => reply('${SECRET}'));
       await nm.get('ns');
     `;
-    const output = execFileSync('npx', ['tsx', '--input-type=module', '-e', script], {
+    // node + tsx's CLI directly: no npx, which is npx.cmd on Windows
+    const tsx = fileURLToPath(new URL('../../node_modules/tsx/dist/cli.mjs', import.meta.url));
+    const output = execFileSync(process.execPath, [tsx, '--input-type=module', '-e', script], {
       env: { ...process.env, DEBUG: 'acme-love:nonce' },
       encoding: 'utf8',
     });
