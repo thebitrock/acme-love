@@ -22,7 +22,9 @@ function makeMockSigner(keys: AccountKeys): AcmeRequestSigner {
       newOrder: 'https://acme.test/new-order',
       revokeCert: 'https://acme.test/revoke-cert',
     }),
-    createExternalAccountBinding: jest.fn().mockResolvedValue('eab-jws'),
+    createExternalAccountBindingJws: jest
+      .fn()
+      .mockResolvedValue({ protected: 'p', payload: 'q', signature: 's' }),
   } as unknown as AcmeRequestSigner;
 }
 
@@ -278,10 +280,16 @@ describe('AcmeAccount', () => {
           termsOfServiceAgreed: true,
         });
 
-        expect(mockSigner.createExternalAccountBinding).toHaveBeenCalledWith(
+        expect(mockSigner.createExternalAccountBindingJws).toHaveBeenCalledWith(
           { kid: 'eab-kid', hmacKey: 'dGVzdA' },
           'https://acme.test/new-account',
         );
+        const payload = (mockSigner.signedPost as jest.Mock).mock.calls.at(-1)![1] as any;
+        expect(payload.externalAccountBinding).toEqual({
+          protected: 'p',
+          payload: 'q',
+          signature: 's',
+        });
       });
     });
 

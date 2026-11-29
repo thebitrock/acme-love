@@ -7,6 +7,7 @@
  * @see https://datatracker.ietf.org/doc/html/rfc8555
  */
 
+import type { FlattenedJWS } from 'jose';
 import type { AcmeClient } from './acme-client.js';
 import {
   AcmeRequestSigner,
@@ -143,7 +144,7 @@ export class AcmeAccount {
     const payload: {
       contact: string[];
       termsOfServiceAgreed: true;
-      externalAccountBinding?: string;
+      externalAccountBinding?: FlattenedJWS;
     } = {
       contact: contactsArray.map((email) =>
         email.startsWith('mailto:') ? email : `mailto:${email}`,
@@ -152,7 +153,7 @@ export class AcmeAccount {
     };
 
     if (this.opts.externalAccountBinding) {
-      payload.externalAccountBinding = await this.signer.createExternalAccountBinding(
+      payload.externalAccountBinding = await this.signer.createExternalAccountBindingJws(
         this.opts.externalAccountBinding,
         directory.newAccount,
       );
