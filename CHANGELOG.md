@@ -1,3 +1,9 @@
+## [2.7.5](https://github.com/thebitrock/acme-love/compare/v2.7.4...v2.7.5) (2026-11-29)
+
+### Bug Fixes
+
+- **crypto:** type generateKeyPair() result with a required private key ([960496c](https://github.com/thebitrock/acme-love/commit/960496cc761d2c7d58b738876b9981f2f8c8bab5)), closes [#49](https://github.com/thebitrock/acme-love/issues/49) [#78](https://github.com/thebitrock/acme-love/issues/78)
+
 ## [2.7.4](https://github.com/thebitrock/acme-love/compare/v2.7.3...v2.7.4) (2026-11-29)
 
 ### Bug Fixes
