@@ -85,7 +85,15 @@ export interface CreateCsrResult {
   keys: AcmeCryptoKeyPair;
 }
 
-export async function generateKeyPair(algo: AcmeCertificateAlgorithm): Promise<AcmeCryptoKeyPair> {
+/**
+ * Generate a key pair for an account or a certificate.
+ *
+ * The private key is always present, so the result can be passed to
+ * `new AcmeAccount(client, keys)` as `AccountKeys`.
+ */
+export async function generateKeyPair(
+  algo: AcmeCertificateAlgorithm,
+): Promise<AcmeCryptoKeyPair & { privateKey: CryptoKey }> {
   if (algo.kind === 'ec') {
     return provider.subtle.generateKey(
       {
