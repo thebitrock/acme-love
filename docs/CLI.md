@@ -72,10 +72,9 @@ For development and testing, you have convenient wrapper options:
 
 ```bash
 # NPM Scripts
-npm run cli:help # Show help
-npm run cli:interactive # Interactive mode
-npm run cli:staging # Interactive with staging
-npm run cli:production # Interactive with production
+npm run cli -- --help # Show help
+npm run cli -- interactive # Interactive mode
+npm run cli -- interactive --staging # Interactive with staging
 ```
 
 ## Commands Reference

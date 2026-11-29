@@ -11,9 +11,8 @@ Planned work, known bugs and their order live in GitHub issues; start from the p
 ## Commands
 
 ```bash
-npm run build           # Dev build: emits to dist/src, dist/__tests__ (includes tests, sourcemaps)
-npm run build:prod      # Production build: src/ only, emits to dist/ (this is what is published)
-npm test                # Unit tests (excludes stress/, e2e/ and *rate-limiting*)
+npm run build           # Production build: src/ only, emits to dist/ (this is what is published); same as build:prod
+npm test                # __tests__/unit/ and __tests__/cli/: offline, deterministic
 npm run test:unit       # __tests__/unit/ only
 npm run test:coverage   # Unit tests with coverage report
 scripts/pebble.sh up && PEBBLE_DIRECTORY=https://localhost:14000/dir npm run test:pebble
@@ -25,7 +24,7 @@ npm run lint:pkg        # publint + arethetypeswrong on the packed package (afte
 npm run format:check    # Prettier
 npm run lint:format     # Fix lint and format
 npm run toc             # Regenerate the README table of contents (CI runs toc:check)
-npm run cli             # Dev build + run CLI
+npm run cli -- --help   # Run the CLI from source (tsx)
 ```
 
 Run one test file:
@@ -151,7 +150,7 @@ Tests in `__tests__/` are exempt.
 
 ## Tests
 
-- New unit tests go in `__tests__/unit/<module>.test.ts`. Files directly under `__tests__/` are older suites.
+- New unit tests go in `__tests__/unit/<module>.test.ts`. `npm test` runs `__tests__/unit/` and `__tests__/cli/` only.
 - Import test globals from `@jest/globals`.
 - `npm test` must stay offline and deterministic. Anything that calls a real CA belongs in `__tests__/e2e/` or `__tests__/stress/`.
 - Full protocol flows against a real ACME server go in `__tests__/pebble/` (Pebble + challtestsrv from `scripts/pebble.sh`). Host ports are overridable with `PEBBLE_PORT`, `PEBBLE_EAB_PORT`, `CHALLTESTSRV_PORT` (and the matching `PEBBLE_DIRECTORY`, `PEBBLE_EAB_DIRECTORY`, `CHALLTESTSRV_URL`).

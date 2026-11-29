@@ -5,7 +5,7 @@ import {
   type AcmeCertificateAlgorithm,
   type AcmeEcAlgorithm,
   type AcmeRsaAlgorithm,
-} from '../src/lib/crypto/csr.js';
+} from '../../src/lib/crypto/csr.js';
 
 describe('CSR and Key Generation', () => {
   const testDomain = 'test.acme-love.com';

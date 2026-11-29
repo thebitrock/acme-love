@@ -39,6 +39,7 @@ export default {
     '!src/cli/commands/cert.ts',
     '!src/cli/commands/create-account-key.ts',
     '!src/cli/commands/interactive.ts',
+    // prompt (inquirer) code; the pure parts are covered by cli-*.test.ts
     '!src/cli/utils/algorithms.ts',
     '!src/cli/utils/directories.ts',
   ],
