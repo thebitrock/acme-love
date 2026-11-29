@@ -1,6 +1,6 @@
 import { confirm, input, select } from '@inquirer/prompts';
 import chalk from 'chalk';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import {
   AcmeClient,
@@ -15,6 +15,12 @@ import {
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
 import { resolveDirectoryUrl } from '../utils/directories.js';
+import {
+  accountKeyAlgorithm,
+  loadAccountKey,
+  saveAccountKey,
+  saveAccountKid,
+} from '../utils/account-key.js';
 
 /** Flags and options accepted by the certificate issuance command. */
 export interface CertCommandOptions {
@@ -64,6 +70,10 @@ export async function handleCertCommand(options: CertCommandOptions) {
     separateAlgos = algoConfig.separateAlgos;
   }
 
+  if (options.force) {
+    console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
+  }
+
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
@@ -103,35 +113,13 @@ export async function handleCertCommand(options: CertCommandOptions) {
 
   if (existsSync(accountKeyPath)) {
     console.log(symbols.info + ' Using existing account key');
-    const accountData = JSON.parse(readFileSync(accountKeyPath, 'utf-8'));
-    const privateKey = await crypto.subtle.importKey(
-      'jwk',
-      accountData.privateKey,
-      { name: 'ECDSA', namedCurve: 'P-256' },
-      true,
-      ['sign'],
-    );
-    const publicKey = await crypto.subtle.importKey(
-      'jwk',
-      accountData.publicKey,
-      { name: 'ECDSA', namedCurve: 'P-256' },
-      true,
-      ['verify'],
-    );
-    accountKeys = { privateKey, publicKey };
-    kid = accountData.kid;
+    ({ keys: accountKeys, kid } = await loadAccountKey(accountKeyPath));
   } else {
     console.log(symbols.info + ' Creating new ACME account...');
-    const keyPair = await generateKeyPair(accountAlgo);
+    const keyPair = await generateKeyPair(accountKeyAlgorithm(accountAlgo));
     if (!keyPair.privateKey || !keyPair.publicKey) throw new Error('Key generation failed');
-    const privateKeyJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
-    const publicKeyJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
     accountKeys = { privateKey: keyPair.privateKey, publicKey: keyPair.publicKey };
-    writeFileSync(
-      accountKeyPath,
-      JSON.stringify({ privateKey: privateKeyJwk, publicKey: publicKeyJwk }, null, 2),
-    );
-    chmodSync(accountKeyPath, 0o600);
+    await saveAccountKey(accountKeyPath, accountKeys);
   }
 
   const acct = new AcmeAccount(client, accountKeys, {
@@ -157,6 +145,8 @@ export async function handleCertCommand(options: CertCommandOptions) {
       termsOfServiceAgreed: true,
     });
     kid = registered.accountUrl;
+    // Persist right away so a failed issuance does not lose the account.
+    saveAccountKid(accountKeyPath, kid);
     console.log(symbols.success + ' Account registered');
   } else {
     console.log(symbols.success + ' Account ready');
@@ -192,14 +182,6 @@ export async function handleCertCommand(options: CertCommandOptions) {
     ?.join('\n');
   if (!privateKeyPem) throw new Error('Failed to export key');
   const privateKeyPemString = `-----BEGIN PRIVATE KEY-----\n${privateKeyPem}\n-----END PRIVATE KEY-----`;
-
-  // Save account KID if we just registered
-  if (!options.accountKey && kid) {
-    const accountData = JSON.parse(readFileSync(accountKeyPath, 'utf-8'));
-    accountData.kid = kid;
-    writeFileSync(accountKeyPath, JSON.stringify(accountData, null, 2));
-    chmodSync(accountKeyPath, 0o600);
-  }
 
   const certPath = join(outputDir, `${domain}.crt`);
   const keyPath = join(outputDir, `${domain}.key`);

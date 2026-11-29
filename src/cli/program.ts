@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { getPackageInfo } from '../index.js';
 import { handleError } from './utils/errors.js';
 import { handleCertCommand } from './commands/cert.js';
@@ -34,7 +34,8 @@ export function createCli(): Command {
     .option('--directory <url>', 'Custom ACME directory URL')
     .option('-o, --output <path>', 'Output directory for certificates', './certificates')
     .option('--account-key <path>', 'Path to account private key')
-    .option('--force', 'Force certificate renewal even if valid')
+    // Never implemented; kept hidden so existing scripts do not break. Remove in 3.0.
+    .addOption(new Option('--force').hideHelp())
     .option('--challenge <type>', 'Challenge type: dns-01 or http-01', 'dns-01')
     .option('--account-algo <algo>', 'Account key algorithm', 'ec-p256')
     .option('--cert-algo <algo>', 'Certificate key algorithm', 'ec-p256')

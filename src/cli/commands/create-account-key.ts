@@ -1,8 +1,9 @@
 import { confirm } from '@inquirer/prompts';
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { generateKeyPair } from '../../index.js';
 import { parseAlgorithm, selectAlgorithm } from '../utils/algorithms.js';
+import { accountKeyAlgorithm, saveAccountKey } from '../utils/account-key.js';
 
 /** Options accepted by the create-account-key command. */
 export interface CreateAccountKeyOptions {
@@ -26,14 +27,11 @@ export async function handleCreateAccountKey(options: CreateAccountKeyOptions) {
   }
   mkdirSync(dirname(outputPath), { recursive: true });
   const algo = options.algo ? parseAlgorithm(options.algo) : await selectAlgorithm('account');
-  const keyPair = await generateKeyPair(algo);
+  const keyPair = await generateKeyPair(accountKeyAlgorithm(algo));
   if (!keyPair.privateKey || !keyPair.publicKey) throw new Error('Key generation failed');
-  const privateKeyJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
-  const publicKeyJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
-  writeFileSync(
-    outputPath,
-    JSON.stringify({ privateKey: privateKeyJwk, publicKey: publicKeyJwk }, null, 2),
-  );
-  chmodSync(outputPath, 0o600);
+  await saveAccountKey(outputPath, {
+    privateKey: keyPair.privateKey,
+    publicKey: keyPair.publicKey,
+  });
   console.log(`Account key created: ${outputPath}`);
 }
