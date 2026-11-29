@@ -8,8 +8,8 @@
  */
 
 import {
-  ORDER_POLL_MAX_ATTEMPTS,
   ORDER_POLL_INTERVAL_MS,
+  ORDER_POLL_TIMEOUT_MS,
   ORDER_POLL_RETRY_AFTER_MAX_MS,
   ORDER_POLL_RETRY_AFTER_MIN_MS,
 } from '../constants/defaults.js';
@@ -27,15 +27,27 @@ import { expectStatus, httpsLocation, postAsGet } from './response.js';
  *
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
  */
-function nextPollDelayMs(headers: Readonly<Record<string, unknown>>): number {
+function nextPollDelayMs(headers: Readonly<Record<string, unknown>>, intervalMs: number): number {
   const retryAfter = retryAfterMsFromHeaders(headers);
   if (retryAfter === null) {
-    return ORDER_POLL_INTERVAL_MS;
+    return intervalMs;
   }
   return Math.min(
     Math.max(retryAfter, ORDER_POLL_RETRY_AFTER_MIN_MS),
     ORDER_POLL_RETRY_AFTER_MAX_MS,
   );
+}
+
+/**
+ * Polling options for {@link AcmeOrderManager.waitOrder}.
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
+ */
+export interface WaitOrderOptions {
+  /** Delay before the first poll, and between polls without `Retry-After`. Default 5000. */
+  intervalMs?: number;
+  /** Give up with `OrderError.timeout` after this long. Default 300 000 (5 minutes). */
+  timeoutMs?: number;
 }
 
 /**
@@ -104,21 +116,27 @@ export class AcmeOrderManager {
    * every poll and re-attached to the returned order.
    *
    * Between polls the client waits for the `Retry-After` of the previous
-   * poll (clamped to 1–60 s), or 5 s when the server sent none.
+   * poll (clamped to 1–60 s), or `intervalMs` when the server sent none.
    *
    * @param order - Order object to monitor (must have URL)
    * @param targetStatuses - Array of acceptable final statuses to wait for
+   * @param options - Poll interval and overall timeout
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.1.3
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
    */
-  public async waitOrder(order: AcmeOrder, targetStatuses: AcmeOrderStatus[]): Promise<AcmeOrder> {
+  public async waitOrder(
+    order: AcmeOrder,
+    targetStatuses: AcmeOrderStatus[],
+    options: WaitOrderOptions = {},
+  ): Promise<AcmeOrder> {
+    const intervalMs = options.intervalMs ?? ORDER_POLL_INTERVAL_MS;
+    const deadline = Date.now() + (options.timeoutMs ?? ORDER_POLL_TIMEOUT_MS);
     let currentOrder = order;
     let attempts = 0;
-    const maxAttempts = ORDER_POLL_MAX_ATTEMPTS;
     const orderUrl = order.url;
-    let delayMs = ORDER_POLL_INTERVAL_MS;
+    let delayMs = intervalMs;
 
-    while (!targetStatuses.includes(currentOrder.status) && attempts < maxAttempts) {
+    while (!targetStatuses.includes(currentOrder.status) && Date.now() + delayMs <= deadline) {
       if (currentOrder.status === ORDER_STATUS.INVALID) {
         throw await this.invalidOrderError(currentOrder);
       }
@@ -130,7 +148,7 @@ export class AcmeOrderManager {
 
       const response = expectStatus(await this.signer.signedPost(orderUrl, null));
       currentOrder = { ...(response.body as AcmeOrder), url: orderUrl };
-      delayMs = nextPollDelayMs(response.headers);
+      delayMs = nextPollDelayMs(response.headers, intervalMs);
       attempts++;
     }
 
@@ -138,7 +156,7 @@ export class AcmeOrderManager {
       if (currentOrder.status === ORDER_STATUS.INVALID) {
         throw await this.invalidOrderError(currentOrder);
       }
-      throw OrderError.timeout(targetStatuses, currentOrder.status, maxAttempts);
+      throw OrderError.timeout(targetStatuses, currentOrder.status, attempts);
     }
 
     return currentOrder;
