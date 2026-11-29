@@ -1,4 +1,4 @@
-import { request, type Dispatcher } from 'undici';
+import { getGlobalDispatcher, type Dispatcher } from 'undici';
 import { debugHttp } from '../utils/debug.js';
 import { buildUserAgent } from '../utils/user-agent.js';
 
@@ -123,12 +123,16 @@ export class AcmeHttpClient {
     const start = Date.now();
 
     try {
-      const { dispatcher, timeoutMs } = this.opts;
-      const res = await request(url, {
+      const { dispatcher = getGlobalDispatcher(), timeoutMs } = this.opts;
+      const { origin, pathname, search } = new URL(url);
+      // Call the dispatcher directly: undici's top-level request() forwards a
+      // `dispatcher` key that Agents from undici 8+ reject.
+      const res = await dispatcher.request({
+        origin,
+        path: `${pathname}${search}`,
         method,
         headers: finalHeaders,
         ...(body !== undefined && { body }),
-        ...(dispatcher !== undefined && { dispatcher }),
         ...(timeoutMs !== undefined && { headersTimeout: timeoutMs, bodyTimeout: timeoutMs }),
       });
       debugHttp(

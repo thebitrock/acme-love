@@ -113,16 +113,34 @@ describe('AcmeHttpClient (undici MockAgent)', () => {
   });
 
   it('passes timeoutMs to undici as headers and body timeouts', async () => {
-    const seen: Dispatcher.DispatchOptions[] = [];
+    const seen: Dispatcher.RequestOptions[] = [];
     const spy = {
-      dispatch: (opts: Dispatcher.DispatchOptions, handler: Dispatcher.DispatchHandler) => {
+      request: (opts: Dispatcher.RequestOptions) => {
         seen.push(opts);
-        return agent.dispatch(opts, handler);
+        return agent.request(opts);
       },
     } as unknown as Dispatcher;
     pool.intercept({ path: '/t', method: 'GET' }).reply(200, '{}', { headers: JSON_CT });
     await new AcmeHttpClient({ dispatcher: spy, timeoutMs: 1234 }).get(`${ORIGIN}/t`);
     expect(seen[0]).toMatchObject({ headersTimeout: 1234, bodyTimeout: 1234 });
+  });
+
+  it('does not pass a dispatcher key to the dispatcher (undici 8 Agents reject it)', async () => {
+    const seen: Dispatcher.DispatchOptions[] = [];
+    const strict = {
+      dispatch: (opts: Dispatcher.DispatchOptions, handler: Dispatcher.DispatchHandler) => {
+        seen.push(opts);
+        return agent.dispatch(opts, handler);
+      },
+      request: (opts: Dispatcher.RequestOptions) => {
+        if ('dispatcher' in opts) throw new Error('opts.dispatcher is not supported');
+        return agent.request(opts);
+      },
+    } as unknown as Dispatcher;
+    pool.intercept({ path: '/d?x=1', method: 'GET' }).reply(200, '{}', { headers: JSON_CT });
+    const res = await new AcmeHttpClient({ dispatcher: strict }).get(`${ORIGIN}/d?x=1`);
+    expect(res.statusCode).toBe(200);
+    for (const opts of seen) expect(opts).not.toHaveProperty('dispatcher');
   });
 
   it.each([
