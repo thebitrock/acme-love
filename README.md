@@ -267,13 +267,14 @@ const ready = await account.solveDns01(order, solver);
 | [Rate limits](./docs/RATE-LIMIT-GUIDE.md)    | CA rate limits and retry behaviour                                   |
 | [Troubleshooting](./docs/TROUBLESHOOTING.md) | Common errors and fixes                                              |
 | [Testing](./docs/TESTING.md)                 | Unit, Pebble, e2e and stress tests                                   |
+| [Migrating to 3.0](./docs/MIGRATION-3.0.md)  | Breaking changes from 2.x and what to change                         |
 | [Examples](./examples/)                      | Runnable code                                                        |
 
 <a id="requirements"></a>
 
 ## Requirements
 
-- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Node 20 users: stay on acme-love 2.x.
+- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Upgrading from 2.x: [docs/MIGRATION-3.0.md](./docs/MIGRATION-3.0.md). Node 20 users: stay on acme-love 2.x.
 - **TypeScript ≥ 5** (for development)
 
 <a id="license"></a>
