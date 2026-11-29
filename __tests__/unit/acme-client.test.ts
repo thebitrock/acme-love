@@ -15,7 +15,11 @@ function makeGetResponse(statusCode: number, body: unknown) {
 }
 
 describe('AcmeClient', () => {
-  const directoryBody = { newNonce: 'https://example.test/acme/new-nonce' };
+  const directoryBody = {
+    newNonce: 'https://example.test/acme/new-nonce',
+    newAccount: 'https://example.test/acme/new-account',
+    newOrder: 'https://example.test/acme/new-order',
+  };
 
   beforeEach(() => {
     jest.restoreAllMocks();

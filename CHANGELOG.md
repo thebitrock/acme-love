@@ -1,3 +1,15 @@
+## [2.7.1](https://github.com/thebitrock/acme-love/compare/v2.7.0...v2.7.1) (2026-11-29)
+
+### Bug Fixes
+
+- **transport:** call the dispatcher directly so undici 8 Agents work as http.dispatcher ([545e1b7](https://github.com/thebitrock/acme-love/commit/545e1b75f6eb87db6a009392ab692ff9a69daa34))
+
+## [2.7.0](https://github.com/thebitrock/acme-love/compare/v2.6.10...v2.7.0) (2026-11-29)
+
+### Features
+
+- **transport:** custom dispatcher and timeouts, real body size limit, directory validation ([819d62f](https://github.com/thebitrock/acme-love/commit/819d62fcab6c55ec248019869e6042eb103b2b88)), closes [#28](https://github.com/thebitrock/acme-love/issues/28)
+
 ## [2.6.10](https://github.com/thebitrock/acme-love/compare/v2.6.9...v2.6.10) (2026-11-29)
 
 ### Bug Fixes

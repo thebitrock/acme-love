@@ -10,7 +10,11 @@
  */
 
 // Core HTTP client
-export { AcmeHttpClient, type ParsedResponseData } from './http-client.js';
+export {
+  AcmeHttpClient,
+  type AcmeHttpClientOptions,
+  type ParsedResponseData,
+} from './http-client.js';
 
 // Retry mechanisms
 export {

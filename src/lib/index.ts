@@ -62,11 +62,13 @@ export {
   OrderError,
   AccountError,
   NonceError,
+  DirectoryError,
   isAuthorizationError,
   isChallengeError,
   isOrderError,
   isAccountError,
   isNonceError,
+  isDirectoryError,
   isAcmeOperationError,
   type AcmeOperationErrorType,
 } from './errors/acme-operation-errors.js';
@@ -112,7 +114,11 @@ export {
 } from './challenges/index.js';
 
 // Transport layer
-export { AcmeHttpClient, type ParsedResponseData } from './transport/http-client.js';
+export {
+  AcmeHttpClient,
+  type AcmeHttpClientOptions,
+  type ParsedResponseData,
+} from './transport/http-client.js';
 export {
   withRetry,
   isRetryableError,

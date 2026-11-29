@@ -1084,6 +1084,26 @@ const client2 = new AcmeClient('https://dv.acme-v02.api.pki.goog/directory');
 const client3 = new AcmeClient('https://my-custom-ca.com/acme/directory');
 ```
 
+**Private CA, proxy and timeouts.** `http.dispatcher` takes any undici `Dispatcher`. With it you can trust a private root (step-ca, Pebble, an internal Boulder) without `NODE_EXTRA_CA_CERTS`, or send requests through a proxy. `http.timeoutMs` limits the wait for response headers, and again for each pause while the body is read.
+
+```ts
+import { Agent, ProxyAgent } from 'undici';
+import { readFileSync } from 'node:fs';
+
+const privateCa = new AcmeClient('https://ca.internal:9000/acme/acme/directory', {
+  http: {
+    dispatcher: new Agent({ connect: { ca: readFileSync('root_ca.pem', 'utf8') } }),
+    timeoutMs: 30_000,
+  },
+});
+
+const viaProxy = new AcmeClient(provider.letsencrypt.production, {
+  http: { dispatcher: new ProxyAgent('http://proxy.internal:3128') },
+});
+```
+
+The directory is checked when it is fetched. A response without `newNonce`, `newAccount` and `newOrder`, such as an HTML page from a proxy, throws `DirectoryError`.
+
 <a id="benefits-of-provider-presets"></a>
 
 ### Benefits of Provider Presets
