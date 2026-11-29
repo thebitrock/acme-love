@@ -1,3 +1,9 @@
+## [2.6.8](https://github.com/thebitrock/acme-love/compare/v2.6.7...v2.6.8) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** send externalAccountBinding as a flattened JWS object ([7e3b496](https://github.com/thebitrock/acme-love/commit/7e3b496962c0987dd70ee54cc6f6cb05b4ef5655)), closes [#21](https://github.com/thebitrock/acme-love/issues/21)
+
 ## [2.6.7](https://github.com/thebitrock/acme-love/compare/v2.6.6...v2.6.7) (2026-11-29)
 
 ### Bug Fixes

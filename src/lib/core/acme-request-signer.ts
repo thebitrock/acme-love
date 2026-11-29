@@ -166,36 +166,45 @@ export class AcmeRequestSigner {
   }
 
   /**
-   * Create External Account Binding JWS
+   * Create the External Account Binding for a `newAccount` request.
    *
+   * A flattened JWS (RFC 8555 §6.2) whose payload is the account public JWK,
+   * MAC'd with the CA-issued HMAC key: protected header `{ alg: 'HS256', kid, url }`.
+   *
+   * @param eab - EAB credentials (kid and base64url HMAC key)
+   * @param url - The `newAccount` URL (must match the outer JWS `url`)
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4
    */
-  public async createExternalAccountBinding(
+  public async createExternalAccountBindingJws(
     eab: ExternalAccountBinding,
     url: string,
-  ): Promise<string> {
+  ): Promise<jose.FlattenedJWS> {
     // Validate EAB HMAC key is valid base64url
     if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) {
       throw new Error('EAB HMAC key must be a valid base64url-encoded string');
     }
 
     const publicKeyJwk = await jose.exportJWK(this.keys.publicKey);
+    const hmacKey = jose.base64url.decode(eab.hmacKey);
 
-    const payload = JSON.stringify(publicKeyJwk);
-    const protectedHeader = {
-      alg: 'HS256',
-      kid: eab.kid,
-      url,
-    };
-
-    const hmacKey = await jose.importJWK({
-      kty: 'oct',
-      k: eab.hmacKey,
-    });
-
-    return await new jose.SignJWT(JSON.parse(payload))
-      .setProtectedHeader(protectedHeader)
+    return await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(publicKeyJwk)))
+      .setProtectedHeader({ alg: 'HS256', kid: eab.kid, url })
       .sign(hmacKey);
+  }
+
+  /**
+   * Create the External Account Binding as a compact JWS string.
+   *
+   * @deprecated CAs reject this form: RFC 8555 §7.3.4 requires a flattened JWS
+   * object. Use {@link createExternalAccountBindingJws}. Kept for compatibility;
+   * removed in 3.0.
+   */
+  public async createExternalAccountBinding(
+    eab: ExternalAccountBinding,
+    url: string,
+  ): Promise<string> {
+    const jws = await this.createExternalAccountBindingJws(eab, url);
+    return `${jws.protected}.${jws.payload}.${jws.signature}`;
   }
 
   private async ensureNonceManager(): Promise<NonceManager> {
