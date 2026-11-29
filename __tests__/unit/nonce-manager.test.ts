@@ -3,22 +3,30 @@ import { NonceManager } from '../../src/lib/managers/nonce-manager.js';
 import { NonceError } from '../../src/lib/errors/acme-operation-errors.js';
 import type { ParsedResponseData } from '../../src/lib/transport/http-client.js';
 
-/** fetch that never settles until released, so get() calls queue up as waiters. */
+/**
+ * fetch that stalls until released, so get() calls queue up as waiters.
+ * After releaseAll(), later calls answer at once: the rate limiter spaces
+ * fetches by its minimum interval, so some may start after the release.
+ */
 function stalledFetch() {
+  const ok = {
+    statusCode: 200,
+    statusText: 'OK',
+    headers: { 'replay-nonce': 'released-nonce-value-0123456789' },
+    body: null,
+  } as unknown as ParsedResponseData;
   const releases: Array<(r: ParsedResponseData) => void> = [];
+  let released = false;
   const fetch = (): Promise<ParsedResponseData> =>
-    new Promise((resolve) => {
-      releases.push(resolve);
-    });
-  const releaseAll = () =>
-    releases.splice(0).forEach((release) =>
-      release({
-        statusCode: 200,
-        statusText: 'OK',
-        headers: { 'replay-nonce': 'released-nonce-value-0123456789' },
-        body: null,
-      } as unknown as ParsedResponseData),
-    );
+    released
+      ? Promise.resolve(ok)
+      : new Promise((resolve) => {
+          releases.push(resolve);
+        });
+  const releaseAll = () => {
+    released = true;
+    releases.splice(0).forEach((release) => release(ok));
+  };
   return { fetch, releaseAll };
 }
 
