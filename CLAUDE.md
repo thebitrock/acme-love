@@ -144,7 +144,7 @@ Tests in `__tests__/` are exempt.
 
 ### Branded types
 
-`src/lib/types/branded.ts` defines `AccountUrl`, `Nonce`, `Base64UrlString`, `PemString`, `ChallengeToken`, `DirectoryUrl` with `asAccountUrl()`, `asNonce()`, etc. Use them in new or changed signatures, and brand values at trust boundaries (after validation, after parsing a server response) with the helper functions, never with a direct cast. Existing core signatures still use plain `string`; migrating them is issue #82.
+`src/lib/types/branded.ts` defines `AccountUrl`, `Nonce`, `Base64UrlString`, `PemString`, `ChallengeToken`, `DirectoryUrl` with `asAccountUrl()`, `asNonce()`, etc. Use them in new or changed signatures, and brand values at trust boundaries (after validation, after parsing a server response) with the helper functions, never with a direct cast. The core API uses them: `AcmeAccount.kid` and `register().accountUrl` (`AccountUrl`), `finalize()` CSR (`Base64UrlString`, as returned by `createAcmeCsr()`), `downloadCertificate()` (`PemString`), `AcmeChallenge.token` (`ChallengeToken`), `AcmeClient.directoryUrl` (`DirectoryUrl`), `NonceManager.get()` (`Nonce`).
 
 ## Tests
 

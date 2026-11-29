@@ -80,6 +80,7 @@ export {
 
 // Types
 export type { AcmeDirectory, AcmeDirectoryMeta } from './types/directory.js';
+export type { AcmeAccountObject } from './types/account.js';
 export type {
   AcmeProblem,
   AcmeOrder,

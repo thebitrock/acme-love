@@ -14,6 +14,7 @@ import {
   ORDER_POLL_RETRY_AFTER_MIN_MS,
 } from '../constants/defaults.js';
 import type { AcmeAuthorization, AcmeOrder } from '../types/order.js';
+import { asPem, type Base64UrlString, type PemString } from '../types/branded.js';
 import { AUTHORIZATION_STATUS, ORDER_STATUS, type AcmeOrderStatus } from '../types/status.js';
 import { createErrorFromProblem } from '../errors/factory.js';
 import { AuthorizationError, OrderError } from '../errors/acme-operation-errors.js';
@@ -94,7 +95,7 @@ export class AcmeOrderManager {
    * @param csrDerBase64Url - Certificate Signing Request in base64url-encoded DER format
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
    */
-  public async finalize(order: AcmeOrder, csrDerBase64Url: string): Promise<AcmeOrder> {
+  public async finalize(order: AcmeOrder, csrDerBase64Url: Base64UrlString): Promise<AcmeOrder> {
     if (!order.finalize) {
       throw OrderError.noFinalizeUrl();
     }
@@ -202,13 +203,19 @@ export class AcmeOrderManager {
    * @param order - Finalized order with certificate URL (status must be "valid")
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4.2
    */
-  public async downloadCertificate(order: AcmeOrder): Promise<string> {
+  public async downloadCertificate(order: AcmeOrder): Promise<PemString> {
     if (!order.certificate) {
       throw OrderError.noCertificateUrl();
     }
 
     const url = order.certificate;
     const response = await retryIdempotent(() => this.signer.signedPost(url, null), 'certificate');
-    return expectStatus(response).body as string;
+    const body = expectStatus(response).body;
+    // application/pem-certificate-chain (RFC 8555 §9.1); brand only what looks like PEM
+    const pem = Buffer.isBuffer(body) ? body.toString('utf8') : body;
+    if (typeof pem !== 'string' || !pem.includes('-----BEGIN CERTIFICATE-----')) {
+      throw OrderError.invalidCertificate(url);
+    }
+    return asPem(pem);
   }
 }

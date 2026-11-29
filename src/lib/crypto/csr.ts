@@ -16,6 +16,7 @@ import {
   SubjectAlternativeNameExtension,
   type Pkcs10CertificateRequestCreateParamsName,
 } from '@peculiar/x509';
+import { asBase64Url, type Base64UrlString } from '../types/branded.js';
 import { webcrypto } from 'crypto';
 
 /**
@@ -75,7 +76,7 @@ export interface CreateCsrResult {
   /** PEM-encoded CSR, for logging/debugging */
   pem: string;
   /** Convenience: base64url-encoded DER, if you prefer to send string immediately */
-  derBase64Url: string;
+  derBase64Url: Base64UrlString;
   /** The keyPair used (keep the private key safe; it matches the issued cert) */
   keys: AcmeCryptoKeyPair;
 }
@@ -165,7 +166,7 @@ export async function createAcmeCsr(
   // Export formats
   const der = Buffer.from(csr.rawData); // DER bytes
   const pem = csr.toString('pem'); // PEM text
-  const derBase64Url = der.toString('base64url'); // for ACME finalize
+  const derBase64Url = asBase64Url(der.toString('base64url')); // for ACME finalize
 
   return { der, pem, derBase64Url, keys: keyPair };
 }
