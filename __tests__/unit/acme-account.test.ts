@@ -256,9 +256,11 @@ describe('AcmeAccount', () => {
           body: { status: 'valid' },
         });
 
-        await expect(
-          diAccount.register({ contact: 'x@test.com', termsOfServiceAgreed: true }),
-        ).rejects.toThrow('Invalid account URL');
+        const error = await diAccount
+          .register({ contact: 'x@test.com', termsOfServiceAgreed: true })
+          .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(AccountError);
+        expect((error as Error).message).toContain('Invalid account URL');
       });
 
       test('includes EAB when configured', async () => {

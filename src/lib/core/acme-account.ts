@@ -24,7 +24,7 @@ import type {
   AcmeChallenge,
 } from '../types/order.js';
 import type { AcmeDirectory } from '../types/directory.js';
-import { createErrorFromProblem } from '../errors/factory.js';
+import { expectStatus, httpsLocation, postAsGet } from './response.js';
 import { AccountError } from '../errors/acme-operation-errors.js';
 import { pemToBase64Url } from '../utils/index.js';
 
@@ -159,23 +159,14 @@ export class AcmeAccount {
       );
     }
 
-    const response = await this.signer.signedPost(directory.newAccount, payload, true);
+    const response = expectStatus(
+      await this.signer.signedPost(directory.newAccount, payload, true),
+      [200, 201],
+    );
 
-    if (response.statusCode !== 200 && response.statusCode !== 201) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    const accountUrl = response.headers.location as string;
+    const accountUrl = httpsLocation(response, AccountError.invalidAccountUrl);
     if (!accountUrl) {
       throw AccountError.noAccountUrl();
-    }
-    try {
-      const parsed = new URL(accountUrl);
-      if (parsed.protocol !== 'https:') {
-        throw new Error('non-HTTPS');
-      }
-    } catch {
-      throw new Error(`Invalid account URL in Location header: "${accountUrl}"`);
     }
 
     this.signer.kid = accountUrl;
@@ -196,13 +187,7 @@ export class AcmeAccount {
       throw AccountError.notRegistered();
     }
 
-    const response = await this.signer.signedPost(this.signer.kid, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as Record<string, unknown>;
+    return postAsGet<Record<string, unknown>>(this.signer, this.signer.kid);
   }
 
   /**
@@ -211,13 +196,7 @@ export class AcmeAccount {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.3
    */
   public async fetch<T>(url: string): Promise<T> {
-    const response = await this.signer.signedPost(url, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as T;
+    return postAsGet<T>(this.signer, url);
   }
 
   /**
@@ -263,23 +242,13 @@ export class AcmeAccount {
       payload.reason = reason;
     }
 
-    const response = await this.signer.signedPost(directory.revokeCert, payload);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
+    expectStatus(await this.signer.signedPost(directory.revokeCert, payload));
   }
 
   // --- Challenge solving (delegated to AcmeChallengeSolver) ---
 
   public async getAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
-    const response = await this.signer.signedPost(authzUrl, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeAuthorization;
+    return postAsGet<AcmeAuthorization>(this.signer, authzUrl);
   }
 
   public async getChallenge(challengeUrl: string): Promise<AcmeChallenge> {
