@@ -74,7 +74,7 @@ Request path: `AcmeAccount` → `AcmeRequestSigner.signedPost()` → `NonceManag
 
 ### `src/directory.ts`
 
-Preset ACME directory URLs, exported as `provider` (preferred) and `directory`. The Buypass entries are dead (issue #19).
+Preset ACME directory URLs, exported as `provider` (preferred) and `directory`. The `buypass` preset is `@deprecated` since 2.6.9 (Buypass ended its ACME service in 2025, #19). It is hidden from the CLI and is removed in 3.0.
 
 ### `src/cli/`
 

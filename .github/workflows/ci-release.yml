@@ -2,9 +2,9 @@ name: CI & Release
 
 on:
   push:
-    branches: [main, development]
+    branches: [main, development, next]
   pull_request:
-    branches: [main]
+    branches: [main, next]
   workflow_dispatch:
 
 permissions:
@@ -109,6 +109,8 @@ jobs:
   release:
     name: Release (semantic-release)
     needs: [lint, test]
+    # main only: .releaserc lists next as a prerelease branch, and 3.0 prereleases
+    # are not published until the maintainer decides to.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 

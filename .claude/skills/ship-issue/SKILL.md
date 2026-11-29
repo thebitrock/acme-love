@@ -93,16 +93,20 @@ Closes #<number>"
 
 ## 6. Merge
 
-PR to `main`:
+PR to `main` or `next`. First make sure the PR was tested on top of the current base: if `origin/<base>` is not an ancestor of the PR head, update it and let CI run again. `mergeStateStatus: BEHIND` is not reliable; check it directly:
 
 ```bash
-gh pr checks --watch
+git fetch origin <base> pull/<pr>/head:refs/remotes/origin/pr-<pr>
+git merge-base --is-ancestor origin/<base> origin/pr-<pr> || gh pr update-branch <pr>
+gh pr checks <pr> --watch
 ```
+
+Two PRs that each passed alone can still break the base together (it happened with #58 and #56).
 
 - A check fails → read the log (`gh run view <id> --log-failed`), fix, push, watch again. Stop after two failed attempts on the same cause.
 - All green → `gh pr merge --merge --delete-branch` (merge commit, as in the project history; do not squash, the commit types drive the release).
 
-PR to `next`: CI does not run for this branch. The local Definition of Done from step 4 is the gate. Merge the same way, then go to step 8.
+PR to `next`: CI runs as for `main`, but the release job does not (it is `main`-only). Merge the same way, then go to step 8. After each merge to `main`, also merge `origin/main` into `next` so 3.0 keeps the 2.x fixes.
 
 ## 7. Release (PR to `main` only)
 
@@ -113,7 +117,7 @@ gh run watch <id> --exit-status
 
 - Commit type releases (`fix`/`feat`/`perf`): confirm the new version with `npm view acme-love version` and `gh release view`. semantic-release comments on the issue and adds the `released` label by itself.
 - Commit type does not release: nothing to verify beyond a green run.
-- The release job fails → stop. Report the failing step and its log. Do not retry the publish, re-tag, or publish by hand. A failure at `npm whoami` / publish is issue #23 and needs the maintainer.
+- The release job fails → stop. Report the failing step and its log. Do not retry the publish, re-tag, or publish by hand. Publishing uses npm trusted publishing (OIDC, #23). A failure at the publish step (for example `404 package not found` or an OIDC error) needs the maintainer to check the trusted publisher on npmjs.com.
 
 ## 8. Close out
 
