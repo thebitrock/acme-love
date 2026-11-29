@@ -35,7 +35,7 @@
 - Rate limiting window tracking
 - NonceManager integration
 
-  **Real-world Tests** (`__tests__/rate-limit-avoidance.test.ts`)
+  **Real-world Tests** (`__tests__/e2e/rate-limit-avoidance.test.ts`)
 
 - Tests with actual Let's Encrypt staging API
 - Sequential and parallel request verification

@@ -1,6 +1,6 @@
-import { AcmeClient } from '../src/lib/core/acme-client.js';
+import { AcmeClient } from '../../src/lib/core/acme-client.js';
 import { afterAll } from '@jest/globals';
-import { cleanupTestResources } from './test-utils.js';
+import { cleanupTestResources } from '../test-utils.js';
 
 const STAGING_DIRECTORY_URL = 'https://acme-staging-v02.api.letsencrypt.org/directory';
 
