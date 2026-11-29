@@ -16,10 +16,20 @@ import type { ParsedResponseData } from '../transport/http-client.js';
  * @returns base64url-encoded DER bytes (no padding)
  */
 export function pemToBase64Url(pem: string): string {
-  // Only the first PEM block: for a chain that is the leaf (RFC 8555 §7.6)
-  const block = /-----BEGIN [A-Z ]+-----([\s\S]*?)-----END [A-Z ]+-----/.exec(pem);
-  const base64 = (block ? (block[1] ?? '') : pem).replace(/\s/g, '');
-  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  // Only the first PEM block: for a chain that is the leaf (RFC 8555 §7.6).
+  // Plain indexOf, no regex: the input may be large and comes from the caller.
+  let body = pem;
+  const begin = pem.indexOf('-----BEGIN ');
+  if (begin !== -1) {
+    const headerEnd = pem.indexOf('-----', begin + '-----BEGIN '.length);
+    const start = headerEnd === -1 ? pem.length : headerEnd + '-----'.length;
+    const end = pem.indexOf('-----END ', start);
+    body = pem.slice(start, end === -1 ? pem.length : end);
+  }
+  const base64 = body.replace(/\s/g, '');
+  let length = base64.length;
+  while (length > 0 && base64[length - 1] === '=') length--;
+  return base64.slice(0, length).replace(/\+/g, '-').replace(/\//g, '_');
 }
 
 export async function safeReadBody(res: ParsedResponseData): Promise<object | null> {
