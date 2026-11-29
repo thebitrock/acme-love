@@ -61,6 +61,12 @@ console.log('Account registered with kid:', registration.accountUrl);
 
 These credentials are typically provided by your CA when you purchase or request access to their ACME service.
 
+## Wire format
+
+The binding is sent in the `newAccount` payload as a flattened JWS object, `{ "protected", "payload", "signature" }`, as RFC 8555 §7.3.4 requires. It is MAC'd with HS256 over the account public key. Versions before 2.6.7 sent a compact JWS string, which CAs reject.
+
+`AcmeRequestSigner.createExternalAccountBindingJws()` builds it. The older `createExternalAccountBinding()` returns the compact string, is deprecated, and will be removed in 3.0.
+
 ## Supported CAs with EAB
 
 - ZeroSSL (requires EAB for new accounts)
