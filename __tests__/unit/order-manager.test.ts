@@ -1,5 +1,6 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import { AcmeOrderManager } from '../../src/lib/core/acme-order-manager.js';
+import { OrderError } from '../../src/lib/errors/acme-operation-errors.js';
 import type { AcmeOrder } from '../../src/lib/types/order.js';
 
 function makeOrder(overrides: Partial<AcmeOrder> = {}): AcmeOrder {
@@ -66,7 +67,9 @@ describe('AcmeOrderManager', () => {
         },
       ]);
       const manager = new AcmeOrderManager(signer);
-      await expect(manager.createOrder(['example.com'])).rejects.toThrow('Invalid order URL');
+      const error = await manager.createOrder(['example.com']).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(OrderError);
+      expect((error as Error).message).toContain('Invalid order URL');
     });
 
     it('throws on invalid Location URL', async () => {
@@ -336,6 +339,51 @@ describe('AcmeOrderManager', () => {
         }
         expect(result.status).toBe('valid');
         expect(result.url).toBe('https://acme.test/order/1');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('waits for the Retry-After of the previous poll, clamped to 1-60 s (RFC 8555 §7.4)', async () => {
+      jest.useFakeTimers();
+      try {
+        const processing = (retryAfter?: string) => ({
+          statusCode: 200,
+          headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter },
+          body: { status: 'processing' },
+        });
+        const signer = makeMockSigner([
+          processing('20'),
+          processing('0'),
+          processing('3600'),
+          processing(),
+          { statusCode: 200, headers: {}, body: { status: 'valid' } },
+        ]);
+        const manager = new AcmeOrderManager(signer);
+        const order = makeOrder({ status: 'processing', url: 'https://acme.test/order/1' });
+        const pending = manager.waitOrder(order, ['valid']);
+        const polls = (): number => signer.signedPost.mock.calls.length;
+
+        // first poll after the default 5 s
+        await jest.advanceTimersByTimeAsync(5_000);
+        expect(polls()).toBe(1);
+        // Retry-After: 20 → not after 5 s, only after 20 s
+        await jest.advanceTimersByTimeAsync(19_999);
+        expect(polls()).toBe(1);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(polls()).toBe(2);
+        // Retry-After: 0 → at least 1 s
+        await jest.advanceTimersByTimeAsync(999);
+        expect(polls()).toBe(2);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(polls()).toBe(3);
+        // Retry-After: 3600 → at most 60 s
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(polls()).toBe(4);
+        // no Retry-After → default 5 s
+        await jest.advanceTimersByTimeAsync(5_000);
+        expect(polls()).toBe(5);
+        expect((await pending).status).toBe('valid');
       } finally {
         jest.useRealTimers();
       }

@@ -21,6 +21,7 @@ import {
   CHALLENGE_TYPE,
 } from '../types/status.js';
 import { createErrorFromProblem } from '../errors/factory.js';
+import { expectStatus, postAsGet } from './response.js';
 import { debugChallenge } from '../utils/debug.js';
 import { AuthorizationError, ChallengeError } from '../errors/acme-operation-errors.js';
 import type { AcmeRequestSigner } from './acme-request-signer.js';
@@ -87,13 +88,7 @@ export class AcmeChallengeSolver {
   }
 
   private async defaultGetAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
-    const response = await this.signer.signedPost(authzUrl, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeAuthorization;
+    return postAsGet<AcmeAuthorization>(this.signer, authzUrl);
   }
 
   /**
@@ -103,13 +98,7 @@ export class AcmeChallengeSolver {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5.1
    */
   public async getChallenge(challengeUrl: string): Promise<AcmeChallenge> {
-    const response = await this.signer.signedPost(challengeUrl, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeChallenge;
+    return postAsGet<AcmeChallenge>(this.signer, challengeUrl);
   }
 
   /**
@@ -119,13 +108,7 @@ export class AcmeChallengeSolver {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5.1
    */
   public async acceptChallenge(challengeUrl: string): Promise<AcmeChallenge> {
-    const response = await this.signer.signedPost(challengeUrl, {});
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as AcmeChallenge;
+    return expectStatus(await this.signer.signedPost(challengeUrl, {})).body as AcmeChallenge;
   }
 
   /**
@@ -266,10 +249,6 @@ export class AcmeChallengeSolver {
       return;
     }
 
-    const response = await this.signer.signedPost(challenge.url, {});
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
+    expectStatus(await this.signer.signedPost(challenge.url, {}));
   }
 }

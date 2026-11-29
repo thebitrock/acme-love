@@ -7,12 +7,36 @@
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
  */
 
-import { ORDER_POLL_MAX_ATTEMPTS, ORDER_POLL_INTERVAL_MS } from '../constants/defaults.js';
+import {
+  ORDER_POLL_MAX_ATTEMPTS,
+  ORDER_POLL_INTERVAL_MS,
+  ORDER_POLL_RETRY_AFTER_MAX_MS,
+  ORDER_POLL_RETRY_AFTER_MIN_MS,
+} from '../constants/defaults.js';
 import type { AcmeAuthorization, AcmeOrder } from '../types/order.js';
 import { AUTHORIZATION_STATUS, ORDER_STATUS, type AcmeOrderStatus } from '../types/status.js';
 import { createErrorFromProblem } from '../errors/factory.js';
 import { AuthorizationError, OrderError } from '../errors/acme-operation-errors.js';
+import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 import type { AcmeRequestSigner } from './acme-request-signer.js';
+import { expectStatus, httpsLocation, postAsGet } from './response.js';
+
+/**
+ * Delay before the next order poll: the server's `Retry-After`, clamped to
+ * 1–60 s, or the default interval when the header is absent.
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
+ */
+function nextPollDelayMs(headers: Readonly<Record<string, unknown>>): number {
+  const retryAfter = retryAfterMsFromHeaders(headers);
+  if (retryAfter === null) {
+    return ORDER_POLL_INTERVAL_MS;
+  }
+  return Math.min(
+    Math.max(retryAfter, ORDER_POLL_RETRY_AFTER_MIN_MS),
+    ORDER_POLL_RETRY_AFTER_MAX_MS,
+  );
+}
 
 /**
  * ACME Order Manager
@@ -38,24 +62,12 @@ export class AcmeOrderManager {
       })),
     };
 
-    const response = await this.signer.signedPost(directory.newOrder, payload);
-
-    if (response.statusCode !== 201) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
+    const response = expectStatus(await this.signer.signedPost(directory.newOrder, payload), [201]);
 
     const order = response.body as AcmeOrder;
-    const locationHeader = response.headers.location as string;
-    if (locationHeader) {
-      try {
-        const parsed = new URL(locationHeader);
-        if (parsed.protocol !== 'https:') {
-          throw new Error('non-HTTPS');
-        }
-        order.url = locationHeader;
-      } catch {
-        throw new Error(`Invalid order URL in Location header: "${locationHeader}"`);
-      }
+    const orderUrl = httpsLocation(response, OrderError.invalidOrderUrl);
+    if (orderUrl) {
+      order.url = orderUrl;
     }
 
     return order;
@@ -74,13 +86,8 @@ export class AcmeOrderManager {
     }
 
     const payload = { csr: csrDerBase64Url };
-    const response = await this.signer.signedPost(order.finalize, payload);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    const finalizedOrder = response.body as AcmeOrder;
+    const finalizedOrder = expectStatus(await this.signer.signedPost(order.finalize, payload))
+      .body as AcmeOrder;
     if (order.url) {
       finalizedOrder.url = order.url;
     }
@@ -96,6 +103,9 @@ export class AcmeOrderManager {
    * (it comes from the `Location` header), so the original URL is kept for
    * every poll and re-attached to the returned order.
    *
+   * Between polls the client waits for the `Retry-After` of the previous
+   * poll (clamped to 1–60 s), or 5 s when the server sent none.
+   *
    * @param order - Order object to monitor (must have URL)
    * @param targetStatuses - Array of acceptable final statuses to wait for
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.1.3
@@ -106,6 +116,7 @@ export class AcmeOrderManager {
     let attempts = 0;
     const maxAttempts = ORDER_POLL_MAX_ATTEMPTS;
     const orderUrl = order.url;
+    let delayMs = ORDER_POLL_INTERVAL_MS;
 
     while (!targetStatuses.includes(currentOrder.status) && attempts < maxAttempts) {
       if (currentOrder.status === ORDER_STATUS.INVALID) {
@@ -115,14 +126,11 @@ export class AcmeOrderManager {
         throw OrderError.noOrderUrl();
       }
 
-      await new Promise((resolve) => setTimeout(resolve, ORDER_POLL_INTERVAL_MS));
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
 
-      const response = await this.signer.signedPost(orderUrl, null);
-      if (response.statusCode !== 200) {
-        throw createErrorFromProblem(response.body, response.headers);
-      }
-
+      const response = expectStatus(await this.signer.signedPost(orderUrl, null));
       currentOrder = { ...(response.body as AcmeOrder), url: orderUrl };
+      delayMs = nextPollDelayMs(response.headers);
       attempts++;
     }
 
@@ -179,12 +187,6 @@ export class AcmeOrderManager {
       throw OrderError.noCertificateUrl();
     }
 
-    const response = await this.signer.signedPost(order.certificate, null);
-
-    if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body, response.headers);
-    }
-
-    return response.body as string;
+    return postAsGet<string>(this.signer, order.certificate);
   }
 }
