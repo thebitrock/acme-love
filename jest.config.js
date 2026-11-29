@@ -43,7 +43,7 @@ export default {
 
   // Current level (#30): coverage may not drop silently. Raise it when it goes up.
   coverageThreshold: {
-    // next: statements 94 until #70 removes the unused client NonceManager
+    // next: current level (RateLimiter and its tests are gone)
     global: { statements: 94, branches: 86, functions: 96, lines: 95 },
   },
 

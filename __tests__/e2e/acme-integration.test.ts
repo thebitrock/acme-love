@@ -5,6 +5,7 @@ import { NonceManager } from '../../src/lib/managers/nonce-manager.js';
 import { generateKeyPair, createAcmeCsr } from '../../src/lib/crypto/csr.js';
 import { AcmeHttpClient } from '../../src/lib/transport/http-client.js';
 import type { AcmeCertificateAlgorithm } from '../../src/lib/crypto/csr.js';
+import { nonceManagerFor } from '../test-utils.js';
 
 // These tests run against Let's Encrypt staging environment
 // They require real network access and may take some time
@@ -38,7 +39,7 @@ describe('ACME Integration Tests (E2E)', () => {
     console.log("Loaded ACME directory from Let's Encrypt staging");
 
     // Get nonce manager from client
-    nonceManager = client.getDefaultNonce();
+    nonceManager = await nonceManagerFor(client);
     console.log('Initialized nonce manager');
 
     console.log('ACME integration test setup complete');
@@ -174,12 +175,6 @@ describe('ACME Integration Tests (E2E)', () => {
     expect(dir.newOrder).toBeDefined();
 
     console.log('ACME client initialized successfully');
-
-    // Test that default nonce manager is initialized
-    const defaultNonce = await client.getDefaultNonce();
-    expect(defaultNonce).toBeDefined();
-
-    console.log('Default nonce manager is properly configured');
   }, 10000);
 
   test('should handle network errors gracefully', async () => {

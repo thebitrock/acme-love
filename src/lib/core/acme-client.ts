@@ -1,7 +1,7 @@
 import { AcmeHttpClient, type AcmeHttpClientOptions } from '../transport/http-client.js';
 import type { AcmeDirectory } from '../types/directory.js';
 import type { AcmeDirectoryEntry } from '../../directory.js';
-import { NonceManager, type NonceManagerOptions } from '../managers/nonce-manager.js';
+import type { NonceManagerOptions } from '../managers/nonce-manager.js';
 import { createErrorFromProblem } from '../errors/factory.js';
 import { DirectoryError } from '../errors/acme-operation-errors.js';
 import { retryIdempotent } from './response.js';
@@ -59,7 +59,6 @@ export class AcmeClient {
   private readonly http: AcmeHttpClient;
 
   private directory: Promise<AcmeDirectory> | undefined;
-  private nonce?: NonceManager;
 
   /**
    * Create a new ACME client instance
@@ -163,13 +162,6 @@ export class AcmeClient {
     }
     const directory = body as AcmeDirectory;
 
-    // default NonceManager instance (can be overridden per-account)
-    this.nonce = new NonceManager({
-      newNonceUrl: directory.newNonce,
-      fetch: (url: string) => this.http.head(url),
-      ...this.opts.nonce,
-    });
-
     return directory;
   }
 
@@ -194,29 +186,6 @@ export class AcmeClient {
   }
 
   /**
-   * Get the default NonceManager instance
-   *
-   * Returns the shared NonceManager instance used for anti-replay protection
-   * as required by RFC 8555 Section 6.5. This manager handles nonce fetching,
-   * caching, and rotation to prevent replay attacks on ACME requests.
-   *
-   * Individual AcmeAccount instances may create their own NonceManager with
-   * custom options, but this provides a default shared instance.
-   *
-   * @returns The default NonceManager instance
-   * @throws {Error} If called before getDirectory() has been called
-   *
-   * @example
-   * ```typescript
-   * await client.getDirectory(); // Initialize the nonce manager
-   * const nonceManager = client.getDefaultNonce();
-   * const nonce = await nonceManager.getNonce();
-   * ```
-   *
-   * @see {@link https://datatracker.ietf.org/doc/html/rfc8555#section-6.5 | RFC 8555 Section 6.5 - Replay Protection}
-   * @see {@link https://datatracker.ietf.org/doc/html/rfc8555#section-7.2 | RFC 8555 Section 7.2 - Getting a Nonce}
-   */
-  /**
    * Get the default nonce configuration options
    *
    * Returns the nonce configuration passed at client construction time.
@@ -224,12 +193,5 @@ export class AcmeClient {
    */
   public getDefaultNonceOptions(): Partial<NonceManagerOptions> {
     return this.opts.nonce || {};
-  }
-
-  public getDefaultNonce(): NonceManager {
-    if (!this.nonce) {
-      throw new Error('NonceManager not initialized yet. Call getDirectory() first.');
-    }
-    return this.nonce;
   }
 }

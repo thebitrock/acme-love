@@ -67,12 +67,6 @@ export interface AcmeAccountOptions {
   externalAccountBinding?: ExternalAccountBinding;
   /** Opt-in wait-and-retry for 429/503 responses (off by default) */
   retry?: RateLimitRetryOptions;
-  /** @internal Test-only: inject a pre-built request signer */
-  _signer?: AcmeRequestSigner;
-  /** @internal Test-only: inject a pre-built order manager */
-  _orders?: AcmeOrderManager;
-  /** @internal Test-only: inject a pre-built challenge solver */
-  _challenges?: AcmeChallengeSolver;
 }
 
 /**
@@ -105,15 +99,13 @@ export class AcmeAccount {
 
   constructor(client: AcmeClient, keys: AccountKeys, opts: AcmeAccountOptions = {}) {
     this.opts = opts;
-    this.signer =
-      opts._signer ??
-      new AcmeRequestSigner(client, keys, {
-        ...(opts.kid !== undefined && { kid: opts.kid }),
-        ...(opts.nonce !== undefined && { nonce: opts.nonce }),
-        ...(opts.retry !== undefined && { retry: opts.retry }),
-      });
-    this.orders = opts._orders ?? new AcmeOrderManager(this.signer);
-    this.challenges = opts._challenges ?? new AcmeChallengeSolver(this.signer, this.orders);
+    this.signer = new AcmeRequestSigner(client, keys, {
+      ...(opts.kid !== undefined && { kid: opts.kid }),
+      ...(opts.nonce !== undefined && { nonce: opts.nonce }),
+      ...(opts.retry !== undefined && { retry: opts.retry }),
+    });
+    this.orders = new AcmeOrderManager(this.signer);
+    this.challenges = new AcmeChallengeSolver(this.signer, this.orders);
 
     // Late-bind so subclass overrides of getAuthorization are respected
     // by the internal challenge solve loop

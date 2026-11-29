@@ -1,3 +1,16 @@
+import type { AcmeClient } from '../src/lib/core/acme-client.js';
+import { NonceManager } from '../src/lib/managers/nonce-manager.js';
+
+/** A NonceManager for the client's directory (the client no longer keeps one, #70) */
+export async function nonceManagerFor(client: AcmeClient): Promise<NonceManager> {
+  const { newNonce } = await client.getDirectory();
+  return new NonceManager({
+    newNonceUrl: newNonce,
+    fetch: (url: string) => client.getHttp().head(url),
+    ...client.getDefaultNonceOptions(),
+  });
+}
+
 /**
  * Test utilities for cleaning up resources and preventing open handles
  */

@@ -83,7 +83,6 @@ export type { AcmeDirectory, AcmeDirectoryMeta } from './types/directory.js';
 export type {
   AcmeProblem,
   AcmeOrder,
-  ACMEOrder,
   AcmeOrderStatus,
   AcmeChallenge,
   AcmeChallengeStatus,
