@@ -27,6 +27,7 @@ import {
   AcmeError,
 } from './acme-server-errors.js';
 import { ACME_ERROR, type AcmeErrorType } from './codes.js';
+import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 
 // We intentionally accept rest args for specific specialized error ctors
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -59,7 +60,19 @@ const FACTORY: Partial<Record<AcmeErrorType, Ctor>> = {
   [ACME_ERROR.userActionRequired]: UserActionRequiredError,
 } as const;
 
-export function createErrorFromProblem(problem: unknown): AcmeError {
+/**
+ * Map an RFC 7807 problem document to a typed error.
+ *
+ * @param problem - Response body (problem document)
+ * @param headers - Response headers; a `Retry-After` header sets
+ *   `RateLimitedError.retryAfter` (RFC 8555 §6.6). A `retryAfter` body field is
+ *   used only when the header is absent.
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.7
+ */
+export function createErrorFromProblem(
+  problem: unknown,
+  headers?: Readonly<Record<string, unknown>>,
+): AcmeError {
   // RFC7807/ACME
   if (!problem || typeof problem !== 'object') {
     return new AcmeError('Unknown error shape');
@@ -105,7 +118,13 @@ export function createErrorFromProblem(problem: unknown): AcmeError {
   } else if (ctor === BadSignatureAlgorithmError) {
     err = new BadSignatureAlgorithmError(detail, status, p.algorithms);
   } else if (ctor === RateLimitedError) {
-    const retryAfter = p.retryAfter ? new Date(p.retryAfter) : undefined;
+    const headerMs = retryAfterMsFromHeaders(headers);
+    const retryAfter =
+      headerMs !== null
+        ? new Date(Date.now() + headerMs)
+        : p.retryAfter
+          ? new Date(p.retryAfter)
+          : undefined;
 
     err = new RateLimitedError(detail, status ?? 429, retryAfter);
   } else if (ctor === UserActionRequiredError) {

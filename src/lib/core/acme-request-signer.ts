@@ -42,7 +42,10 @@ export interface ExternalAccountBinding {
  * Detect JWS algorithm from a WebCrypto public key
  *
  * Inspects the JWK representation of the key to determine the appropriate
- * JWS algorithm. Supports EC (P-256, P-384, P-521) and RSA keys.
+ * JWS algorithm. Supports EC (P-256, P-384, P-521) and RSA keys; for RSA the
+ * algorithm follows the key's hash (SHA-256 → RS256, SHA-384 → RS384, SHA-512 → RS512).
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.2
  *
  * @param publicKey - WebCrypto public key to inspect
  * @returns JWS algorithm identifier (e.g., 'ES256', 'RS256')
@@ -64,6 +67,12 @@ export async function detectJwsAlgorithm(publicKey: webcrypto.CryptoKey): Promis
   }
 
   if (jwk.kty === 'RSA') {
+    // A WebCrypto RSASSA key is bound to one hash, so the JWS alg must match it.
+    // Most CAs (Let's Encrypt, Pebble) accept only RS256 and answer RS384/RS512
+    // with badSignatureAlgorithm; use SHA-256 for RSA account keys.
+    const hash = (publicKey.algorithm as webcrypto.RsaHashedKeyAlgorithm).hash?.name;
+    if (hash === 'SHA-384') return 'RS384';
+    if (hash === 'SHA-512') return 'RS512';
     return 'RS256';
   }
 
@@ -166,36 +175,45 @@ export class AcmeRequestSigner {
   }
 
   /**
-   * Create External Account Binding JWS
+   * Create the External Account Binding for a `newAccount` request.
    *
+   * A flattened JWS (RFC 8555 §6.2) whose payload is the account public JWK,
+   * MAC'd with the CA-issued HMAC key: protected header `{ alg: 'HS256', kid, url }`.
+   *
+   * @param eab - EAB credentials (kid and base64url HMAC key)
+   * @param url - The `newAccount` URL (must match the outer JWS `url`)
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.4
    */
-  public async createExternalAccountBinding(
+  public async createExternalAccountBindingJws(
     eab: ExternalAccountBinding,
     url: string,
-  ): Promise<string> {
+  ): Promise<jose.FlattenedJWS> {
     // Validate EAB HMAC key is valid base64url
     if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) {
       throw new Error('EAB HMAC key must be a valid base64url-encoded string');
     }
 
     const publicKeyJwk = await jose.exportJWK(this.keys.publicKey);
+    const hmacKey = jose.base64url.decode(eab.hmacKey);
 
-    const payload = JSON.stringify(publicKeyJwk);
-    const protectedHeader = {
-      alg: 'HS256',
-      kid: eab.kid,
-      url,
-    };
-
-    const hmacKey = await jose.importJWK({
-      kty: 'oct',
-      k: eab.hmacKey,
-    });
-
-    return await new jose.SignJWT(JSON.parse(payload))
-      .setProtectedHeader(protectedHeader)
+    return await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(publicKeyJwk)))
+      .setProtectedHeader({ alg: 'HS256', kid: eab.kid, url })
       .sign(hmacKey);
+  }
+
+  /**
+   * Create the External Account Binding as a compact JWS string.
+   *
+   * @deprecated CAs reject this form: RFC 8555 §7.3.4 requires a flattened JWS
+   * object. Use {@link createExternalAccountBindingJws}. Kept for compatibility;
+   * removed in 3.0.
+   */
+  public async createExternalAccountBinding(
+    eab: ExternalAccountBinding,
+    url: string,
+  ): Promise<string> {
+    const jws = await this.createExternalAccountBindingJws(eab, url);
+    return `${jws.protected}.${jws.payload}.${jws.signature}`;
   }
 
   private async ensureNonceManager(): Promise<NonceManager> {

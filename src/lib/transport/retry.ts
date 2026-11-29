@@ -1,4 +1,5 @@
 import { debugHttp } from '../utils/debug.js';
+import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 
 /**
  * Retry configuration for HTTP requests
@@ -79,28 +80,10 @@ export function isRetryableError(error: unknown): boolean {
 }
 
 /**
- * Extract Retry-After header value in milliseconds
+ * Extract Retry-After header value in milliseconds (delay-seconds or HTTP-date)
  */
 export function getRetryAfterMs(headers: Record<string, string | string[]>): number | null {
-  const retryAfter = headers['retry-after'];
-  if (!retryAfter) return null;
-
-  const value = Array.isArray(retryAfter) ? retryAfter[0] : retryAfter;
-  if (!value) return null;
-
-  // Try parsing as seconds
-  const seconds = parseInt(value, 10);
-  if (!isNaN(seconds)) {
-    return seconds * 1000;
-  }
-
-  // Try parsing as HTTP date
-  const date = new Date(value);
-  if (!isNaN(date.getTime())) {
-    return Math.max(0, date.getTime() - Date.now());
-  }
-
-  return null;
+  return retryAfterMsFromHeaders(headers);
 }
 
 /**

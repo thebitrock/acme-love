@@ -114,6 +114,17 @@ export class OrderError extends AcmeOperationError {
     return new OrderError('Order does not have finalize URL', { missing: 'finalize' });
   }
 
+  public static invalid(orderUrl?: string): OrderError {
+    return new OrderError(
+      `Order${orderUrl ? ` ${orderUrl}` : ''} is invalid and the server gave no error detail`,
+      { status: 'invalid', ...(orderUrl ? { orderUrl } : {}) },
+    );
+  }
+
+  public static noOrderUrl(): OrderError {
+    return new OrderError('Order does not have order URL', { missing: 'url' });
+  }
+
   public static noCertificateUrl(): OrderError {
     return new OrderError('Order does not have certificate URL', { missing: 'certificate' });
   }
@@ -127,6 +138,19 @@ export class OrderError extends AcmeOperationError {
       `Order did not reach target status ${targetStatuses.join(', ')} after ${attempts} attempts. Current status: ${currentStatus}`,
       { targetStatuses, currentStatus, attempts },
     );
+  }
+}
+
+/**
+ * Errors related to nonce management
+ */
+export class NonceError extends AcmeOperationError {
+  public readonly code = 'NONCE_ERROR';
+  public readonly type = 'nonce';
+
+  /** A nonce request was still waiting when its pool was cleared. */
+  public static cleared(namespace: string): NonceError {
+    return new NonceError(`Nonce pool for namespace ${namespace} was cleared`, { namespace });
   }
 }
 
@@ -154,7 +178,7 @@ export class AccountError extends AcmeOperationError {
  * Union type for all ACME operation errors
  */
 export type AcmeOperationErrorType =
-  AuthorizationError | ChallengeError | OrderError | AccountError;
+  AuthorizationError | ChallengeError | OrderError | AccountError | NonceError;
 
 /**
  * Type guards for error type checking
@@ -173,6 +197,10 @@ export function isOrderError(error: unknown): error is OrderError {
 
 export function isAccountError(error: unknown): error is AccountError {
   return error instanceof AccountError;
+}
+
+export function isNonceError(error: unknown): error is NonceError {
+  return error instanceof NonceError;
 }
 
 export function isAcmeOperationError(error: unknown): error is AcmeOperationErrorType {

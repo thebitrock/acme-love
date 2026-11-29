@@ -5,6 +5,7 @@
  */
 
 import { BadNonceError } from '../errors/acme-server-errors.js';
+import { NonceError } from '../errors/acme-operation-errors.js';
 import { createErrorFromProblem } from '../errors/factory.js';
 import type { ParsedResponseData } from '../transport/http-client.js';
 import { safeReadBody } from '../utils/index.js';
@@ -313,7 +314,7 @@ export class NonceManager {
         }
 
         const problem = await safeReadBody(response);
-        throw createErrorFromProblem(problem);
+        throw createErrorFromProblem(problem, response.headers);
       }
 
       const nonceHeader = response.headers['replay-nonce'];
@@ -376,42 +377,40 @@ export class NonceManager {
   }
 
   /**
-   * Clear all nonces from all namespaces
+   * Clear all nonces from all namespaces.
+   *
+   * Requests still waiting for a nonce are rejected with {@link NonceError}.
    */
   public clear(): void {
-    this.pool.clear();
-    this.pending.clear();
-    this.refilling.clear();
-
-    // Clear timeouts for all pending waiters
-    for (const queue of this.pending.values()) {
-      for (const waiter of queue) {
-        if (waiter.timeout) clearTimeout(waiter.timeout);
-      }
+    for (const namespace of [...this.pending.keys()]) {
+      this.rejectWaiters(namespace);
     }
-
+    this.pool.clear();
+    this.refilling.clear();
     debugNonce('NonceManager.clear() cleared all pools');
   }
 
   /**
-   * Clear nonces for a specific namespace
+   * Clear nonces for a specific namespace.
+   *
+   * Requests still waiting for a nonce in it are rejected with {@link NonceError}.
    *
    * @param namespace - Namespace to clear
    */
   public clearNamespace(namespace: string): void {
+    this.rejectWaiters(namespace);
     this.pool.delete(namespace);
-
-    // Clear timeouts for pending waiters in this namespace
-    const queue = this.pending.get(namespace);
-    if (queue) {
-      for (const waiter of queue) {
-        if (waiter.timeout) clearTimeout(waiter.timeout);
-      }
-      this.pending.delete(namespace);
-    }
-
     this.refilling.delete(namespace);
     debugNonce('NonceManager.clearNamespace() namespace=%s', namespace);
+  }
+
+  /** Reject (and drop) every waiter of a namespace; each waiter clears its own timeout. */
+  private rejectWaiters(namespace: string): void {
+    const queue = this.pending.get(namespace) ?? [];
+    this.pending.delete(namespace);
+    for (const waiter of queue) {
+      waiter.reject(NonceError.cleared(namespace));
+    }
   }
 
   /**

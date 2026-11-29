@@ -1,3 +1,57 @@
+## [2.6.10](https://github.com/thebitrock/acme-love/compare/v2.6.9...v2.6.10) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** sign with the JWS alg that matches an RSA key's hash ([44ae1a5](https://github.com/thebitrock/acme-love/commit/44ae1a5f9c0f6ac4c219077fd0491657fe5c8303)), closes [#53](https://github.com/thebitrock/acme-love/issues/53)
+
+## [2.6.9](https://github.com/thebitrock/acme-love/compare/v2.6.8...v2.6.9) (2026-11-29)
+
+### Bug Fixes
+
+- **directory:** deprecate the Buypass preset; drop it from the CLI and docs ([d775df2](https://github.com/thebitrock/acme-love/commit/d775df2cbe0ca31a5d4a6766e6436750cdc7e5b3)), closes [#19](https://github.com/thebitrock/acme-love/issues/19)
+
+## [2.6.8](https://github.com/thebitrock/acme-love/compare/v2.6.7...v2.6.8) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** send externalAccountBinding as a flattened JWS object ([7e3b496](https://github.com/thebitrock/acme-love/commit/7e3b496962c0987dd70ee54cc6f6cb05b4ef5655)), closes [#21](https://github.com/thebitrock/acme-love/issues/21)
+
+## [2.6.7](https://github.com/thebitrock/acme-love/compare/v2.6.6...v2.6.7) (2026-11-29)
+
+### Bug Fixes
+
+- **managers:** consistent Retry-After handling; RateLimitedError reads the header ([4781683](https://github.com/thebitrock/acme-love/commit/4781683346473f172d9b285581ee484803f21d48)), closes [#20](https://github.com/thebitrock/acme-love/issues/20)
+
+## [2.6.6](https://github.com/thebitrock/acme-love/compare/v2.6.5...v2.6.6) (2026-11-29)
+
+### Bug Fixes
+
+- **managers:** NonceManager.clear()/clearNamespace() reject pending waiters ([a17bba4](https://github.com/thebitrock/acme-love/commit/a17bba4223d91a7a6a3aebe52d91492931f63bf6)), closes [#18](https://github.com/thebitrock/acme-love/issues/18)
+
+## [2.6.5](https://github.com/thebitrock/acme-love/compare/v2.6.4...v2.6.5) (2026-11-29)
+
+### Bug Fixes
+
+- **cli:** reuse account keys of every supported algorithm ([c191633](https://github.com/thebitrock/acme-love/commit/c1916338014cbb6fe04d36316989ed3437f804e3)), closes [#17](https://github.com/thebitrock/acme-love/issues/17)
+
+## [2.6.4](https://github.com/thebitrock/acme-love/compare/v2.6.3...v2.6.4) (2026-11-29)
+
+### Bug Fixes
+
+- **utils:** User-Agent reports the real package version ([c6cfb1a](https://github.com/thebitrock/acme-love/commit/c6cfb1a75d3ba6556bb717ccd0e3e7c3fba64afa)), closes [#16](https://github.com/thebitrock/acme-love/issues/16)
+
+## [2.6.3](https://github.com/thebitrock/acme-love/compare/v2.6.2...v2.6.3) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** waitOrder fails fast on invalid orders with the server's error ([ad752e0](https://github.com/thebitrock/acme-love/commit/ad752e08d2599c26d77d4250aceb35915a8ec80c)), closes [#15](https://github.com/thebitrock/acme-love/issues/15)
+
+## [2.6.2](https://github.com/thebitrock/acme-love/compare/v2.6.1...v2.6.2) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** waitOrder keeps polling the order URL after the first poll ([deccb42](https://github.com/thebitrock/acme-love/commit/deccb425915dca98fcdb2c87289c77d6d410897e)), closes [#14](https://github.com/thebitrock/acme-love/issues/14)
+
 ## [2.6.1](https://github.com/thebitrock/acme-love/compare/v2.6.0...v2.6.1) (2026-11-29)
 
 ### Bug Fixes

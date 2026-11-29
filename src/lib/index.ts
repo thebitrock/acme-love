@@ -60,10 +60,12 @@ export {
   ChallengeError,
   OrderError,
   AccountError,
+  NonceError,
   isAuthorizationError,
   isChallengeError,
   isOrderError,
   isAccountError,
+  isNonceError,
   isAcmeOperationError,
   type AcmeOperationErrorType,
 } from './errors/acme-operation-errors.js';

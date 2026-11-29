@@ -85,6 +85,10 @@ Executes `fn(nonce)`; if response is an ACME _problem_ with `badNonce` type, ret
 
 Current number of stored (non‑expired) nonces.
 
+### `clear()` / `clearNamespace(namespace)`
+
+Drops pooled nonces for all namespaces (or one). Requests still waiting in `get()` for that pool are rejected with `NonceError` (`isNonceError(err)`), so callers never hang. Later `get()` calls work normally.
+
 ## Internal Mechanics
 
 1. `get()` pops the freshest nonce (LIFO) ensuring minimal age.

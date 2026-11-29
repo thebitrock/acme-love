@@ -124,7 +124,7 @@ export class AcmeClient {
 
     const res = await this.http.get(this.directoryUrl);
     if (res.statusCode !== 200) {
-      throw createErrorFromProblem(res.body);
+      throw createErrorFromProblem(res.body, res.headers);
     }
 
     this.directory = res.body as AcmeDirectory;

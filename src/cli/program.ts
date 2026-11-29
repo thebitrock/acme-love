@@ -1,7 +1,5 @@
-import { Command } from 'commander';
-import { readFileSync, existsSync } from 'fs';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
+import { Command, Option } from 'commander';
+import { getPackageInfo } from '../index.js';
 import { handleError } from './utils/errors.js';
 import { handleCertCommand } from './commands/cert.js';
 import { handleCreateAccountKey } from './commands/create-account-key.js';
@@ -10,16 +8,10 @@ import { handleInteractiveMode } from './commands/interactive.js';
 /** Build a Commander program instance for the acme-love CLI. */
 export function createCli(): Command {
   const program = new Command();
-  const __dirname = dirname(fileURLToPath(import.meta.url));
-  // Look for package.json in the project root, handling both development and built scenarios
-  let packagePath = join(__dirname, '..', '..', 'package.json');
-  if (!existsSync(packagePath)) {
-    // In built version, we're in dist/src/cli/, so go back to root
-    packagePath = join(__dirname, '..', '..', '..', 'package.json');
-  }
-  const pkg = JSON.parse(readFileSync(packagePath, 'utf-8'));
-
-  program.name('acme-love').description('CLI for ACME certificate management').version(pkg.version);
+  program
+    .name('acme-love')
+    .description('CLI for ACME certificate management')
+    .version(getPackageInfo().version);
 
   // In test mode override default exit (help, errors) to throw instead of process.exit
   if (process.env.ACME_CLI_TEST) {
@@ -42,7 +34,8 @@ export function createCli(): Command {
     .option('--directory <url>', 'Custom ACME directory URL')
     .option('-o, --output <path>', 'Output directory for certificates', './certificates')
     .option('--account-key <path>', 'Path to account private key')
-    .option('--force', 'Force certificate renewal even if valid')
+    // Never implemented; kept hidden so existing scripts do not break. Remove in 3.0.
+    .addOption(new Option('--force').hideHelp())
     .option('--challenge <type>', 'Challenge type: dns-01 or http-01', 'dns-01')
     .option('--account-algo <algo>', 'Account key algorithm', 'ec-p256')
     .option('--cert-algo <algo>', 'Certificate key algorithm', 'ec-p256')
