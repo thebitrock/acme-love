@@ -6,10 +6,10 @@ We actively support the following versions of acme-love:
 
 | Version | Supported          | Status              |
 | ------- | ------------------ | ------------------- |
-| 2.x.x   | :white_check_mark: | Current (latest)    |
-| 1.7.x   | :white_check_mark: | Maintenance mode    |
-| 1.6.x   | :white_check_mark: | Maintenance mode    |
-| < 1.6   | :x:                | No longer supported |
+| 2.x     | :white_check_mark: | Current (latest)    |
+| < 2.0   | :x:                | No longer supported |
+
+Fixes are released for the latest 2.x minor only. Upgrade to the latest version before reporting.
 
 ## Reporting a Vulnerability
 

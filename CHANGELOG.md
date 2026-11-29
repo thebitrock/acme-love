@@ -1,3 +1,33 @@
+## [2.9.2](https://github.com/thebitrock/acme-love/compare/v2.9.1...v2.9.2) (2026-11-29)
+
+### Bug Fixes
+
+- **cli:** reject a cert domain that is not a DNS name before using it as a file name ([a3c47bb](https://github.com/thebitrock/acme-love/commit/a3c47bbc671b6c587ae40bed52903e932494acd7)), closes [#97](https://github.com/thebitrock/acme-love/issues/97)
+
+## [2.9.1](https://github.com/thebitrock/acme-love/compare/v2.9.0...v2.9.1) (2026-11-29)
+
+### Bug Fixes
+
+- **pkg:** put types first in the exports map and drop dead package files ([9661aa2](https://github.com/thebitrock/acme-love/commit/9661aa2d0d482ade00e2492f6ac8b7ebdcda9974)), closes [#32](https://github.com/thebitrock/acme-love/issues/32)
+
+## [2.9.0](https://github.com/thebitrock/acme-love/compare/v2.8.2...v2.9.0) (2026-11-29)
+
+### Features
+
+- **core:** AbortSignal for waitOrder and challenge solving; retry idempotent reads ([f182506](https://github.com/thebitrock/acme-love/commit/f1825066614217927390614317bcba77e1537541)), closes [#72](https://github.com/thebitrock/acme-love/issues/72)
+
+## [2.8.2](https://github.com/thebitrock/acme-love/compare/v2.8.1...v2.8.2) (2026-11-29)
+
+### Bug Fixes
+
+- **managers:** validate Replay-Nonce from responses and keep nonces out of debug logs ([a50bd00](https://github.com/thebitrock/acme-love/commit/a50bd00be8116fdbb378345cd076eb483935b3e2)), closes [#55](https://github.com/thebitrock/acme-love/issues/55)
+
+## [2.8.1](https://github.com/thebitrock/acme-love/compare/v2.8.0...v2.8.1) (2026-11-29)
+
+### Bug Fixes
+
+- **errors:** keep the HTTP status and a body excerpt for non-problem error responses ([727ff43](https://github.com/thebitrock/acme-love/commit/727ff4345428a013d50d955125e2142c1bb691fd)), closes [#72](https://github.com/thebitrock/acme-love/issues/72)
+
 ## [2.8.0](https://github.com/thebitrock/acme-love/compare/v2.7.6...v2.8.0) (2026-11-29)
 
 ### Features

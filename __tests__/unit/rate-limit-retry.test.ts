@@ -1,5 +1,6 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import * as jose from 'jose';
+import type { webcrypto } from 'crypto';
 import {
   AcmeRequestSigner,
   type RateLimitRetryOptions,
@@ -15,7 +16,7 @@ const limited = (headers: Record<string, string> = {}): ParsedResponseData =>
     statusCode: 429,
     headers: { 'content-type': 'application/problem+json', ...headers },
     body: { type: 'urn:ietf:params:acme:error:rateLimited', detail: 'slow down', status: 429 },
-  }) as ParsedResponseData;
+  }) as unknown as ParsedResponseData;
 
 const created = (): ParsedResponseData =>
   ({
@@ -27,13 +28,13 @@ const created = (): ParsedResponseData =>
       authorizations: [],
       finalize: 'https://acme.test/f',
     },
-  }) as ParsedResponseData;
+  }) as unknown as ParsedResponseData;
 
 async function setup(responses: ParsedResponseData[]) {
   const keyPair = await jose.generateKeyPair('ES256');
   const keys = {
-    privateKey: keyPair.privateKey as CryptoKey,
-    publicKey: keyPair.publicKey as CryptoKey,
+    privateKey: keyPair.privateKey as webcrypto.CryptoKey,
+    publicKey: keyPair.publicKey as webcrypto.CryptoKey,
   };
   const callTimes: number[] = [];
   const post = jest.fn(async () => {
@@ -98,7 +99,7 @@ describe('opt-in rate-limit retry (RFC 8555 §6.6)', () => {
         (call as unknown[])[1] as jose.FlattenedJWSInput,
         keys.publicKey,
       );
-      nonces.push(protectedHeader.nonce);
+      nonces.push(protectedHeader?.nonce);
     }
     expect(nonces).toEqual(['nonce-1', 'nonce-2', 'nonce-3']);
   });

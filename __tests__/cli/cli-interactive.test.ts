@@ -1,5 +1,7 @@
 import { jest } from '@jest/globals';
 
+type AnyFn = (...args: any[]) => any;
+
 // Mock prompts to simulate user choices
 jest.unstable_mockModule('@inquirer/prompts', () => ({
   select: jest.fn(async (cfg: any) => {
@@ -29,8 +31,10 @@ describe('Interactive mode', () => {
     process.env.ACME_CLI_TEST = '1';
     try {
       await runCli(['interactive']);
-      expect((certModule.handleCertCommand as jest.Mock).mock.calls.length).toBe(0);
-      expect((accountKeyModule.handleCreateAccountKey as jest.Mock).mock.calls.length).toBe(0);
+      expect((certModule.handleCertCommand as jest.Mock<AnyFn>).mock.calls.length).toBe(0);
+      expect((accountKeyModule.handleCreateAccountKey as jest.Mock<AnyFn>).mock.calls.length).toBe(
+        0,
+      );
     } finally {
       delete process.env.ACME_CLI_TEST;
     }

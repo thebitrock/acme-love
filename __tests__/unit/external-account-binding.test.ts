@@ -1,8 +1,8 @@
 import { describe, it, expect } from '@jest/globals';
-import { AcmeAccount } from '../src/lib/core/acme-account.js';
-import { AcmeClient } from '../src/lib/core/acme-client.js';
-import type { ExternalAccountBinding, AccountKeys } from '../src/lib/core/acme-account.js';
-import { generateKeyPair, type AcmeCertificateAlgorithm } from '../src/lib/crypto/csr.js';
+import { AcmeAccount } from '../../src/lib/core/acme-account.js';
+import { AcmeClient } from '../../src/lib/core/acme-client.js';
+import type { ExternalAccountBinding, AccountKeys } from '../../src/lib/core/acme-account.js';
+import { generateKeyPair, type AcmeCertificateAlgorithm } from '../../src/lib/crypto/csr.js';
 
 describe('External Account Binding', () => {
   it('should create EAB JWS with correct structure', async () => {

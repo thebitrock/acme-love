@@ -1,6 +1,6 @@
 {
   "name": "acme-love",
-  "version": "2.8.0",
+  "version": "2.9.2",
   "description": "ACME v2 client (RFC 8555) for Let's Encrypt — TypeScript, Node.js, CLI",
   "main": "dist/index.js",
   "type": "module",
@@ -9,45 +9,38 @@
   },
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./directory": {
-      "import": "./dist/directory.js",
-      "types": "./dist/directory.d.ts"
-    }
+      "types": "./dist/directory.d.ts",
+      "import": "./dist/directory.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "README.md",
-    "NPM-README.md",
     "LICENSE",
-    "SECURITY.md",
-    "CONTRIBUTING.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "SECURITY.md"
   ],
   "scripts": {
-    "build": "tsc && node -e \"try{require('fs').chmodSync('dist/src/cli.js',0o755)}catch(e){process.stdout.write('chmod skipped\\n')}\"",
+    "build": "npm run build:prod",
     "build:prod": "tsc -p tsconfig.prod.json && node -e \"try{require('fs').chmodSync('dist/cli.js',0o755)}catch(e){process.stdout.write('chmod skipped\\n')}\"",
-    "postbuild": "node -e \"try{require('fs').chmodSync('dist/src/cli.js',0o755)}catch(e){process.stdout.write('chmod skipped\\n')}\"",
-    "dev": "nodemon",
-    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand --testPathIgnorePatterns=stress/ --testPathIgnorePatterns=e2e/ --testPathIgnorePatterns=pebble/",
-    "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand --watch --testPathIgnorePatterns=stress/ --testPathIgnorePatterns=e2e/ --testPathIgnorePatterns=pebble/",
-    "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand --coverage --testPathIgnorePatterns=stress/ --testPathIgnorePatterns=e2e/ --testPathIgnorePatterns=pebble/",
+    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand __tests__/unit/ __tests__/cli/",
+    "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand --watch __tests__/unit/ __tests__/cli/",
+    "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand --coverage __tests__/unit/ __tests__/cli/",
     "test:all": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
     "test:pebble": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand __tests__/pebble/ --testTimeout=120000",
     "test:e2e": "cross-env NODE_OPTIONS=--experimental-vm-modules jest __tests__/e2e/",
     "test:e2e:ci": "cross-env ACME_E2E_ENABLED=1 NODE_OPTIONS=--experimental-vm-modules jest __tests__/e2e/",
-    "test:e2e:rate-limit": "cross-env DEBUG=acme-love:* NODE_OPTIONS=--experimental-vm-modules jest __tests__/e2e/rate-limit.test.ts --testTimeout=120000",
-    "test:e2e:acme": "cross-env NODE_OPTIONS=--experimental-vm-modules jest __tests__/e2e/acme-integration.test.ts --testTimeout=60000",
-    "test:nonce-manager": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand __tests__/nonce-manager.test.ts",
     "test:deadlock": "cross-env NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/deadlock-detection.test.ts --testTimeout=120000 --forceExit",
     "test:quick": "cross-env DEBUG=acme-love:* NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/quick-stress.test.ts --testTimeout=30000",
     "test:standard": "cross-env DEBUG=acme-love:* ACME_LIGHT_STRESS_ENABLED=1 NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/standard-stress.test.ts --testTimeout=45000",
     "test:heavy": "cross-env ACME_HEAVY_STRESS_ENABLED=1 NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/heavy-stress.test.ts --testTimeout=60000",
     "test:unit": "cross-env NODE_OPTIONS=--experimental-vm-modules jest __tests__/unit/",
-    "test:deadlock:all": "npm run test:deadlock",
-    "accounts": "cross-env NODE_OPTIONS=--experimental-vm-modules node dist/__tests__/utils/account-manager-cli.js",
+    "accounts": "tsx __tests__/utils/account-manager-cli.ts",
     "clean": "node -e \"try{require('fs').rmSync('dist',{recursive:true,force:true})}catch(e){}\"",
     "prepublishOnly": "npm run format:check && npm run lint:check && npm run lint:arch && npm run clean && npm run build:prod && npm test",
     "release": "node -e \"console.error('Use GitHub Release (CI) workflow instead'); process.exit(1)\"",
@@ -56,18 +49,14 @@
     "lint": "eslint . --fix",
     "lint:check": "eslint .",
     "lint:arch": "depcruise src --config .dependency-cruiser.cjs",
+    "lint:pkg": "publint --strict && attw --pack . --profile esm-only",
     "lint:format": "eslint . --fix && prettier --write .",
     "seo:check": "node scripts/check-seo.mjs",
     "toc": "node scripts/generate-toc.mjs",
     "toc:check": "node scripts/generate-toc.mjs --check",
+    "links:check": "node scripts/check-links.mjs",
     "pack:dry": "npm run clean && npm run build:prod && npm pack --dry-run",
-    "package:analyze": "npm run seo:check && npm run pack:dry",
-    "cli": "npm run build && node dist/src/cli.js",
-    "cli:help": "npm run build && node dist/src/cli.js --help",
-    "cli:interactive": "npm run build && node dist/src/cli.js interactive",
-    "cli:cert": "npm run build && node dist/src/cli.js cert",
-    "cli:staging": "npm run build && node dist/src/cli.js interactive --staging",
-    "cli:production": "npm run build && node dist/src/cli.js interactive --production"
+    "cli": "tsx src/cli.ts"
   },
   "keywords": [
     "acme",
@@ -117,7 +106,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/thebitrock/acme-love.git",
+    "url": "git+https://github.com/thebitrock/acme-love.git",
     "directory": "."
   },
   "bugs": {
@@ -140,8 +129,7 @@
     "undici": "^7.30.2"
   },
   "devDependencies": {
-    "@babel/core": "^7.28.3",
-    "@babel/preset-env": "^7.28.3",
+    "@arethetypeswrong/cli": "^0.18.5",
     "@eslint/js": "^9.39.5",
     "@jest/globals": "^30.1.2",
     "@semantic-release/changelog": "^6.0.3",
@@ -155,7 +143,6 @@
     "@types/node": "^24.3.0",
     "@typescript-eslint/eslint-plugin": "^8.41.0",
     "@typescript-eslint/parser": "^8.41.0",
-    "babel-jest": "^30.1.2",
     "conventional-changelog-conventionalcommits": "^9.1.0",
     "cross-env": "^10.0.0",
     "dependency-cruiser": "^17.3.10",
@@ -164,8 +151,8 @@
     "eslint-plugin-prettier": "^5.5.4",
     "globals": "^14.0.0",
     "jest": "^30.1.2",
-    "nodemon": "^3.1.10",
     "prettier": "^3.6.2",
+    "publint": "^0.3.25",
     "semantic-release": "^25.0.3",
     "ts-jest": "^29.4.1",
     "tsx": "^4.20.5",

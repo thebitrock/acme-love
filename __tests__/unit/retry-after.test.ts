@@ -88,12 +88,12 @@ describe('withRetry (fake timers)', () => {
             statusCode: 503,
             headers: { 'retry-after': new Date(NOW + 3_000).toUTCString() },
             body: undefined,
-          } as ParsedResponseData)
+          } as unknown as ParsedResponseData)
         : ({
             statusCode: 200,
             headers: { 'replay-nonce': 'abc_123' },
             body: undefined,
-          } as ParsedResponseData);
+          } as unknown as ParsedResponseData);
     });
     const nm = new NonceManager({
       newNonceUrl: 'https://acme.test/new-nonce',

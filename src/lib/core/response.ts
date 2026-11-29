@@ -6,7 +6,12 @@
 
 import { createErrorFromProblem } from '../errors/factory.js';
 import type { ParsedResponseData } from '../transport/http-client.js';
-import type { AcmeRequestSigner } from './acme-request-signer.js';
+import { isRetryableError, withRetry } from '../transport/retry.js';
+
+/** The part of AcmeRequestSigner used here (no import: acme-client uses this module) */
+interface SignedPoster {
+  signedPost(url: string, payload: null): Promise<ParsedResponseData>;
+}
 
 /**
  * Return the response when its status is one of `ok`; otherwise throw the
@@ -19,7 +24,7 @@ export function expectStatus(
   ok: readonly number[] = [200],
 ): ParsedResponseData {
   if (!ok.includes(response.statusCode)) {
-    throw createErrorFromProblem(response.body, response.headers);
+    throw createErrorFromProblem(response.body, response.headers, response.statusCode);
   }
   return response;
 }
@@ -29,8 +34,59 @@ export function expectStatus(
  *
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.3
  */
-export async function postAsGet<T>(signer: AcmeRequestSigner, url: string): Promise<T> {
+export async function postAsGet<T>(signer: SignedPoster, url: string): Promise<T> {
   return expectStatus(await signer.signedPost(url, null)).body as T;
+}
+
+/**
+ * Run an idempotent read, retrying network errors and 408/429/5xx responses
+ * with backoff (`Retry-After` honoured). After the last attempt the error, or
+ * the server's problem as a typed error, is thrown.
+ *
+ * Only for requests that are safe to repeat: the directory GET and
+ * POST-as-GET downloads. Each signed attempt gets a fresh nonce.
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.6
+ */
+export async function retryIdempotent(
+  read: () => Promise<ParsedResponseData>,
+  context: string,
+): Promise<ParsedResponseData> {
+  return withRetry(
+    async () => {
+      const response = await read();
+      if (isRetryableError({ statusCode: response.statusCode })) {
+        throw Object.assign(
+          createErrorFromProblem(response.body, response.headers, response.statusCode),
+          { statusCode: response.statusCode, headers: response.headers },
+        );
+      }
+      return response;
+    },
+    {},
+    context,
+  );
+}
+
+/**
+ * Resolve after `ms`, or reject with `signal.reason` as soon as it aborts.
+ */
+export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 /**

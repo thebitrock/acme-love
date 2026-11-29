@@ -19,7 +19,7 @@ import { createErrorFromProblem } from '../errors/factory.js';
 import { AuthorizationError, OrderError } from '../errors/acme-operation-errors.js';
 import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 import type { AcmeRequestSigner } from './acme-request-signer.js';
-import { expectStatus, httpsLocation, postAsGet } from './response.js';
+import { abortableSleep, expectStatus, httpsLocation, retryIdempotent } from './response.js';
 
 /**
  * Delay before the next order poll: the server's `Retry-After`, clamped to
@@ -48,6 +48,8 @@ export interface WaitOrderOptions {
   intervalMs?: number;
   /** Give up with `OrderError.timeout` after this long. Default 300 000 (5 minutes). */
   timeoutMs?: number;
+  /** Stop polling: the wait rejects with `signal.reason` */
+  signal?: AbortSignal;
 }
 
 /**
@@ -144,7 +146,7 @@ export class AcmeOrderManager {
         throw OrderError.noOrderUrl();
       }
 
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await abortableSleep(delayMs, options.signal);
 
       const response = expectStatus(await this.signer.signedPost(orderUrl, null));
       currentOrder = { ...(response.body as AcmeOrder), url: orderUrl };
@@ -179,7 +181,7 @@ export class AcmeOrderManager {
     for (const authzUrl of order.authorizations ?? []) {
       const response = await this.signer.signedPost(authzUrl, null);
       if (response.statusCode !== 200) {
-        return createErrorFromProblem(response.body, response.headers);
+        return createErrorFromProblem(response.body, response.headers, response.statusCode);
       }
       const authz = response.body as AcmeAuthorization;
       const failed = authz.challenges?.find((challenge) => challenge.error);
@@ -205,6 +207,8 @@ export class AcmeOrderManager {
       throw OrderError.noCertificateUrl();
     }
 
-    return postAsGet<string>(this.signer, order.certificate);
+    const url = order.certificate;
+    const response = await retryIdempotent(() => this.signer.signedPost(url, null), 'certificate');
+    return expectStatus(response).body as string;
   }
 }

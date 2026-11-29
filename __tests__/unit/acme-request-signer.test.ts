@@ -1,5 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import * as jose from 'jose';
+import type { webcrypto } from 'crypto';
 import {
   AcmeRequestSigner,
   detectJwsAlgorithm,
@@ -8,25 +9,28 @@ import {
 import type { AcmeClient } from '../../src/lib/core/acme-client.js';
 import type { NonceManager } from '../../src/lib/managers/nonce-manager.js';
 
+// Untyped jest.fn() is Mock<(...args: unknown[]) => unknown>; mocks here return anything
+type AnyFn = (...args: any[]) => any;
+
 describe('detectJwsAlgorithm', () => {
   it('detects ES256 for P-256 key', async () => {
     const { publicKey } = await jose.generateKeyPair('ES256');
-    expect(await detectJwsAlgorithm(publicKey as CryptoKey)).toBe('ES256');
+    expect(await detectJwsAlgorithm(publicKey as webcrypto.CryptoKey)).toBe('ES256');
   });
 
   it('detects ES384 for P-384 key', async () => {
     const { publicKey } = await jose.generateKeyPair('ES384');
-    expect(await detectJwsAlgorithm(publicKey as CryptoKey)).toBe('ES384');
+    expect(await detectJwsAlgorithm(publicKey as webcrypto.CryptoKey)).toBe('ES384');
   });
 
   it('detects ES512 for P-521 key', async () => {
     const { publicKey } = await jose.generateKeyPair('ES512');
-    expect(await detectJwsAlgorithm(publicKey as CryptoKey)).toBe('ES512');
+    expect(await detectJwsAlgorithm(publicKey as webcrypto.CryptoKey)).toBe('ES512');
   });
 
   it('detects RS256 for RSA key', async () => {
     const { publicKey } = await jose.generateKeyPair('RS256');
-    expect(await detectJwsAlgorithm(publicKey as CryptoKey)).toBe('RS256');
+    expect(await detectJwsAlgorithm(publicKey as webcrypto.CryptoKey)).toBe('RS256');
   });
 
   it.each([
@@ -34,7 +38,7 @@ describe('detectJwsAlgorithm', () => {
     ['RS512', 'SHA-512'],
   ])('detects %s for an RSA key bound to %s', async (alg) => {
     const { publicKey } = await jose.generateKeyPair(alg);
-    expect(await detectJwsAlgorithm(publicKey as CryptoKey)).toBe(alg);
+    expect(await detectJwsAlgorithm(publicKey as webcrypto.CryptoKey)).toBe(alg);
   });
 });
 
@@ -42,16 +46,16 @@ describe('AcmeRequestSigner with an RSA SHA-384 key', () => {
   it('signs every request with RS384, verifiable with the account key', async () => {
     const keyPair = await jose.generateKeyPair('RS384');
     const keys = {
-      privateKey: keyPair.privateKey as CryptoKey,
-      publicKey: keyPair.publicKey as CryptoKey,
+      privateKey: keyPair.privateKey as webcrypto.CryptoKey,
+      publicKey: keyPair.publicKey as webcrypto.CryptoKey,
     };
-    const post = jest.fn().mockResolvedValue({ statusCode: 200, headers: {}, body: {} });
+    const post = jest.fn<AnyFn>().mockResolvedValue({ statusCode: 200, headers: {}, body: {} });
     let n = 0;
     const client = {
       directoryUrl: 'https://acme.test/directory',
-      getDirectory: jest.fn().mockResolvedValue({ newNonce: 'https://acme.test/new-nonce' }),
-      getHttp: jest.fn().mockReturnValue({ post, head: jest.fn() }),
-      getDefaultNonceOptions: jest.fn().mockReturnValue({}),
+      getDirectory: jest.fn<AnyFn>().mockResolvedValue({ newNonce: 'https://acme.test/new-nonce' }),
+      getHttp: jest.fn<AnyFn>().mockReturnValue({ post, head: jest.fn<AnyFn>() }),
+      getDefaultNonceOptions: jest.fn<AnyFn>().mockReturnValue({}),
     } as unknown as AcmeClient;
     const nonceManager = {
       withNonceRetry: jest.fn(async (_ns: string, fn: (nonce: string) => Promise<unknown>) =>
@@ -70,8 +74,8 @@ describe('AcmeRequestSigner with an RSA SHA-384 key', () => {
     for (const [i, call] of post.mock.calls.entries()) {
       const jws = call[1] as jose.FlattenedJWSInput;
       const { protectedHeader } = await jose.flattenedVerify(jws, keys.publicKey);
-      expect(protectedHeader.alg).toBe('RS384');
-      expect(protectedHeader.nonce).toBe(`nonce-${i + 1}`);
+      expect(protectedHeader?.alg).toBe('RS384');
+      expect(protectedHeader?.nonce).toBe(`nonce-${i + 1}`);
     }
   });
 });
@@ -85,11 +89,11 @@ describe('AcmeRequestSigner', () => {
   beforeEach(async () => {
     const keyPair = await jose.generateKeyPair('ES256');
     keys = {
-      privateKey: keyPair.privateKey as CryptoKey,
-      publicKey: keyPair.publicKey as CryptoKey,
+      privateKey: keyPair.privateKey as webcrypto.CryptoKey,
+      publicKey: keyPair.publicKey as webcrypto.CryptoKey,
     };
 
-    mockPost = jest.fn().mockResolvedValue({
+    mockPost = jest.fn<AnyFn>().mockResolvedValue({
       statusCode: 200,
       headers: { location: 'https://acme.test/acct/1' },
       body: { status: 'valid' },
@@ -97,27 +101,27 @@ describe('AcmeRequestSigner', () => {
 
     mockClient = {
       directoryUrl: 'https://acme.test/directory',
-      getDirectory: jest.fn().mockResolvedValue({
+      getDirectory: jest.fn<AnyFn>().mockResolvedValue({
         newNonce: 'https://acme.test/new-nonce',
         newAccount: 'https://acme.test/new-account',
         newOrder: 'https://acme.test/new-order',
         revokeCert: 'https://acme.test/revoke-cert',
       }),
-      getHttp: jest.fn().mockReturnValue({
+      getHttp: jest.fn<AnyFn>().mockReturnValue({
         post: mockPost,
-        head: jest.fn(),
+        head: jest.fn<AnyFn>(),
       }),
-      getDefaultNonceOptions: jest.fn().mockReturnValue({}),
+      getDefaultNonceOptions: jest.fn<AnyFn>().mockReturnValue({}),
     } as unknown as AcmeClient;
 
     mockNonceManager = {
       withNonceRetry: jest
-        .fn()
+        .fn<AnyFn>()
         .mockImplementation(async (_ns: string, fn: (nonce: string) => Promise<unknown>) => {
           return fn('test-nonce-123');
         }),
-      get: jest.fn().mockResolvedValue('test-nonce'),
-      close: jest.fn(),
+      get: jest.fn<AnyFn>().mockResolvedValue('test-nonce'),
+      close: jest.fn<AnyFn>(),
     } as unknown as NonceManager;
   });
 
@@ -213,7 +217,7 @@ describe('AcmeRequestSigner', () => {
     const signer = new AcmeRequestSigner(mockClient, keys, {
       nonceManager: mockNonceManager,
     });
-    const subtle = Object.getPrototypeOf(globalThis.crypto.subtle) as SubtleCrypto;
+    const subtle = Object.getPrototypeOf(globalThis.crypto.subtle) as webcrypto.SubtleCrypto;
     const exportKey = jest.spyOn(subtle, 'exportKey');
     try {
       for (let i = 0; i < 3; i++) {

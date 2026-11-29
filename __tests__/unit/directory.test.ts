@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { directory } from '../src/directory.js';
+import { directory } from '../../src/directory.js';
 
 describe('Directory Configuration', () => {
   test("should have Let's Encrypt staging configuration", () => {

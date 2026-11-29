@@ -34,9 +34,6 @@ export interface AcmeAccountKeyPair {
 // Node's built-in WebCrypto (always present on Node 22+)
 const provider = webcrypto;
 
-// Bind WebCrypto provider for @peculiar/x509
-cryptoProvider.set(provider);
-
 /**
  * ECDSA algorithm configuration for ACME certificates
  */
@@ -133,6 +130,10 @@ export async function createAcmeCsr(
   if (!dnsNames?.length) {
     throw new Error('dnsNames must contain at least one DNS name');
   }
+
+  // Bind the WebCrypto provider for @peculiar/x509 here, not at import time:
+  // the package declares "sideEffects": false
+  cryptoProvider.set(provider);
 
   // Reuse provided keys or generate new ones
   const keyPair = keys ?? (await generateKeyPair(algo));
