@@ -1,6 +1,6 @@
 {
   "name": "acme-love",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "ACME v2 client (RFC 8555) for Let's Encrypt — TypeScript, Node.js, CLI",
   "main": "dist/index.js",
   "type": "module",
@@ -150,7 +150,7 @@
     "commander": "^14.0.0",
     "jose": "^6.1.0",
     "ora": "^8.2.0",
-    "undici": "^7.15.0"
+    "undici": "^7.30.2"
   },
   "devDependencies": {
     "@babel/core": "^7.28.3",
