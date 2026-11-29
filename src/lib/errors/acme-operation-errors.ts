@@ -114,6 +114,13 @@ export class OrderError extends AcmeOperationError {
     return new OrderError('Order does not have finalize URL', { missing: 'finalize' });
   }
 
+  public static invalid(orderUrl?: string): OrderError {
+    return new OrderError(
+      `Order${orderUrl ? ` ${orderUrl}` : ''} is invalid and the server gave no error detail`,
+      { status: 'invalid', ...(orderUrl ? { orderUrl } : {}) },
+    );
+  }
+
   public static noOrderUrl(): OrderError {
     return new OrderError('Order does not have order URL', { missing: 'url' });
   }
