@@ -313,7 +313,7 @@ export class NonceManager {
         }
 
         const problem = await safeReadBody(response);
-        throw createErrorFromProblem(problem);
+        throw createErrorFromProblem(problem, response.headers);
       }
 
       const nonceHeader = response.headers['replay-nonce'];

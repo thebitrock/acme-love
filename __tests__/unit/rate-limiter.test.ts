@@ -83,23 +83,19 @@ describe('RateLimiter', () => {
     ).rejects.toBeInstanceOf(RateLimitError);
   });
 
-  it('detects rate limit from error message containing "rate limit"', async () => {
-    const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockRejectedValue(new Error('Rate limit exceeded'));
+  it.each(['Rate limit exceeded', 'Too many requests'])(
+    'does not treat a message-only error (%s) as a rate limit',
+    async (message) => {
+      const rl = createRL({ maxRetries: 2, baseDelayMs: 1, maxDelayMs: 5 });
+      const err = new Error(message);
+      const fn = jest.fn().mockRejectedValue(err);
 
-    await expect(
-      rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test'),
-    ).rejects.toBeInstanceOf(RateLimitError);
-  });
-
-  it('detects rate limit from "too many" in error message', async () => {
-    const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockRejectedValue(new Error('Too many requests'));
-
-    await expect(
-      rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test'),
-    ).rejects.toBeInstanceOf(RateLimitError);
-  });
+      await expect(
+        rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test'),
+      ).rejects.toBe(err);
+      expect(fn).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('detects rate limit from response.status nested property', async () => {
     const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
@@ -114,72 +110,47 @@ describe('RateLimiter', () => {
     ).rejects.toBeInstanceOf(RateLimitError);
   });
 
-  it('extracts retryAfter from error.retryAfter number', async () => {
+  /** Run fn once (maxRetries 0) and return the RateLimitError it produces. */
+  async function rateLimitErrorFor(decorate: (err: any) => void): Promise<RateLimitError> {
     const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
     const fn = jest.fn().mockImplementation(async () => {
-      const err: any = new Error('rate limit');
-      err.retryAfter = 30;
+      const err: any = new Error('HTTP 429');
+      err.status = 429;
+      decorate(err);
       throw err;
     });
+    const result = await rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test').then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(result).toBeInstanceOf(RateLimitError);
+    return result as RateLimitError;
+  }
 
-    try {
-      await rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test');
-    } catch (e) {
-      expect(e).toBeInstanceOf(RateLimitError);
-      const rle = e as RateLimitError;
-      expect(rle.rateLimitInfo.retryAfter).toBe(30);
-    }
-  });
-
-  it('extracts retryAfter from error.retryAfter string', async () => {
-    const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockImplementation(async () => {
-      const err: any = new Error('rate limit');
-      err.retryAfter = '60';
-      throw err;
-    });
-
-    try {
-      await rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test');
-    } catch (e) {
-      expect(e).toBeInstanceOf(RateLimitError);
-      const rle = e as RateLimitError;
-      expect(rle.rateLimitInfo.retryAfter).toBe(60);
-    }
-  });
-
-  it('extracts retryAfter from headers retry-after', async () => {
-    const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockImplementation(async () => {
-      const err: any = new Error('rate limit');
-      err.headers = { 'retry-after': '120' };
-      throw err;
-    });
-
-    try {
-      await rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test');
-    } catch (e) {
-      expect(e).toBeInstanceOf(RateLimitError);
-      const rle = e as RateLimitError;
-      expect(rle.rateLimitInfo.retryAfter).toBe(120);
-    }
-  });
-
-  it('extracts retryAfter from response.headers', async () => {
-    const rl = createRL({ maxRetries: 0, baseDelayMs: 1, maxDelayMs: 5 });
-    const fn = jest.fn().mockImplementation(async () => {
-      const err: any = new Error('rate limit');
-      err.response = { headers: { 'retry-after': '45' } };
-      throw err;
-    });
-
-    try {
-      await rl.executeWithRetry(fn as unknown as () => Promise<unknown>, '/test');
-    } catch (e) {
-      expect(e).toBeInstanceOf(RateLimitError);
-      const rle = e as RateLimitError;
-      expect(rle.rateLimitInfo.retryAfter).toBe(45);
-    }
+  it.each([
+    ['error.retryAfter number', (e: any) => (e.retryAfter = 30), 30],
+    ['error.retryAfter string', (e: any) => (e.retryAfter = '60'), 60],
+    ['headers retry-after', (e: any) => (e.headers = { 'retry-after': '120' }), 120],
+    ['response.headers', (e: any) => (e.response = { headers: { 'retry-after': '45' } }), 45],
+    ['Retry-After header name case', (e: any) => (e.headers = { 'Retry-After': '15' }), 15],
+    [
+      'HTTP-date retry-after',
+      (e: any) => (e.headers = { 'retry-after': new Date(Date.now() + 90_000).toUTCString() }),
+      90,
+    ],
+    [
+      'RateLimitedError.retryAfter Date',
+      (e: any) => (e.retryAfter = new Date(Date.now() + 75_000)),
+      75,
+    ],
+  ])('reads %s: seconds in retryDelaySeconds, epoch ms in retryAfter', async (_l, decorate, s) => {
+    const before = Date.now();
+    const info = (await rateLimitErrorFor(decorate)).rateLimitInfo;
+    // HTTP-dates have 1 s resolution
+    expect(info.retryDelaySeconds).toBeGreaterThanOrEqual(s - 1);
+    expect(info.retryDelaySeconds).toBeLessThanOrEqual(s);
+    expect(info.retryAfter).toBeGreaterThanOrEqual(before + (s - 1) * 1000);
+    expect(info.retryAfter).toBeLessThanOrEqual(Date.now() + s * 1000);
   });
 
   it('recordRateLimit and getRateLimitStatus round-trip', () => {

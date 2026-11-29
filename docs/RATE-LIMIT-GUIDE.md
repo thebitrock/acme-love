@@ -51,10 +51,14 @@ const nonceManager = new NonceManager({
 ### 2. Rate Limit Detection and Handling
 
 ```typescript
-// Rate limiter automatically detects:
-// - HTTP 503 responses with Retry-After header
-// - Error messages containing "rate limit" or "too many"
-// - Automatically retries with exponential backoff
+// The rate limiter (used for newNonce fetches) retries errors with HTTP status 429 or 503.
+// - Retry-After is honoured as delay-seconds or an HTTP-date
+// - Otherwise it backs off exponentially
+// - Error message wording is not inspected
+//
+// RateLimitError.rateLimitInfo:
+// - retryAfter: when to retry (Unix time, ms)
+// - retryDelaySeconds: the server's delay in seconds
 
 try {
   const nonce = await nonceManager.get(namespace);
@@ -66,6 +70,10 @@ try {
   }
 }
 ```
+
+Other ACME requests (`newOrder`, `finalize`, polling, …) are not retried automatically. A 429
+throws `RateLimitedError`, whose `retryAfter` / `getRetryAfterSeconds()` come from the
+response's `Retry-After` header.
 
 ### 3. Debug Logging
 

@@ -631,7 +631,7 @@ try {
 
 - `ServerInternalError` - Internal server error (500)
 - `ServerMaintenanceError` - Service under maintenance (503)
-- `RateLimitedError` - ACME rate limit exceeded with retry info
+- `RateLimitedError` - ACME rate limit exceeded; `retryAfter` / `getRetryAfterSeconds()` come from the `Retry-After` header
 - `MalformedError` - Malformed request message
 - `CompoundError` - Multiple errors (check subproblems array)
 
