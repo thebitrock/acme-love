@@ -114,6 +114,10 @@ export class OrderError extends AcmeOperationError {
     return new OrderError('Order does not have finalize URL', { missing: 'finalize' });
   }
 
+  public static noOrderUrl(): OrderError {
+    return new OrderError('Order does not have order URL', { missing: 'url' });
+  }
+
   public static noCertificateUrl(): OrderError {
     return new OrderError('Order does not have certificate URL', { missing: 'certificate' });
   }

@@ -168,6 +168,55 @@ describe('AcmeOrderManager', () => {
       const result = await manager.waitOrder(order, ['valid']);
       expect(result.status).toBe('valid');
     });
+
+    it('polls the original order URL on every attempt and keeps url on the result', async () => {
+      jest.useFakeTimers();
+      try {
+        const processing = { statusCode: 200, headers: {}, body: { status: 'processing' } };
+        const signer = makeMockSigner([
+          processing,
+          processing,
+          processing,
+          {
+            statusCode: 200,
+            headers: {},
+            body: { status: 'valid', certificate: 'https://acme.test/cert/1' },
+          },
+        ]);
+        const manager = new AcmeOrderManager(signer);
+        const order = makeOrder({ status: 'processing', url: 'https://acme.test/order/1' });
+
+        const pending = manager.waitOrder(order, ['valid']);
+        for (let i = 0; i < 4; i++) {
+          await jest.advanceTimersByTimeAsync(5_000);
+        }
+        const result = await pending;
+
+        expect(signer.signedPost).toHaveBeenCalledTimes(4);
+        for (const call of signer.signedPost.mock.calls) {
+          expect(call).toEqual(['https://acme.test/order/1', null]);
+        }
+        expect(result.status).toBe('valid');
+        expect(result.url).toBe('https://acme.test/order/1');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('throws when the order has no url and polling is needed', async () => {
+      jest.useFakeTimers();
+      try {
+        const signer = makeMockSigner();
+        const manager = new AcmeOrderManager(signer);
+        const order = makeOrder({ status: 'processing' });
+        const assertion = expect(manager.waitOrder(order, ['valid'])).rejects.toThrow('order URL');
+        await jest.advanceTimersByTimeAsync(5_000);
+        await assertion;
+        expect(signer.signedPost).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('downloadCertificate', () => {

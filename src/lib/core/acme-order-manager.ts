@@ -89,24 +89,34 @@ export class AcmeOrderManager {
   /**
    * Wait for order to reach target status(es)
    *
+   * The order body returned by a poll does not contain the order's own URL
+   * (it comes from the `Location` header), so the original URL is kept for
+   * every poll and re-attached to the returned order.
+   *
    * @param order - Order object to monitor (must have URL)
    * @param targetStatuses - Array of acceptable final statuses to wait for
-   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.1.6
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.1.3
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
    */
   public async waitOrder(order: AcmeOrder, targetStatuses: AcmeOrderStatus[]): Promise<AcmeOrder> {
     let currentOrder = order;
     let attempts = 0;
     const maxAttempts = ORDER_POLL_MAX_ATTEMPTS;
+    const orderUrl = order.url;
 
     while (!targetStatuses.includes(currentOrder.status) && attempts < maxAttempts) {
+      if (!orderUrl) {
+        throw OrderError.noOrderUrl();
+      }
+
       await new Promise((resolve) => setTimeout(resolve, ORDER_POLL_INTERVAL_MS));
 
-      const response = await this.signer.signedPost(currentOrder.url || '', null);
+      const response = await this.signer.signedPost(orderUrl, null);
       if (response.statusCode !== 200) {
         throw createErrorFromProblem(response.body);
       }
 
-      currentOrder = response.body as AcmeOrder;
+      currentOrder = { ...(response.body as AcmeOrder), url: orderUrl };
       attempts++;
     }
 
