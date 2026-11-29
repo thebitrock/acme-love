@@ -1,4 +1,4 @@
-import { request, type Dispatcher } from 'undici';
+import { getGlobalDispatcher, type Dispatcher } from 'undici';
 import { debugHttp } from '../utils/debug.js';
 import { buildUserAgent } from '../utils/user-agent.js';
 
@@ -32,8 +32,38 @@ function redactHeaders(
   return redacted;
 }
 
+/**
+ * HTTP options for {@link AcmeHttpClient} (and `AcmeClientOptions.http`)
+ */
+export interface AcmeHttpClientOptions {
+  /**
+   * undici Dispatcher for every request: an `Agent` with a custom CA
+   * (`new Agent({ connect: { ca } })`) for private ACME servers, a
+   * `ProxyAgent`, or a `MockAgent` in tests. Defaults to undici's global dispatcher.
+   */
+  dispatcher?: Dispatcher;
+  /**
+   * Timeout in ms for receiving the response headers, and again for each pause
+   * while reading the body. Defaults to undici's (300 s each).
+   */
+  timeoutMs?: number;
+}
+
+type ResponseHeaders = Record<string, string | string[] | undefined>;
+
 export class AcmeHttpClient {
   private static userAgent = buildUserAgent();
+
+  /** Max response size for JSON/problem and binary responses (1 MB). */
+  private static readonly MAX_JSON_SIZE = 1 * 1024 * 1024;
+  /** Max response size for text/PEM responses (10 MB). */
+  private static readonly MAX_TEXT_SIZE = 10 * 1024 * 1024;
+
+  private readonly opts: AcmeHttpClientOptions;
+
+  constructor(opts: AcmeHttpClientOptions = {}) {
+    this.opts = opts;
+  }
 
   private static ensureHttps(url: string): void {
     try {
@@ -47,41 +77,8 @@ export class AcmeHttpClient {
     }
   }
 
-  private ensureUserAgent(headers: Record<string, string>): Record<string, string> {
-    const hasUA = Object.keys(headers).some((k) => k.toLowerCase() === 'user-agent');
-    if (!hasUA) {
-      headers['User-Agent'] = AcmeHttpClient.userAgent;
-    }
-    return headers;
-  }
-
   public async get(url: string, headers: Record<string, string> = {}): Promise<ParsedResponseData> {
-    AcmeHttpClient.ensureHttps(url);
-    headers = this.ensureUserAgent({ ...headers });
-    debugHttp('GET %s init headers=%j', url, headers);
-    const start = Date.now();
-
-    try {
-      const res = await request(url, { method: 'GET', headers });
-      debugHttp(
-        'GET %s response status=%d durationMs=%d content-type=%s headers=%j',
-        url,
-        res.statusCode,
-        Date.now() - start,
-        res.headers['content-type'],
-        redactHeaders(res.headers),
-      );
-
-      this.logRateLimit('GET', url, res.statusCode, res.headers);
-
-      const data = await this.parseResponseBody(res.headers, res.body);
-      debugHttp('GET %s response body=%j', url, data);
-
-      return { ...res, body: data };
-    } catch (err) {
-      debugHttp('GET %s error: %s', url, (err as Error).message);
-      throw err;
-    }
+    return this.request('GET', url, headers);
   }
 
   public async post<T>(
@@ -89,37 +86,58 @@ export class AcmeHttpClient {
     body: unknown,
     headers: Record<string, string> = {},
   ): Promise<Omit<Dispatcher.ResponseData, 'body'> & { body: T }> {
+    const res = await this.request('POST', url, headers, AcmeHttpClient.serialize(body));
+    return res as Omit<Dispatcher.ResponseData, 'body'> & { body: T };
+  }
+
+  public async head(
+    url: string,
+    headers: Record<string, string> = {},
+  ): Promise<Omit<Dispatcher.ResponseData, 'body'> & { body: void }> {
+    const res = await this.request('HEAD', url, headers);
+    return { ...res, body: undefined };
+  }
+
+  private async request(
+    method: 'GET' | 'POST' | 'HEAD',
+    url: string,
+    headers: Record<string, string>,
+    body?: string | Uint8Array | null,
+  ): Promise<ParsedResponseData> {
     AcmeHttpClient.ensureHttps(url);
-    headers = this.ensureUserAgent({ ...headers });
-    let serializedBody: string | Uint8Array | Buffer | null;
-
-    if (typeof body === 'undefined') {
-      serializedBody = null;
-    } else if (
-      typeof body === 'string' ||
-      body instanceof Uint8Array ||
-      (typeof Buffer !== 'undefined' && body instanceof Buffer) ||
-      body === null
-    ) {
-      serializedBody = body as string | Uint8Array | Buffer | null;
-    } else if (body instanceof ArrayBuffer) {
-      serializedBody = new Uint8Array(body);
-    } else {
-      serializedBody = JSON.stringify(body);
+    const finalHeaders = { ...headers };
+    if (!Object.keys(finalHeaders).some((k) => k.toLowerCase() === 'user-agent')) {
+      finalHeaders['User-Agent'] = AcmeHttpClient.userAgent;
     }
-
-    const bodyDesc = this.describeBodyForDebug(serializedBody);
-    debugHttp('POST %s init headers=%j body=%j', url, headers, bodyDesc);
+    if (body === undefined) {
+      debugHttp('%s %s init headers=%j', method, url, finalHeaders);
+    } else {
+      debugHttp(
+        '%s %s init headers=%j body=%j',
+        method,
+        url,
+        finalHeaders,
+        this.describeBodyForDebug(body),
+      );
+    }
     const start = Date.now();
 
     try {
-      const res = await request(url, {
-        method: 'POST',
-        headers,
-        body: serializedBody,
+      const { dispatcher = getGlobalDispatcher(), timeoutMs } = this.opts;
+      const { origin, pathname, search } = new URL(url);
+      // Call the dispatcher directly: undici's top-level request() forwards a
+      // `dispatcher` key that Agents from undici 8+ reject.
+      const res = await dispatcher.request({
+        origin,
+        path: `${pathname}${search}`,
+        method,
+        headers: finalHeaders,
+        ...(body !== undefined && { body }),
+        ...(timeoutMs !== undefined && { headersTimeout: timeoutMs, bodyTimeout: timeoutMs }),
       });
       debugHttp(
-        'POST %s response status=%d durationMs=%d content-type=%s headers=%j',
+        '%s %s response status=%d durationMs=%d content-type=%s headers=%j',
+        method,
         url,
         res.statusCode,
         Date.now() - start,
@@ -127,85 +145,65 @@ export class AcmeHttpClient {
         redactHeaders(res.headers),
       );
 
-      this.logRateLimit('POST', url, res.statusCode, res.headers);
+      this.logRateLimit(method, url, res.statusCode, res.headers);
 
+      if (method === 'HEAD') {
+        await res.body.dump();
+        return { ...res, body: undefined };
+      }
       const data = await this.parseResponseBody(res.headers, res.body);
-      debugHttp('POST %s response body=%j', url, data);
-
-      return { ...res, body: data as T };
+      debugHttp('%s %s response body=%j', method, url, data);
+      return { ...res, body: data };
     } catch (err) {
-      debugHttp('POST %s network error: %s', url, (err as Error).message);
+      debugHttp('%s %s error: %s', method, url, (err as Error).message);
       throw err;
     }
   }
 
-  public async head(
-    url: string,
-    headers: Record<string, string> = {},
-  ): Promise<Omit<Dispatcher.ResponseData, 'body'> & { body: void }> {
-    AcmeHttpClient.ensureHttps(url);
-    headers = this.ensureUserAgent({ ...headers });
-    debugHttp('HEAD %s init headers=%j', url, headers);
-    const start = Date.now();
-
-    try {
-      const res = await request(url, { method: 'HEAD', headers });
-      debugHttp(
-        'HEAD %s response status=%d durationMs=%d headers=%j',
-        url,
-        res.statusCode,
-        Date.now() - start,
-        redactHeaders(res.headers),
-      );
-
-      this.logRateLimit('HEAD', url, res.statusCode, res.headers);
-
-      // Return undici response format but with undefined body for HEAD
-      return {
-        ...res,
-        body: undefined,
-      };
-    } catch (err) {
-      debugHttp('HEAD %s error: %s', url, (err as Error).message);
-      throw err;
-    }
+  private static serialize(body: unknown): string | Uint8Array | null {
+    if (body === undefined || body === null) return null;
+    if (typeof body === 'string' || body instanceof Uint8Array) return body;
+    if (body instanceof ArrayBuffer) return new Uint8Array(body);
+    return JSON.stringify(body);
   }
 
-  /** Max response size for JSON/problem responses (1 MB). */
-  private static readonly MAX_JSON_SIZE = 1 * 1024 * 1024;
-  /** Max response size for text/PEM responses (10 MB). */
-  private static readonly MAX_TEXT_SIZE = 10 * 1024 * 1024;
-
-  private enforceContentLengthLimit(
-    headers: Record<string, string | string[] | undefined>,
+  /** Read the body, failing as soon as it exceeds `maxBytes` (chunked responses included). */
+  private async readLimited(
+    body: Dispatcher.ResponseData['body'],
     maxBytes: number,
-  ): void {
-    const cl = headers['content-length'];
-    const contentLength = typeof cl === 'string' ? parseInt(cl, 10) : NaN;
-    if (!isNaN(contentLength) && contentLength > maxBytes) {
-      throw new Error(`Response body exceeds maximum allowed size of ${maxBytes} bytes`);
+  ): Promise<Buffer> {
+    const tooLarge = (): Error =>
+      new Error(`Response body exceeds maximum allowed size of ${maxBytes} bytes`);
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of body) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+      total += buf.length;
+      if (total > maxBytes) {
+        body.destroy();
+        throw tooLarge();
+      }
+      chunks.push(buf);
     }
+    return Buffer.concat(chunks);
   }
 
   private async parseResponseBody(
-    headers: Record<string, string | string[] | undefined>,
+    headers: ResponseHeaders,
     body: Dispatcher.ResponseData['body'],
   ): Promise<unknown> {
     const rawCt = headers['content-type'];
     const ct = (Array.isArray(rawCt) ? rawCt[0] : rawCt)?.toLowerCase() ?? '';
 
     if (ct.includes('application/json') || ct.includes('application/problem+json')) {
-      this.enforceContentLengthLimit(headers, AcmeHttpClient.MAX_JSON_SIZE);
-      return body.json();
+      const buf = await this.readLimited(body, AcmeHttpClient.MAX_JSON_SIZE);
+      return JSON.parse(buf.toString('utf8'));
     }
     if (ct.startsWith('text/') || ct.includes('application/pem-certificate-chain')) {
-      this.enforceContentLengthLimit(headers, AcmeHttpClient.MAX_TEXT_SIZE);
-      return body.text();
+      return (await this.readLimited(body, AcmeHttpClient.MAX_TEXT_SIZE)).toString('utf8');
     }
     // Binary fallback
-    this.enforceContentLengthLimit(headers, AcmeHttpClient.MAX_JSON_SIZE);
-    const buf = await body.arrayBuffer();
-    return Buffer.from(buf);
+    return this.readLimited(body, AcmeHttpClient.MAX_JSON_SIZE);
   }
 
   private logRateLimit(
@@ -226,7 +224,7 @@ export class AcmeHttpClient {
     }
   }
 
-  private describeBodyForDebug(body: string | Uint8Array | Buffer | null): unknown {
+  private describeBodyForDebug(body: string | Uint8Array | null): unknown {
     if (body === null) return { type: 'null' };
     if (typeof body === 'string') {
       return {

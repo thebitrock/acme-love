@@ -1,8 +1,11 @@
-import { AcmeHttpClient } from '../../lib/transport/http-client.js';
+import { AcmeHttpClient, type AcmeHttpClientOptions } from '../transport/http-client.js';
 import type { AcmeDirectory } from '../types/directory.js';
 import type { AcmeDirectoryEntry } from '../../directory.js';
 import { NonceManager, type NonceManagerOptions } from '../managers/nonce-manager.js';
 import { createErrorFromProblem } from '../errors/factory.js';
+import { DirectoryError } from '../errors/acme-operation-errors.js';
+
+const REQUIRED_DIRECTORY_FIELDS = ['newNonce', 'newAccount', 'newOrder'] as const;
 
 /**
  * Configuration options for AcmeClient
@@ -21,6 +24,19 @@ export interface AcmeClientOptions {
    * @see {@link https://datatracker.ietf.org/doc/html/rfc8555#section-6.5 | RFC 8555 Section 6.5 - Replay Protection}
    */
   nonce?: Partial<NonceManagerOptions>;
+  /**
+   * HTTP transport options: a custom undici `dispatcher` (private CA, proxy)
+   * and `timeoutMs`.
+   *
+   * @example
+   * ```typescript
+   * import { Agent } from 'undici';
+   * const client = new AcmeClient('https://ca.internal/acme/directory', {
+   *   http: { dispatcher: new Agent({ connect: { ca: rootPem } }), timeoutMs: 30_000 },
+   * });
+   * ```
+   */
+  http?: AcmeHttpClientOptions;
 }
 
 /**
@@ -39,9 +55,9 @@ export interface AcmeClientOptions {
 export class AcmeClient {
   public readonly directoryUrl: string;
   private readonly opts: AcmeClientOptions;
-  private readonly http = new AcmeHttpClient();
+  private readonly http: AcmeHttpClient;
 
-  private directory?: AcmeDirectory;
+  private directory: Promise<AcmeDirectory> | undefined;
   private nonce?: NonceManager;
 
   /**
@@ -92,6 +108,7 @@ export class AcmeClient {
         ? directoryUrlOrEntry
         : directoryUrlOrEntry.directoryUrl;
     this.opts = opts;
+    this.http = new AcmeHttpClient(opts.http);
   }
 
   /**
@@ -120,23 +137,39 @@ export class AcmeClient {
    * @see {@link https://datatracker.ietf.org/doc/html/rfc8555#section-6.5 | RFC 8555 Section 6.5 - Replay Protection}
    */
   public async getDirectory(): Promise<AcmeDirectory> {
-    if (this.directory) return this.directory;
+    // Cache the promise so concurrent callers share one fetch; drop it on failure
+    this.directory ??= this.fetchDirectory().catch((error: unknown) => {
+      this.directory = undefined;
+      throw error;
+    });
+    return this.directory;
+  }
 
+  private async fetchDirectory(): Promise<AcmeDirectory> {
     const res = await this.http.get(this.directoryUrl);
     if (res.statusCode !== 200) {
       throw createErrorFromProblem(res.body, res.headers);
     }
 
-    this.directory = res.body as AcmeDirectory;
+    const body = res.body;
+    const fields =
+      body !== null && typeof body === 'object' && !Buffer.isBuffer(body)
+        ? (body as Record<string, unknown>)
+        : {};
+    const missing = REQUIRED_DIRECTORY_FIELDS.filter((key) => typeof fields[key] !== 'string');
+    if (missing.length > 0) {
+      throw DirectoryError.invalid(this.directoryUrl, missing);
+    }
+    const directory = body as AcmeDirectory;
 
     // default NonceManager instance (can be overridden per-account)
     this.nonce = new NonceManager({
-      newNonceUrl: this.directory?.newNonce,
+      newNonceUrl: directory.newNonce,
       fetch: (url: string) => this.http.head(url),
       ...this.opts.nonce,
     });
 
-    return this.directory;
+    return directory;
   }
 
   /**
