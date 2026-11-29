@@ -161,7 +161,7 @@ export class AcmeAccount {
     const response = await this.signer.signedPost(directory.newAccount, payload, true);
 
     if (response.statusCode !== 200 && response.statusCode !== 201) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     const accountUrl = response.headers.location as string;
@@ -198,7 +198,7 @@ export class AcmeAccount {
     const response = await this.signer.signedPost(this.signer.kid, null);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     return response.body as Record<string, unknown>;
@@ -213,7 +213,7 @@ export class AcmeAccount {
     const response = await this.signer.signedPost(url, null);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     return response.body as T;
@@ -265,7 +265,7 @@ export class AcmeAccount {
     const response = await this.signer.signedPost(directory.revokeCert, payload);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
   }
 
@@ -275,7 +275,7 @@ export class AcmeAccount {
     const response = await this.signer.signedPost(authzUrl, null);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     return response.body as AcmeAuthorization;

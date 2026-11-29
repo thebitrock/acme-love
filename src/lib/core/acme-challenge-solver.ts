@@ -90,7 +90,7 @@ export class AcmeChallengeSolver {
     const response = await this.signer.signedPost(authzUrl, null);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     return response.body as AcmeAuthorization;
@@ -106,7 +106,7 @@ export class AcmeChallengeSolver {
     const response = await this.signer.signedPost(challengeUrl, null);
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     return response.body as AcmeChallenge;
@@ -122,7 +122,7 @@ export class AcmeChallengeSolver {
     const response = await this.signer.signedPost(challengeUrl, {});
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
 
     return response.body as AcmeChallenge;
@@ -269,7 +269,7 @@ export class AcmeChallengeSolver {
     const response = await this.signer.signedPost(challenge.url, {});
 
     if (response.statusCode !== 200) {
-      throw createErrorFromProblem(response.body);
+      throw createErrorFromProblem(response.body, response.headers);
     }
   }
 }
