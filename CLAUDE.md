@@ -23,6 +23,7 @@ npm run lint:check      # ESLint
 npm run lint:arch       # dependency-cruiser layer rules
 npm run format:check    # Prettier
 npm run lint:format     # Fix lint and format
+npm run toc             # Regenerate the README table of contents (CI runs toc:check)
 npm run cli             # Dev build + run CLI
 ```
 
@@ -44,7 +45,7 @@ npx tsc -p tsconfig.prod.json --noEmit
 npm test
 ```
 
-- `lint:arch` is **not** run by the CI workflow. Run it locally.
+- After changing README headings, run `npm run toc`; CI fails on a stale table of contents.
 - A bug fix comes with a test that fails without the fix.
 - A change to protocol behaviour (anything in `src/lib/core/`, `managers/`, `transport/`) needs a test that drives more than one request/poll cycle. Unit tests mock every HTTP exchange, so single-step mocks have hidden real defects before (see issues #14, #15).
 - If a change alters the public API, update `README.md` and `docs/` in the same change.
