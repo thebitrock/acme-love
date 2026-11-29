@@ -39,6 +39,9 @@ jobs:
       - name: README table of contents
         run: npm run toc:check
 
+      - name: Markdown links (relative paths and anchors)
+        run: npm run links:check
+
       - name: Architecture rules
         run: npm run lint:arch
 
@@ -47,6 +50,9 @@ jobs:
 
       - name: Check package contents
         run: node scripts/check-pack.mjs
+
+      - name: Package exports and types (publint, arethetypeswrong)
+        run: npm run lint:pkg
 
   test:
     name: Test (${{ matrix.node }} • ${{ matrix.os }})

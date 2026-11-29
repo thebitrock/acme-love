@@ -9,22 +9,11 @@
  *   node scripts/generate-toc.mjs --check   exit 1 if README.md is out of date (read-only)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { slug } from './md-slug.mjs';
 
 const README = new URL('../README.md', import.meta.url);
 const START = '<!-- TOC-START -->';
 const END = '<!-- TOC-END -->';
-
-/**
- * github-slugger: lowercase, drop punctuation and emoji, spaces to hyphens.
- * Inline HTML in headings is not supported (none in README; its < > are dropped).
- */
-function slug(text) {
-  return text
-    .replace(/`([^`]*)`/g, '$1')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\- ]/gu, '')
-    .replace(/ /g, '-');
-}
 
 function toc(markdown) {
   const seen = new Map();

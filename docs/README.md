@@ -7,6 +7,9 @@ Detailed guides for the ACME Love library. For a general overview see the [main 
 | Document                                   | Description                                                                           |
 | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | [CLI.md](CLI.md)                           | CLI commands reference — interactive mode, cert issuance, challenge types, algorithms |
+| [LIBRARY.md](LIBRARY.md)                   | Library API — polling options, EAB, algorithms, accounts, revocation, errors, CSR     |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md)   | Common errors and fixes                                                               |
+| [TESTING.md](TESTING.md)                   | Unit, Pebble, e2e and stress tests                                                    |
 | [EAB.md](EAB.md)                           | External Account Binding — CLI and programmatic usage for ZeroSSL, Google Trust, etc. |
 | [NONCE-MANAGER.md](NONCE-MANAGER.md)       | Nonce pooling internals — architecture, tuning, API reference                         |
 | [RATE-LIMIT-GUIDE.md](RATE-LIMIT-GUIDE.md) | Rate limiting — Let's Encrypt limits, configuration, monitoring, debugging            |
@@ -26,8 +29,7 @@ Auto-generated reports in [reports/](reports/):
 
 ## Quick Links
 
-- [Main README](../README.md) — project overview, quick start, full API reference
-- [QUICK-START.md](../QUICK-START.md) — library API examples
+- [Main README](../README.md) — project overview and quick start
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — development setup, testing, PR guidelines
 - [CHANGELOG.md](../CHANGELOG.md) — version history
 - [examples/](../examples/) — code examples
