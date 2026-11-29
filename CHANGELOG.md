@@ -1,3 +1,9 @@
+## [2.7.1](https://github.com/thebitrock/acme-love/compare/v2.7.0...v2.7.1) (2026-11-29)
+
+### Bug Fixes
+
+- **transport:** call the dispatcher directly so undici 8 Agents work as http.dispatcher ([545e1b7](https://github.com/thebitrock/acme-love/commit/545e1b75f6eb87db6a009392ab692ff9a69daa34))
+
 ## [2.7.0](https://github.com/thebitrock/acme-love/compare/v2.6.10...v2.7.0) (2026-11-29)
 
 ### Features
