@@ -76,12 +76,6 @@ npm run cli:help # Show help
 npm run cli:interactive # Interactive mode
 npm run cli:staging # Interactive with staging
 npm run cli:production # Interactive with production
-
-# Make commands
-make help # Show all make targets
-make cli # Show CLI help
-make interactive # Interactive mode
-make staging # Staging mode
 ```
 
 ## Commands Reference

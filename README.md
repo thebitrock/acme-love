@@ -193,11 +193,6 @@ If you're developing or testing locally, you have multiple convenient options:
 npm run cli:help
 npm run cli:staging
 npm run cli:production
-
-# Make commands
-make help
-make interactive
-make staging
 ```
 
 See [CLI.md](./docs/CLI.md) for complete CLI documentation and usage examples.
