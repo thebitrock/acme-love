@@ -44,9 +44,9 @@ describe('errors for non-problem response bodies (#72)', () => {
         body: HTML,
       }),
     } as unknown as AcmeRequestSigner;
-    const error = await new AcmeOrderManager(signer)
+    const error = (await new AcmeOrderManager(signer)
       .createOrder(['example.com'])
-      .catch((e: unknown) => e as { status?: number; message: string });
+      .catch((e: unknown) => e)) as { status?: number; message: string };
     expect(error.status).toBe(502);
     expect(error.message).toContain('Bad Gateway');
   });

@@ -10,6 +10,7 @@ function createMockResponse(partial: {
 }): ParsedResponseData {
   return {
     statusCode: partial.statusCode,
+    statusText: '',
     headers: partial.headers,
     body: partial.body,
     trailers: {},

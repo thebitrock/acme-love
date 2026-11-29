@@ -42,6 +42,7 @@ Before reporting a code change as finished, run all of these and report the real
 ```bash
 npm run lint:check && npm run lint:arch && npm run format:check
 npx tsc -p tsconfig.prod.json --noEmit
+npx tsc -p tsconfig.json --noEmit    # tests and examples (ts-jest does not type-check)
 npm test
 ```
 
