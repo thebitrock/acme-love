@@ -274,7 +274,7 @@ const ready = await account.solveDns01(order, solver);
 
 ## Requirements
 
-- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Upgrading from 2.x: [docs/MIGRATION-3.0.md](./docs/MIGRATION-3.0.md). Node 20 users: stay on acme-love 2.x.
+- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Upgrading from 2.x: [docs/MIGRATION-3.0.md](./docs/MIGRATION-3.0.md). Node 20 users: stay on acme-love 2.x, which gets security and critical fixes until 2027-05-31.
 - **TypeScript ≥ 5** (for development)
 
 <a id="license"></a>
