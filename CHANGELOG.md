@@ -1,3 +1,9 @@
+## [2.6.7](https://github.com/thebitrock/acme-love/compare/v2.6.6...v2.6.7) (2026-11-29)
+
+### Bug Fixes
+
+- **managers:** consistent Retry-After handling; RateLimitedError reads the header ([4781683](https://github.com/thebitrock/acme-love/commit/4781683346473f172d9b285581ee484803f21d48)), closes [#20](https://github.com/thebitrock/acme-love/issues/20)
+
 ## [2.6.6](https://github.com/thebitrock/acme-love/compare/v2.6.5...v2.6.6) (2026-11-29)
 
 ### Bug Fixes
