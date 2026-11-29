@@ -12,14 +12,13 @@ import type { ParsedResponseData } from '../transport/http-client.js';
  * Strips PEM headers/footers, removes whitespace, and converts
  * standard base64 to base64url (RFC 4648 Section 5).
  *
- * @param pem - PEM-encoded certificate string
+ * @param pem - PEM-encoded certificate, or a chain (only the first certificate is used)
  * @returns base64url-encoded DER bytes (no padding)
  */
 export function pemToBase64Url(pem: string): string {
-  const base64 = pem
-    .replace(/-----BEGIN [A-Z ]+-----/g, '')
-    .replace(/-----END [A-Z ]+-----/g, '')
-    .replace(/\s/g, '');
+  // Only the first PEM block: for a chain that is the leaf (RFC 8555 §7.6)
+  const block = /-----BEGIN [A-Z ]+-----([\s\S]*?)-----END [A-Z ]+-----/.exec(pem);
+  const base64 = (block ? (block[1] ?? '') : pem).replace(/\s/g, '');
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
