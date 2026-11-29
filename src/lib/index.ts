@@ -122,19 +122,6 @@ export {
   DEFAULT_RETRY_CONFIG,
   type RetryConfig,
 } from './transport/retry.js';
-export {
-  MiddlewarePipeline,
-  createDefaultPipeline,
-  timingMiddleware,
-  loggingMiddleware,
-  statusValidationMiddleware,
-  userAgentMiddleware,
-  rateLimitMiddleware,
-  acmeMiddleware,
-  type Middleware,
-  type RequestContext,
-  type ResponseContext,
-} from './transport/middleware.js';
 
 // Cryptographic operations
 export {
@@ -146,8 +133,6 @@ export {
   type AcmeCryptoKeyPair,
   type AcmeAccountKeyPair,
   type CreateCsrResult,
-  type AcmeSigner,
-  JoseAcmeSigner,
 } from './crypto/index.js';
 
 // Constants

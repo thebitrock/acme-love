@@ -55,10 +55,9 @@ export default [
       '@typescript-eslint/ban-ts-comment': ['warn', { 'ts-ignore': 'allow-with-description' }],
     },
   },
-  // Stricter rules for library code (src/lib/), excluding example/demo/compat helpers
+  // Stricter rules for library code (src/lib/)
   {
     files: ['src/lib/**/*.ts'],
-    ignores: ['src/lib/demo.ts', 'src/lib/example.ts', 'src/lib/compat-test.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',

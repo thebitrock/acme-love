@@ -5,7 +5,6 @@
  * Features:
  * - Undici-based HTTP client for maximum performance
  * - Intelligent retry mechanisms with exponential backoff
- * - Comprehensive middleware system for extensibility
  * - ACME-specific optimizations and headers
  * - Rate limiting and debugging support
  */
@@ -23,18 +22,3 @@ export {
   DEFAULT_RETRY_CONFIG,
   type RetryConfig,
 } from './retry.js';
-
-// Middleware system
-export {
-  MiddlewarePipeline,
-  createDefaultPipeline,
-  timingMiddleware,
-  loggingMiddleware,
-  statusValidationMiddleware,
-  userAgentMiddleware,
-  rateLimitMiddleware,
-  acmeMiddleware,
-  type Middleware,
-  type RequestContext,
-  type ResponseContext,
-} from './middleware.js';

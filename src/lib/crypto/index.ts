@@ -14,6 +14,3 @@ export {
   type AcmeAccountKeyPair,
   type CreateCsrResult,
 } from './csr.js';
-
-// ACME Signing
-export { type AcmeSigner, JoseAcmeSigner } from './signer.js';

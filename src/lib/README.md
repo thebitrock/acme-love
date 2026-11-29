@@ -16,13 +16,10 @@ src/lib/
 │   └── nonce-manager.ts           # Anti-replay nonce pool with prefetching, newNonce retries
 ├── transport/                     # HTTP transport layer
 │   ├── http-client.ts             # HTTPS-enforced undici client with size limits
-│   ├── middleware.ts              # Request/response pipeline (logging, UA, rate-limit)
 │   ├── retry.ts                   # Exponential backoff with crypto-safe jitter
-│   ├── acme-transport.ts          # ACME-specific transport utilities
 │   └── index.ts                   # Transport barrel export
 ├── crypto/                        # Cryptographic operations
 │   ├── csr.ts                     # CSR generation (ECDSA P-256/384/521, RSA 2048/3072/4096)
-│   ├── signer.ts                  # JWS signing via jose
 │   └── index.ts                   # Crypto barrel export
 ├── challenges/                    # Challenge validators
 │   ├── dns-txt-validator.ts       # DNS-01 TXT record validation with authoritative NS
@@ -36,7 +33,6 @@ src/lib/
 ├── types/                         # TypeScript definitions
 │   ├── directory.ts               # AcmeDirectory, AcmeDirectoryMeta
 │   ├── order.ts                   # AcmeOrder, AcmeChallenge, AcmeAuthorization
-│   ├── account.ts                 # Account-related types
 │   └── status.ts                  # Status enums (order, authorization, challenge)
 ├── constants/                     # Configuration defaults
 │   ├── defaults.ts                # Timeouts, pool sizes, retry settings
