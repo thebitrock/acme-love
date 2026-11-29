@@ -1,3 +1,9 @@
+## [2.7.0](https://github.com/thebitrock/acme-love/compare/v2.6.10...v2.7.0) (2026-11-29)
+
+### Features
+
+- **transport:** custom dispatcher and timeouts, real body size limit, directory validation ([819d62f](https://github.com/thebitrock/acme-love/commit/819d62fcab6c55ec248019869e6042eb103b2b88)), closes [#28](https://github.com/thebitrock/acme-love/issues/28)
+
 ## [2.6.10](https://github.com/thebitrock/acme-love/compare/v2.6.9...v2.6.10) (2026-11-29)
 
 ### Bug Fixes
