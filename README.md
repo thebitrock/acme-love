@@ -812,6 +812,8 @@ const accountKeys = await generateKeyPair(fastAlgo);
 const { derBase64Url } = await createAcmeCsr(['acme-love.com'], fastAlgo);
 ```
 
+An RSA **account** key should use `hash: 'SHA-256'`. Requests are signed with the JWS algorithm that matches the key's hash (RS256, RS384 or RS512), and Let's Encrypt and Pebble accept only RS256 for RSA. They reject RS384 and RS512 with `BadSignatureAlgorithmError`. Certificate keys (`createAcmeCsr`) can use any listed hash.
+
 **Debug Logging for Library Usage**
 
 ```ts
