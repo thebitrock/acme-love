@@ -4,6 +4,7 @@ import type { AcmeDirectoryEntry } from '../../directory.js';
 import { NonceManager, type NonceManagerOptions } from '../managers/nonce-manager.js';
 import { createErrorFromProblem } from '../errors/factory.js';
 import { DirectoryError } from '../errors/acme-operation-errors.js';
+import { retryIdempotent } from './response.js';
 
 const REQUIRED_DIRECTORY_FIELDS = ['newNonce', 'newAccount', 'newOrder'] as const;
 
@@ -146,7 +147,7 @@ export class AcmeClient {
   }
 
   private async fetchDirectory(): Promise<AcmeDirectory> {
-    const res = await this.http.get(this.directoryUrl);
+    const res = await retryIdempotent(() => this.http.get(this.directoryUrl), 'directory');
     if (res.statusCode !== 200) {
       throw createErrorFromProblem(res.body, res.headers, res.statusCode);
     }
