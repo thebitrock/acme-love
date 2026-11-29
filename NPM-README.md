@@ -148,7 +148,7 @@ acme-love status --cert-path ./cert.pem
 
 - **OS**: Linux, macOS, Windows
 - **Architecture**: x64, ARM64
-- **Node.js**: 20.18.1+
+- **Node.js**: 22+
 
 ## Documentation
 
