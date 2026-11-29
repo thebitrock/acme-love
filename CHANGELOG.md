@@ -1,3 +1,9 @@
+## [2.6.10](https://github.com/thebitrock/acme-love/compare/v2.6.9...v2.6.10) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** sign with the JWS alg that matches an RSA key's hash ([44ae1a5](https://github.com/thebitrock/acme-love/commit/44ae1a5f9c0f6ac4c219077fd0491657fe5c8303)), closes [#53](https://github.com/thebitrock/acme-love/issues/53)
+
 ## [2.6.9](https://github.com/thebitrock/acme-love/compare/v2.6.8...v2.6.9) (2026-11-29)
 
 ### Bug Fixes
