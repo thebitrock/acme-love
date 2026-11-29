@@ -97,7 +97,7 @@ const ready = await account.solveHttp01(order, {
 | Feature              | Description                                       |
 | -------------------- | ------------------------------------------------- |
 | **Interactive CLI**  | Interactive prompts with staging/production modes |
-| **Multi-Provider**   | Let's Encrypt, ZeroSSL, Google Trust, Buypass     |
+| **Multi-Provider**   | Let's Encrypt, ZeroSSL, Google Trust              |
 | **All Challenges**   | DNS-01, HTTP-01 with automatic validation         |
 | **Wildcard Support** | `*.example.com` certificates via DNS-01           |
 | **EAB Support**      | External Account Binding for commercial CAs       |
@@ -119,7 +119,6 @@ const ready = await account.solveHttp01(order, {
 - **Let's Encrypt** - Free certificates with rate limiting
 - **ZeroSSL** - Commercial CA with EAB support
 - **Google Trust Services** - Enterprise-grade certificates
-- **Buypass** - European certificate authority
 - **Custom ACME** - Any RFC 8555 compliant provider
 
 ## CLI Commands

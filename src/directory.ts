@@ -26,7 +26,13 @@ export interface AcmeProvider {
  * Complete ACME directory configuration containing all providers
  */
 export interface AcmeDirectoryConfig {
-  /** Buypass certificate authority */
+  /**
+   * Buypass certificate authority.
+   *
+   * @deprecated Buypass ended its ACME service (Go SSL): no new accounts since
+   * 2025-10-15, no issuance since 2025-10-31; both directory URLs return 404.
+   * Will be removed in 3.0.
+   */
   buypass: Required<Pick<AcmeProvider, 'staging' | 'production'>>;
   /** Google Trust Services certificate authority */
   google: Required<Pick<AcmeProvider, 'staging' | 'production'>>;
@@ -51,6 +57,7 @@ export interface AcmeDirectoryConfig {
  * ```
  */
 export const directory: AcmeDirectoryConfig = {
+  /** @deprecated Buypass ended its ACME service; the URLs return 404. Removed in 3.0. */
   buypass: {
     staging: {
       directoryUrl: 'https://api.test4.buypass.no/acme/directory',

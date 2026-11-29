@@ -282,12 +282,6 @@ acme-love cert \
 ### Working with Other CAs
 
 ```bash
-# Buypass
-acme-love cert \
- -d acme-love.com \
- -e admin@acme-love.com \
- --directory https://api.buypass.com/acme/directory
-
 # Google Trust Services
 acme-love cert \
  -d acme-love.com \
@@ -465,7 +459,6 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --staging
 | CA            | Staging URL                                              | Production URL                                   |
 | ------------- | -------------------------------------------------------- | ------------------------------------------------ |
 | Let's Encrypt | `https://acme-staging-v02.api.letsencrypt.org/directory` | `https://acme-v02.api.letsencrypt.org/directory` |
-| Buypass       | `https://api.test4.buypass.no/acme/directory`            | `https://api.buypass.com/acme/directory`         |
 | Google Trust  | `https://dv.acme-v02.test-api.pki.goog/directory`        | `https://dv.acme-v02.api.pki.goog/directory`     |
 | ZeroSSL       | -                                                        | `https://acme.zerossl.com/v2/DV90`               |
 

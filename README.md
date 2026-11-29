@@ -72,7 +72,7 @@ A Node.js / TypeScript ACME client for certificate automation with Let's Encrypt
 | **External Account Binding** | EAB support (ZeroSSL, Google Trust Services, etc.)                    |
 | **Resilient Error Handling** | RFC 8555 problem+json mapping, retry & maintenance detection          |
 | **Optimized Core**           | Nonce pooling, FS read minimization, undici HTTP client               |
-| **Multiple CAs**             | Presets: Let's Encrypt, Buypass, Google, ZeroSSL + custom URLs        |
+| **Multiple CAs**             | Presets: Let's Encrypt, Google, ZeroSSL + custom URLs                 |
 | **Typed API**                | Strong TypeScript types for orders, accounts, directory metadata      |
 | **Diagnostics**              | Namespaced debug logging; stress & performance reports                |
 | **Tested**                   | Unit + stress tests; concurrency & rate limit scenarios               |
@@ -335,7 +335,7 @@ const account = new AcmeAccount(client, accountKeys, {
 });
 ```
 
-**EAB-enabled CAs:** ZeroSSL (required), Google Trust Services (required), Buypass (optional).
+**EAB-enabled CAs:** ZeroSSL (required), Google Trust Services (required).
 
 For complete EAB setup including CLI usage and credential acquisition, see [docs/EAB.md](./docs/EAB.md).
 
@@ -1033,10 +1033,6 @@ import { provider } from 'acme-love';
 provider.letsencrypt.staging.directoryUrl;
 provider.letsencrypt.production.directoryUrl;
 
-// Buypass (EAB optional)
-provider.buypass.staging.directoryUrl;
-provider.buypass.production.directoryUrl;
-
 // Google Trust Services (EAB required)
 provider.google.staging.directoryUrl;
 provider.google.production.directoryUrl;
@@ -1045,12 +1041,13 @@ provider.google.production.directoryUrl;
 provider.zerossl.production.directoryUrl;
 ```
 
+`provider.buypass` is deprecated: Buypass ended its ACME service in October 2025 and its directory URLs return 404. The preset will be removed in 3.0.
+
 **EAB Requirements by Provider:**
 
 | Provider              | EAB Required | Notes                                   |
 | --------------------- | ------------ | --------------------------------------- |
 | Let's Encrypt         | No           | Free, automatic registration            |
-| Buypass               | Optional     | Enhanced validation with EAB            |
 | Google Trust Services | Required     | Commercial service, register for access |
 | ZeroSSL               | Required     | Free tier available, EAB mandatory      |
 
@@ -1188,17 +1185,17 @@ acme-love implements the ACME protocol as defined in [RFC 8555](https://www.rfc-
 
 ## Comparison with Other ACME Clients
 
-| Feature          | **acme-love**                           | **acme-client** | **greenlock** | **certbot**   |
-| ---------------- | --------------------------------------- | --------------- | ------------- | ------------- |
-| Language         | TypeScript / Node.js                    | Node.js         | Node.js       | Python        |
-| TypeScript types | Built-in                                | Community       | No            | N/A           |
-| CLI included     | Yes                                     | No              | Yes           | Yes           |
-| DNS-01 / HTTP-01 | Both                                    | Both            | Both          | Both          |
-| Wildcard support | Yes                                     | Yes             | Yes           | Yes           |
-| EAB support      | Yes                                     | Limited         | No            | Yes           |
-| Nonce pooling    | Yes                                     | No              | No            | No            |
-| ESM native       | Yes                                     | Yes             | No            | N/A           |
-| Multiple CAs     | Let's Encrypt, ZeroSSL, Google, Buypass | Let's Encrypt   | Let's Encrypt | Let's Encrypt |
+| Feature          | **acme-love**                  | **acme-client** | **greenlock** | **certbot**   |
+| ---------------- | ------------------------------ | --------------- | ------------- | ------------- |
+| Language         | TypeScript / Node.js           | Node.js         | Node.js       | Python        |
+| TypeScript types | Built-in                       | Community       | No            | N/A           |
+| CLI included     | Yes                            | No              | Yes           | Yes           |
+| DNS-01 / HTTP-01 | Both                           | Both            | Both          | Both          |
+| Wildcard support | Yes                            | Yes             | Yes           | Yes           |
+| EAB support      | Yes                            | Limited         | No            | Yes           |
+| Nonce pooling    | Yes                            | No              | No            | No            |
+| ESM native       | Yes                            | Yes             | No            | N/A           |
+| Multiple CAs     | Let's Encrypt, ZeroSSL, Google | Let's Encrypt   | Let's Encrypt | Let's Encrypt |
 
 acme-love focuses on a modern, typed developer experience with built-in CLI, nonce pooling for high-throughput scenarios, and first-class support for multiple ACME-compliant Certificate Authorities. If you are migrating from `acme-client`, `greenlock`, or `certbot`, the programmatic API and CLI cover the same core workflows with additional TypeScript safety and multi-CA support.
 
