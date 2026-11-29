@@ -106,9 +106,38 @@ jobs:
           path: coverage/
           retention-days: 14
 
+  pebble:
+    name: Integration (Pebble)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Start Pebble and challtestsrv
+        run: scripts/pebble.sh up
+
+      - name: Integration tests
+        run: npm run test:pebble
+        env:
+          PEBBLE_DIRECTORY: https://localhost:14000/dir
+
+      - name: Pebble logs
+        if: failure()
+        run: docker logs acme-love-pebble 2>&1 | tail -200
+
   release:
     name: Release (semantic-release)
-    needs: [lint, test]
+    needs: [lint, test, pebble]
     # main only: .releaserc lists next as a prerelease branch, and 3.0 prereleases
     # are not published until the maintainer decides to.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
