@@ -36,9 +36,6 @@ export interface AcmeAccountKeyPair {
 const provider: Crypto =
   globalThis.crypto && 'subtle' in globalThis.crypto ? (globalThis.crypto as Crypto) : new Crypto();
 
-// Bind WebCrypto provider for @peculiar/x509
-cryptoProvider.set(provider);
-
 /**
  * ECDSA algorithm configuration for ACME certificates
  */
@@ -135,6 +132,10 @@ export async function createAcmeCsr(
   if (!dnsNames?.length) {
     throw new Error('dnsNames must contain at least one DNS name');
   }
+
+  // Bind the WebCrypto provider for @peculiar/x509 here, not at import time:
+  // the package declares "sideEffects": false
+  cryptoProvider.set(provider);
 
   // Reuse provided keys or generate new ones
   const keyPair = keys ?? (await generateKeyPair(algo));
