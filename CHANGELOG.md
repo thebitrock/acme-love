@@ -1,3 +1,9 @@
+## [2.6.1](https://github.com/thebitrock/acme-love/compare/v2.6.0...v2.6.1) (2026-11-29)
+
+### Bug Fixes
+
+- **deps:** apply npm audit fixes and in-range updates; require undici ^7.30.2 ([aea69fd](https://github.com/thebitrock/acme-love/commit/aea69fdffa7218ea1e84a31ab5f6d592c76c619a))
+
 ## [2.6.0](https://github.com/thebitrock/acme-love/compare/v2.5.0...v2.6.0) (2026-04-05)
 
 ### Features
