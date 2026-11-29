@@ -224,8 +224,6 @@ provider.google.production.directoryUrl;
 provider.zerossl.production.directoryUrl;
 ```
 
-`provider.buypass` is deprecated: Buypass ended its ACME service in October 2025 and its directory URLs return 404. The preset will be removed in 3.0.
-
 **EAB Requirements by Provider:**
 
 | Provider              | EAB Required | Notes                                   |

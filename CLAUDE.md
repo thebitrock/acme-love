@@ -69,14 +69,14 @@ Two entry points:
 | **challenges/** | `dns-txt-validator.ts`, `http-validator.ts`                                                                        | Client-side pre-checks that a DNS-01 TXT record / HTTP-01 file is in place. They do not talk to the ACME server.                                                         |
 | **errors/**     | `acme-server-errors.ts`, `acme-operation-errors.ts`, `factory.ts`, `codes.ts`                                      | Typed errors. `createErrorFromProblem()` maps RFC 7807 problem documents to classes; `*OperationError` classes cover client-side failures.                               |
 | **types/**      | `directory.ts`, `order.ts`, `status.ts`, `branded.ts`                                                              | Protocol object types and status constants.                                                                                                                              |
-| **constants/**  | `defaults.ts`, `status.ts`                                                                                         | Default timings and pool sizes. `status.ts` duplicates `types/status.ts`; core imports from `types/status.ts`.                                                           |
+| **constants/**  | `defaults.ts`, `status.ts`                                                                                         | Default timings and pool sizes; `status.ts` holds `REVOCATION_REASON`. Status constants live in `types/status.ts`.                                                       |
 | **utils/**      | `debug.ts`, `user-agent.ts`, `index.ts`                                                                            | Debug logger, User-Agent builder, PEM/body helpers.                                                                                                                      |
 
 Request path: `AcmeAccount` → `AcmeRequestSigner.signedPost()` → `NonceManager.withNonceRetry()` → `AcmeHttpClient.post()`.
 
 ### `src/directory.ts`
 
-Preset ACME directory URLs, exported as `provider` (preferred) and `directory`. The `buypass` preset is `@deprecated` since 2.6.9 (Buypass ended its ACME service in 2025, #19). It is hidden from the CLI and is removed in 3.0.
+Preset ACME directory URLs, exported as `provider` (Let's Encrypt, Google Trust Services, ZeroSSL). `directory`, `directories`, `letsencrypt` and the Buypass preset were removed in 3.0 (#70).
 
 ### `src/cli/`
 

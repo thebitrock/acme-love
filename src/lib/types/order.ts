@@ -102,10 +102,3 @@ export interface AcmeOrder {
   /** Error information if order failed */
   error?: AcmeProblem;
 }
-
-/** @deprecated Use AcmeOrder instead */
-export type ACMEOrder = AcmeOrder;
-/** @deprecated Use AcmeChallenge instead */
-export type ACMEChallenge = AcmeChallenge;
-/** @deprecated Use AcmeAuthorization instead */
-export type ACMEAuthorization = AcmeAuthorization;

@@ -1,6 +1,7 @@
 import { AcmeClient } from '../../src/lib/core/acme-client.js';
 import { afterAll } from '@jest/globals';
 import { cleanupTestResources } from '../test-utils.js';
+import { nonceManagerFor } from '../test-utils.js';
 
 const STAGING_DIRECTORY_URL = 'https://acme-staging-v02.api.letsencrypt.org/directory';
 
@@ -15,7 +16,7 @@ describe('Simple Nonce Test', () => {
     await client.getDirectory();
     console.log('   Directory initialized ✅');
 
-    const nonceManager = client.getDefaultNonce();
+    const nonceManager = await nonceManagerFor(client);
     const namespace = STAGING_DIRECTORY_URL;
 
     console.log('   Fetching single nonce...');
@@ -41,7 +42,7 @@ describe('Simple Nonce Test', () => {
     const client = new AcmeClient(STAGING_DIRECTORY_URL);
     await client.getDirectory();
 
-    const nonceManager = client.getDefaultNonce();
+    const nonceManager = await nonceManagerFor(client);
     const namespace = STAGING_DIRECTORY_URL; // In the new API we simply use a string
 
     const nonces = [];
@@ -74,7 +75,7 @@ describe('Simple Nonce Test', () => {
     const client = new AcmeClient(STAGING_DIRECTORY_URL);
     await client.getDirectory();
 
-    const nonceManager = client.getDefaultNonce();
+    const nonceManager = await nonceManagerFor(client);
     const namespace = STAGING_DIRECTORY_URL;
 
     console.log('   Starting 3 concurrent requests...');

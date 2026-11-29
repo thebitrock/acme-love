@@ -1,7 +1,7 @@
 import { describe, it, expect, jest } from '@jest/globals';
+import { accountWith } from './account-with.js';
 import * as jose from 'jose';
 import { AcmeClient } from '../../src/lib/core/acme-client.js';
-import { AcmeAccount } from '../../src/lib/core/acme-account.js';
 import { AcmeRequestSigner } from '../../src/lib/core/acme-request-signer.js';
 import { generateKeyPair } from '../../src/lib/crypto/csr.js';
 
@@ -60,7 +60,7 @@ describe('External Account Binding (RFC 8555 §7.3.4)', () => {
     } as any);
     jest.spyOn(client, 'getDirectory').mockResolvedValue({ newAccount: NEW_ACCOUNT } as any);
 
-    const account = new AcmeAccount(client, keys, { externalAccountBinding: EAB, _signer: signer });
+    const account = accountWith(client, keys, { externalAccountBinding: EAB }, { signer });
     await account.register({ contact: ['mailto:a@example.com'], termsOfServiceAgreed: true });
 
     const [url, payload] = signedPost.mock.calls[0]!;

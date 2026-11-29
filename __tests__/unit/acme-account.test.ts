@@ -1,4 +1,5 @@
 import { describe, test, expect, jest, beforeEach } from '@jest/globals';
+import { accountWith } from './account-with.js';
 import * as jose from 'jose';
 // Updated to import from public entrypoint
 import { AcmeAccount, type AccountKeys, AcmeClient, AccountError } from '../../src/index.js';
@@ -184,11 +185,12 @@ describe('AcmeAccount', () => {
       mockSigner = makeMockSigner(keys);
       mockOrders = makeMockOrders();
       mockChallenges = makeMockChallenges();
-      diAccount = new AcmeAccount(client, keys, {
-        _signer: mockSigner,
-        _orders: mockOrders,
-        _challenges: mockChallenges,
-      });
+      diAccount = accountWith(
+        client,
+        keys,
+        {},
+        { signer: mockSigner, orders: mockOrders, challenges: mockChallenges },
+      );
     });
 
     describe('register', () => {
@@ -267,12 +269,12 @@ describe('AcmeAccount', () => {
       });
 
       test('includes EAB when configured', async () => {
-        const eabAccount = new AcmeAccount(client, keys, {
-          _signer: mockSigner,
-          _orders: mockOrders,
-          _challenges: mockChallenges,
-          externalAccountBinding: { kid: 'eab-kid', hmacKey: 'dGVzdA' },
-        });
+        const eabAccount = accountWith(
+          client,
+          keys,
+          { externalAccountBinding: { kid: 'eab-kid', hmacKey: 'dGVzdA' } },
+          { signer: mockSigner, orders: mockOrders, challenges: mockChallenges },
+        );
 
         (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 201,

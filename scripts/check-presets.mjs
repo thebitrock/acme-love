@@ -1,14 +1,11 @@
 #!/usr/bin/env node
 // Fetch every preset ACME directory and fail if one is not a valid directory.
-// Run after `npm run build:prod`. Discontinued presets (kept only for API
-// compatibility until 3.0) are skipped.
+// Run after `npm run build:prod`.
 import { provider } from '../dist/index.js';
 
-const DISCONTINUED = new Set(['buypass']);
 const failures = [];
 
 for (const [name, envs] of Object.entries(provider)) {
-  if (DISCONTINUED.has(name)) continue;
   for (const [env, { directoryUrl }] of Object.entries(envs)) {
     try {
       const res = await fetch(directoryUrl, { signal: AbortSignal.timeout(15_000) });

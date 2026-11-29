@@ -1,11 +1,11 @@
 import { describe, it, expect, jest } from '@jest/globals';
+import { accountWith } from './account-with.js';
 import * as jose from 'jose';
 import type { webcrypto } from 'crypto';
 import {
   AcmeRequestSigner,
   type RateLimitRetryOptions,
 } from '../../src/lib/core/acme-request-signer.js';
-import { AcmeAccount } from '../../src/lib/core/acme-account.js';
 import { RateLimitedError } from '../../src/lib/errors/acme-server-errors.js';
 import type { AcmeClient } from '../../src/lib/core/acme-client.js';
 import type { NonceManager } from '../../src/lib/managers/nonce-manager.js';
@@ -131,15 +131,25 @@ describe('opt-in rate-limit retry (RFC 8555 §6.6)', () => {
   it('AcmeAccount passes the option through; exhaustion still throws RateLimitedError', async () => {
     const ok = await setup([limited({ 'retry-after': '0' }), created()]);
     const failing = await setup([limited({ 'retry-after': '0' }), limited({ 'retry-after': '0' })]);
-    const account = new AcmeAccount({} as AcmeClient, ok.keys, {
-      _signer: ok.signer({ rateLimited: true }),
-    });
+    const account = accountWith(
+      {} as AcmeClient,
+      ok.keys,
+      {},
+      {
+        signer: ok.signer({ rateLimited: true }),
+      },
+    );
     const order = account.createOrder(['example.com']);
     await expect(order).resolves.toMatchObject({ url: 'https://acme.test/order/1' });
 
-    const account2 = new AcmeAccount({} as AcmeClient, failing.keys, {
-      _signer: failing.signer({ rateLimited: true, maxRetries: 1 }),
-    });
+    const account2 = accountWith(
+      {} as AcmeClient,
+      failing.keys,
+      {},
+      {
+        signer: failing.signer({ rateLimited: true, maxRetries: 1 }),
+      },
+    );
     const order2 = account2.createOrder(['example.com']).catch((e: unknown) => e);
     expect(await order2).toBeInstanceOf(RateLimitedError);
   });

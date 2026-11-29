@@ -2,14 +2,10 @@ import { select, input } from '@inquirer/prompts';
 import { provider } from '../../index.js';
 import type { AcmeProvider, AcmeDirectoryEntry } from '../../index.js';
 
-/** Presets kept for API compatibility whose CA no longer offers ACME. */
-const DISCONTINUED_PROVIDERS = new Set(['buypass']);
-
-/** Build interactive choices for the bundled ACME directory endpoints that still work. */
+/** Build interactive choices for the bundled ACME directory endpoints. */
 export function buildDirectoryChoices() {
   const choices: { name: string; value: string }[] = [];
   for (const [providerKey, providerData] of Object.entries(provider)) {
-    if (DISCONTINUED_PROVIDERS.has(providerKey)) continue;
     for (const [envKey, envData] of Object.entries(
       providerData as Record<string, { name: string; directoryUrl: string }>,
     )) {

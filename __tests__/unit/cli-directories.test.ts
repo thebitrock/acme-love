@@ -3,14 +3,7 @@ import { buildDirectoryChoices, friendlyDirectoryName } from '../../src/cli/util
 import { provider } from '../../src/directory.js';
 
 describe('CLI directory choices', () => {
-  it('does not offer the discontinued Buypass presets', () => {
-    const urls = buildDirectoryChoices().map((c) => c.value);
-    expect(urls).not.toContain(provider.buypass.production.directoryUrl);
-    expect(urls).not.toContain(provider.buypass.staging.directoryUrl);
-    expect(urls.some((u) => /buypass/i.test(u))).toBe(false);
-  });
-
-  it('still offers the working presets', () => {
+  it('offers every preset', () => {
     const urls = buildDirectoryChoices().map((c) => c.value);
     expect(urls).toEqual(
       expect.arrayContaining([
@@ -23,9 +16,10 @@ describe('CLI directory choices', () => {
     );
   });
 
-  it('keeps the Buypass preset in the library API until 3.0', () => {
-    expect(friendlyDirectoryName(provider.buypass.production.directoryUrl)).toBe(
-      'Buypass Production',
+  it('names a preset by its directory URL', () => {
+    expect(friendlyDirectoryName(provider.letsencrypt.production.directoryUrl)).toBe(
+      "Let's Encrypt Production",
     );
+    expect(friendlyDirectoryName('https://unknown.test/dir')).toBeUndefined();
   });
 });
