@@ -33,6 +33,12 @@ jobs:
       - name: Format
         run: npm run format:check
 
+      - name: Type-check tests and examples
+        run: npx tsc -p tsconfig.json --noEmit
+
+      - name: README table of contents
+        run: npm run toc:check
+
       - name: Architecture rules
         run: npm run lint:arch
 
@@ -41,6 +47,9 @@ jobs:
 
       - name: Check package contents
         run: node scripts/check-pack.mjs
+
+      - name: Package exports and types (publint, arethetypeswrong)
+        run: npm run lint:pkg
 
   test:
     name: Test (${{ matrix.node }} • ${{ matrix.os }})

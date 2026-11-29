@@ -209,7 +209,6 @@ function checkFiles() {
     { file: 'CHANGELOG.md', description: 'Changelog' },
     { file: 'CONTRIBUTING.md', description: 'Contributing guidelines' },
     { file: 'SECURITY.md', description: 'Security policy' },
-    { file: '.npmignore', description: 'NPM ignore file' },
   ];
 
   seoFiles.forEach(({ file, description }) => {
@@ -252,8 +251,8 @@ function generateSeoScore() {
   if (fs.existsSync(path.join(__dirname, '../.github/pull_request_template.md'))) score += 5;
 
   // Package optimization (10 points)
-  if (fs.existsSync(path.join(__dirname, '../.npmignore'))) score += 5;
-  if (packageJson.files && packageJson.files.length > 0) score += 5;
+  // `files` is the whitelist; .npmignore is not used (#32)
+  if (packageJson.files && packageJson.files.length > 0) score += 10;
 
   const percentage = Math.round((score / maxScore) * 100);
 

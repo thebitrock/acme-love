@@ -22,6 +22,7 @@ async function realFetch(url: string) {
 
     return {
       statusCode: response.status,
+      statusText: '',
       headers: Object.fromEntries(response.headers.entries()),
       body: null,
       trailers: {},
@@ -293,6 +294,7 @@ describe("Real Let's Encrypt Rate Limit Avoidance", () => {
           console.log(`  Mock fetch call ${callCount}: Returning 503 with Retry-After: 2`);
           return {
             statusCode: 503,
+            statusText: '',
             headers: { 'retry-after': '2' }, // 2 seconds retry delay
             body: null,
             trailers: {},
@@ -304,6 +306,7 @@ describe("Real Let's Encrypt Rate Limit Avoidance", () => {
           console.log(`  Mock fetch call ${callCount}: Returning 200 with nonce`);
           return {
             statusCode: 200,
+            statusText: '',
             headers: { 'replay-nonce': 'mock-nonce-after-retry-' + Date.now() },
             body: null,
             trailers: {},
