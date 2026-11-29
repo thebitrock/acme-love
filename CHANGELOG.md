@@ -1,3 +1,9 @@
+## [2.6.2](https://github.com/thebitrock/acme-love/compare/v2.6.1...v2.6.2) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** waitOrder keeps polling the order URL after the first poll ([deccb42](https://github.com/thebitrock/acme-love/commit/deccb425915dca98fcdb2c87289c77d6d410897e)), closes [#14](https://github.com/thebitrock/acme-love/issues/14)
+
 ## [2.6.1](https://github.com/thebitrock/acme-love/compare/v2.6.0...v2.6.1) (2026-11-29)
 
 ### Bug Fixes
