@@ -10,7 +10,10 @@ let cachedPkg: PackageInfo | null = null;
 
 /**
  * Load and cache package.json metadata (best-effort).
- * Tries several relative paths because this file can be imported from deep subpaths.
+ *
+ * Resolved from this module's URL (the package is pure ESM, so `require` and
+ * `__dirname` do not exist): three levels up from `src/lib/utils/` and from
+ * the published `dist/lib/utils/`, four from the dev build's `dist/src/lib/utils/`.
  */
 export function getPackageInfo(): PackageInfo {
   if (cachedPkg) return cachedPkg;
@@ -21,31 +24,22 @@ export function getPackageInfo(): PackageInfo {
     homepage: 'https://github.com/thebitrock/acme-love',
   };
 
-  const candidates = [
-    '../../../package.json', // from src/lib/
-    '../../../../package.json', // from src/lib/utils/
-    '../../package.json',
-    '../package.json',
-    './package.json',
-  ];
-
-  for (const rel of candidates) {
+  for (const rel of ['../../../package.json', '../../../../package.json']) {
     try {
-      // Use require.resolve so Node's resolution applies (works in CJS interop under ts-jest ESM)
-      const resolved = require.resolve(rel, { paths: [__dirname] });
-      const raw = JSON.parse(readFileSync(resolved, 'utf-8')) as {
+      const raw = JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf-8')) as {
         name?: string;
         version?: string;
         homepage?: string;
       };
+      if (raw.name !== defaults.name) continue;
       cachedPkg = {
-        name: raw.name || defaults.name,
+        name: raw.name,
         version: raw.version || defaults.version,
         homepage: raw.homepage || defaults.homepage,
       };
       return cachedPkg;
     } catch {
-      // try next
+      // Not at this location (or unreadable): try the next one, then fall back to defaults.
     }
   }
 
