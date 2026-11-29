@@ -1,3 +1,9 @@
+## [2.9.0](https://github.com/thebitrock/acme-love/compare/v2.8.2...v2.9.0) (2026-11-29)
+
+### Features
+
+- **core:** AbortSignal for waitOrder and challenge solving; retry idempotent reads ([f182506](https://github.com/thebitrock/acme-love/commit/f1825066614217927390614317bcba77e1537541)), closes [#72](https://github.com/thebitrock/acme-love/issues/72)
+
 ## [2.8.2](https://github.com/thebitrock/acme-love/compare/v2.8.1...v2.8.2) (2026-11-29)
 
 ### Bug Fixes
