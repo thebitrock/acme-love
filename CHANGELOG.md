@@ -1,3 +1,9 @@
+## [2.7.4](https://github.com/thebitrock/acme-love/compare/v2.7.3...v2.7.4) (2026-11-29)
+
+### Bug Fixes
+
+- **core:** honour Retry-After when polling orders; deduplicate response handling ([b8cbdc8](https://github.com/thebitrock/acme-love/commit/b8cbdc8f37b2b84acd7e7fdebf897d50de345bb4)), closes [#82](https://github.com/thebitrock/acme-love/issues/82) [#29](https://github.com/thebitrock/acme-love/issues/29) [#80](https://github.com/thebitrock/acme-love/issues/80) [#81](https://github.com/thebitrock/acme-love/issues/81) [#29](https://github.com/thebitrock/acme-love/issues/29)
+
 ## [2.7.3](https://github.com/thebitrock/acme-love/compare/v2.7.2...v2.7.3) (2026-11-29)
 
 ### Bug Fixes
