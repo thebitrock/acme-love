@@ -54,6 +54,13 @@ export interface SolveChallengeOptions {
   setAllFirst?: boolean;
   /** Polling of the order after the challenges were answered */
   poll?: WaitOrderOptions;
+  /**
+   * Cancel the solve: checked before each authorization and challenge
+   * response, and passed to the order poll. Rejects with `signal.reason`;
+   * `cleanup` still runs. A request already in flight finishes (bounded by
+   * `AcmeClientOptions.http.timeoutMs`).
+   */
+  signal?: AbortSignal;
 }
 
 /** Options for {@link AcmeChallengeSolver.solveDns01} */
@@ -251,6 +258,7 @@ export class AcmeChallengeSolver {
     const deferred: { challenge: AcmeChallenge; preparation: ChallengePreparation }[] = [];
 
     for (const authzUrl of order.authorizations || []) {
+      opts.signal?.throwIfAborted();
       const authorization = await this.resolveAuthorization(authzUrl);
 
       throwIfChallengeErrors(authorization);
@@ -301,6 +309,7 @@ export class AcmeChallengeSolver {
         continue;
       }
       await opts.waitFor(preparation);
+      opts.signal?.throwIfAborted();
       await this.completeChallenge(challenge);
     }
 
@@ -308,14 +317,14 @@ export class AcmeChallengeSolver {
       await opts.waitFor(preparation);
     }
     for (const { challenge } of deferred) {
+      opts.signal?.throwIfAborted();
       await this.completeChallenge(challenge);
     }
 
-    return await this.orderManager.waitOrder(
-      order,
-      [ORDER_STATUS.READY, ORDER_STATUS.VALID],
-      opts.poll,
-    );
+    return await this.orderManager.waitOrder(order, [ORDER_STATUS.READY, ORDER_STATUS.VALID], {
+      ...opts.poll,
+      ...(opts.signal !== undefined && { signal: opts.signal }),
+    });
   }
 
   /**
