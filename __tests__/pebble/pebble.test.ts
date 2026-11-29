@@ -102,6 +102,38 @@ suite('Pebble integration', () => {
     expect(sans(pem)).toEqual([...names].sort());
   });
 
+  it('setAllFirst publishes every HTTP-01 response first; cleanup removes them afterwards', async () => {
+    const account = await newAccount();
+    const names = [name('all-a'), name('all-b'), name('all-c')];
+    const events: string[] = [];
+    const ready = await account.solveHttp01(await account.createOrder(names), {
+      ...http01,
+      setHttp: async (p) => {
+        events.push('set');
+        await http01.setHttp(p);
+      },
+      waitFor: async () => void events.push('wait'),
+      cleanup: async (p) => {
+        events.push('cleanup');
+        await cts('/del-http01', { token: p.additional?.token });
+      },
+      setAllFirst: true,
+      poll: { intervalMs: 500 },
+    });
+    expect(events).toEqual([
+      'set',
+      'set',
+      'set',
+      'wait',
+      'wait',
+      'wait',
+      'cleanup',
+      'cleanup',
+      'cleanup',
+    ]);
+    expect(sans(await issue(account, ready, names))).toEqual([...names].sort());
+  });
+
   it('issues a wildcard certificate over DNS-01', async () => {
     const account = await newAccount();
     const base = name('wild');

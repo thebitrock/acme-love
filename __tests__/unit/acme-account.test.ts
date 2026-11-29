@@ -399,7 +399,7 @@ describe('AcmeAccount', () => {
       test('waitOrder delegates to orders', async () => {
         const order = { status: 'processing' } as any;
         await diAccount.waitOrder(order, ['valid']);
-        expect(mockOrders.waitOrder).toHaveBeenCalledWith(order, ['valid']);
+        expect(mockOrders.waitOrder).toHaveBeenCalledWith(order, ['valid'], undefined);
       });
 
       test('downloadCertificate delegates to orders', async () => {

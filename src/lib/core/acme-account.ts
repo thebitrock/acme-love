@@ -14,8 +14,12 @@ import {
   type AccountKeys,
   type ExternalAccountBinding,
 } from './acme-request-signer.js';
-import { AcmeOrderManager } from './acme-order-manager.js';
-import { AcmeChallengeSolver, type ChallengePreparation } from './acme-challenge-solver.js';
+import { AcmeOrderManager, type WaitOrderOptions } from './acme-order-manager.js';
+import {
+  AcmeChallengeSolver,
+  type SolveDns01Options,
+  type SolveHttp01Options,
+} from './acme-challenge-solver.js';
 import type { NonceManagerOptions } from '../managers/nonce-manager.js';
 import type {
   AcmeOrder,
@@ -218,8 +222,12 @@ export class AcmeAccount {
     return this.orders.finalize(order, csrDerBase64Url);
   }
 
-  public async waitOrder(order: AcmeOrder, targetStatuses: AcmeOrderStatus[]): Promise<AcmeOrder> {
-    return this.orders.waitOrder(order, targetStatuses);
+  public async waitOrder(
+    order: AcmeOrder,
+    targetStatuses: AcmeOrderStatus[],
+    options?: WaitOrderOptions,
+  ): Promise<AcmeOrder> {
+    return this.orders.waitOrder(order, targetStatuses, options);
   }
 
   public async downloadCertificate(order: AcmeOrder): Promise<string> {
@@ -259,23 +267,11 @@ export class AcmeAccount {
     return this.challenges.acceptChallenge(challengeUrl);
   }
 
-  public async solveDns01(
-    order: AcmeOrder,
-    opts: {
-      waitFor: (preparation: ChallengePreparation) => Promise<void>;
-      setDns: (preparation: ChallengePreparation) => Promise<void>;
-    },
-  ): Promise<AcmeOrder> {
+  public async solveDns01(order: AcmeOrder, opts: SolveDns01Options): Promise<AcmeOrder> {
     return this.challenges.solveDns01(order, opts);
   }
 
-  public async solveHttp01(
-    order: AcmeOrder,
-    opts: {
-      waitFor: (preparation: ChallengePreparation) => Promise<void>;
-      setHttp: (preparation: ChallengePreparation) => Promise<void>;
-    },
-  ): Promise<AcmeOrder> {
+  public async solveHttp01(order: AcmeOrder, opts: SolveHttp01Options): Promise<AcmeOrder> {
     return this.challenges.solveHttp01(order, opts);
   }
 }
