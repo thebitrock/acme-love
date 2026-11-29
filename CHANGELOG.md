@@ -1,3 +1,9 @@
+## [2.9.2](https://github.com/thebitrock/acme-love/compare/v2.9.1...v2.9.2) (2026-11-29)
+
+### Bug Fixes
+
+- **cli:** reject a cert domain that is not a DNS name before using it as a file name ([a3c47bb](https://github.com/thebitrock/acme-love/commit/a3c47bbc671b6c587ae40bed52903e932494acd7)), closes [#97](https://github.com/thebitrock/acme-love/issues/97)
+
 ## [2.9.1](https://github.com/thebitrock/acme-love/compare/v2.9.0...v2.9.1) (2026-11-29)
 
 ### Bug Fixes
