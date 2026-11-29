@@ -16,7 +16,6 @@ import {
   RejectedIdentifierError,
   createAcmeCsr,
   generateKeyPair,
-  type AccountKeys,
   type AcmeOrder,
 } from '../../src/index.js';
 
@@ -27,9 +26,6 @@ const CA_FILE = process.env.PEBBLE_CA ?? '.pebble/pebble.minica.pem';
 const EC = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const;
 
 const suite = DIRECTORY ? describe : describe.skip;
-
-// generateKeyPair() always returns a private key, but its type says it may not (#78)
-const accountKeys = async (): Promise<AccountKeys> => (await generateKeyPair(EC)) as AccountKeys;
 
 let dispatcher: Agent;
 const newClient = (url = DIRECTORY as string): AcmeClient =>
@@ -44,7 +40,7 @@ async function cts(path: string, body: Record<string, unknown>): Promise<void> {
 }
 
 async function newAccount(): Promise<AcmeAccount> {
-  const account = new AcmeAccount(newClient(), await accountKeys());
+  const account = new AcmeAccount(newClient(), await generateKeyPair(EC));
   await account.register({ contact: 'admin@example.com', termsOfServiceAgreed: true });
   return account;
 }
@@ -81,7 +77,7 @@ suite('Pebble integration', () => {
   });
 
   it('registers an account and finds it again with the same key', async () => {
-    const keys = await accountKeys();
+    const keys = await generateKeyPair(EC);
     const first = new AcmeAccount(newClient(), keys);
     const { accountUrl } = await first.register({
       contact: 'admin@example.com',
@@ -152,7 +148,7 @@ suite('Pebble integration', () => {
   });
 
   it('registers with External Account Binding when the CA requires it', async () => {
-    const keys = await accountKeys();
+    const keys = await generateKeyPair(EC);
     const without = new AcmeAccount(newClient(EAB_DIRECTORY), keys);
     await expect(
       without.register({ contact: 'admin@example.com', termsOfServiceAgreed: true }),
