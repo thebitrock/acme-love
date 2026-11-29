@@ -1,3 +1,9 @@
+## [2.8.2](https://github.com/thebitrock/acme-love/compare/v2.8.1...v2.8.2) (2026-11-29)
+
+### Bug Fixes
+
+- **managers:** validate Replay-Nonce from responses and keep nonces out of debug logs ([a50bd00](https://github.com/thebitrock/acme-love/commit/a50bd00be8116fdbb378345cd076eb483935b3e2)), closes [#55](https://github.com/thebitrock/acme-love/issues/55)
+
 ## [2.8.1](https://github.com/thebitrock/acme-love/compare/v2.8.0...v2.8.1) (2026-11-29)
 
 ### Bug Fixes
