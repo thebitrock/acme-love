@@ -1,3 +1,9 @@
+## [2.9.1](https://github.com/thebitrock/acme-love/compare/v2.9.0...v2.9.1) (2026-11-29)
+
+### Bug Fixes
+
+- **pkg:** put types first in the exports map and drop dead package files ([9661aa2](https://github.com/thebitrock/acme-love/commit/9661aa2d0d482ade00e2492f6ac8b7ebdcda9974)), closes [#32](https://github.com/thebitrock/acme-love/issues/32)
+
 ## [2.9.0](https://github.com/thebitrock/acme-love/compare/v2.8.2...v2.9.0) (2026-11-29)
 
 ### Features

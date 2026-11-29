@@ -43,8 +43,10 @@ export default {
     '!src/cli/utils/directories.ts',
   ],
 
-  // Transform ignore patterns - don't transform node_modules except jose
-  transformIgnorePatterns: ['node_modules/(?!(jose))'],
+  // Current level (#30): coverage may not drop silently. Raise it when it goes up.
+  coverageThreshold: {
+    global: { statements: 95, branches: 86, functions: 96, lines: 95 },
+  },
 
   // Extensions to treat as ESM
   extensionsToTreatAsEsm: ['.ts'],

@@ -21,6 +21,7 @@ scripts/pebble.sh up && PEBBLE_DIRECTORY=https://localhost:14000/dir npm run tes
 npm run test:e2e        # E2E against Let's Encrypt staging (network; skipped in CI unless ACME_E2E_ENABLED=1)
 npm run lint:check      # ESLint
 npm run lint:arch       # dependency-cruiser layer rules
+npm run lint:pkg        # publint + arethetypeswrong on the packed package (after build:prod)
 npm run format:check    # Prettier
 npm run lint:format     # Fix lint and format
 npm run toc             # Regenerate the README table of contents (CI runs toc:check)
@@ -42,6 +43,7 @@ Before reporting a code change as finished, run all of these and report the real
 ```bash
 npm run lint:check && npm run lint:arch && npm run format:check
 npx tsc -p tsconfig.prod.json --noEmit
+npx tsc -p tsconfig.json --noEmit    # tests and examples (ts-jest does not type-check)
 npm test
 ```
 
