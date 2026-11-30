@@ -40,7 +40,6 @@ export interface CertCommandOptions {
   certAlgo?: string;
   eabKid?: string;
   eabHmacKey?: string;
-  force?: boolean;
   /** Certificate profile from the CA's directory (`meta.profiles`) */
   profile?: string;
   /** Set by interactive mode: ask for a profile when the CA offers any */
@@ -151,10 +150,6 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
     accountAlgo = algoConfig.accountAlgo;
     certAlgo = algoConfig.certAlgo;
     separateAlgos = algoConfig.separateAlgos;
-  }
-
-  if (options.force) {
-    console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
   }
 
   if (options.yes && !hasDirectoryFlag(options)) {

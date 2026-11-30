@@ -308,6 +308,7 @@ const ready = await account.solveDns01(order, solver);
 | [Troubleshooting](./docs/TROUBLESHOOTING.md) | Common errors and fixes                                              |
 | [Testing](./docs/TESTING.md)                 | Unit, Pebble, e2e and stress tests                                   |
 | [Migrating to 3.0](./docs/MIGRATION-3.0.md)  | Breaking changes from 2.x and what to change                         |
+| [Migrating to 4.0](./docs/MIGRATION-4.0.md)  | Breaking changes from 3.x (CLI only)                                 |
 | [Examples](./examples/)                      | Runnable code                                                        |
 
 <a id="requirements"></a>
