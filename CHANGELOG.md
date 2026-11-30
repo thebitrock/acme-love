@@ -1,3 +1,9 @@
+## [3.14.0](https://github.com/thebitrock/acme-love/compare/v3.13.0...v3.14.0) (2026-11-30)
+
+### Features
+
+- **core:** AbortSignal cancels requests in flight and retry waits ([1e00739](https://github.com/thebitrock/acme-love/commit/1e00739b5bd11aabeef6a384b3c0093a776f9520)), closes [#147](https://github.com/thebitrock/acme-love/issues/147)
+
 ## [3.13.0](https://github.com/thebitrock/acme-love/compare/v3.12.11...v3.13.0) (2026-11-30)
 
 ### Features
