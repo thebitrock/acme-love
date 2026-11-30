@@ -102,6 +102,17 @@ export class ChallengeError extends AcmeOperationError {
     });
   }
 
+  /**
+   * A client-side step before the challenge is answered failed: publishing the
+   * record or file (for example a hook), or the local check that it is visible.
+   */
+  public static preparationFailed(challengeType: string, detail: string): ChallengeError {
+    return new ChallengeError(`${challengeType} challenge preparation failed: ${detail}`, {
+      challengeType,
+      status: 'preparation_failed',
+    });
+  }
+
   public static invalidToken(token: string): ChallengeError {
     return new ChallengeError(
       `Challenge token contains invalid characters (expected base64url): "${token.slice(0, 40)}"`,

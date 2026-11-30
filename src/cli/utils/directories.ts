@@ -29,6 +29,9 @@ export interface DirectoryFlags {
   provider?: string | undefined;
   /** staging or production (default production) */
   env?: string | undefined;
+  /** No prompts: a missing directory flag is a usage error. */
+  yes?: boolean | undefined;
+  json?: boolean | undefined;
 }
 
 /** Whether any flag selects the directory, so no prompt is needed. */
@@ -60,6 +63,13 @@ export async function resolveDirectoryUrl(opts: DirectoryFlags): Promise<string>
   if (opts.production) return provider.letsencrypt.production.directoryUrl;
   if (opts.directory) return opts.directory;
   if (opts.provider || opts.env) return presetUrl(opts.provider ?? 'letsencrypt', opts.env);
+  // A menu under cron or CI would fail with an unhelpful prompt error (exit 1).
+  if (opts.yes || opts.json || !process.stdin.isTTY) {
+    const why = opts.json ? '--json' : opts.yes ? '--yes' : 'a non-interactive run';
+    throw new UsageError(
+      `--staging, --production, --directory or --provider is required with ${why}`,
+    );
+  }
   const directoryChoices = buildDirectoryChoices();
   const envChoice = await select({
     message: 'Select ACME directory:',
