@@ -1,4 +1,8 @@
 import { describe, it, expect } from '@jest/globals';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { ChallengeError } from '../../src/index.js';
+import { EXIT, exitCodeFor } from '../../src/cli/utils/errors.js';
 import { existsSync, mkdtempSync, readFileSync, statSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -41,13 +45,30 @@ describe('runHook', () => {
     await runHook(
       `node -e "require('fs').writeFileSync(process.env.OUT, process.env.ACME_RECORD_VALUE)"`,
       { ACME_RECORD_VALUE: value, OUT: out },
+      'dns-01',
     );
     expect(readFileSync(out, 'utf8')).toBe(value);
     expect(existsSync(join(dir, 'pwned'))).toBe(false);
   });
-  it('rejects when the command exits non-zero', async () => {
-    await expect(runHook('exit 3', {})).rejects.toThrow(/exit code 3/);
+  it('rejects with a ChallengeError (exit code 3) when the command exits non-zero', async () => {
+    const err = await runHook('exit 3', {}, 'dns-01').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ChallengeError);
+    expect((err as Error).message).toMatch(/exit code 3/);
+    expect(exitCodeFor(err)).toBe(EXIT.challenge);
   });
+  it('sends hook stdout to stderr so --json stdout stays clean (#138)', () => {
+    // runHook shares this process's fds, which Jest does not capture: run a separate process.
+    const script = `
+      import { runHook } from './src/cli/utils/hooks.ts';
+      await runHook('node -e "console.log(\\'from-hook\\')"', {}, 'dns-01');
+    `;
+    const tsx = fileURLToPath(new URL('../../node_modules/tsx/dist/cli.mjs', import.meta.url));
+    const r = spawnSync(process.execPath, [tsx, '--input-type=module', '-e', script], {
+      encoding: 'utf8',
+    });
+    expect(r.stderr).toContain('from-hook');
+    expect(r.stdout).not.toContain('from-hook');
+  }, 30_000);
 });
 
 describe('webroot files', () => {
