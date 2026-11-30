@@ -20,6 +20,8 @@ import {
   certificateId,
   createAcmeCsr,
   generateKeyPair,
+  inspectCertificate,
+  splitPemChain,
   type AcmeOrder,
 } from '../../src/index.js';
 
@@ -285,6 +287,25 @@ suite('Pebble integration', () => {
     const pem = await issue(account, ready, names);
     await account.revokeCertificate(pem, 4);
     await expect(account.revokeCertificate(pem)).rejects.toBeInstanceOf(AlreadyRevokedError);
+  });
+
+  it('lists the alternate chain and picks it by its root issuer name', async () => {
+    const account = await newAccount();
+    const names = [name('chains')];
+    const ready = await account.solveHttp01(await account.createOrder(names), http01);
+    const { derBase64Url } = await createAcmeCsr(names, EC);
+    const valid = await account.waitOrder(await account.finalize(ready, derBase64Url), ['valid']);
+
+    const chains = await account.listChains(valid); // scripts/pebble.sh: PEBBLE_ALTERNATE_ROOTS=1
+    expect(chains).toHaveLength(2);
+    const roots = chains.map(
+      (c) => inspectCertificate(splitPemChain(c).at(-1) as string).issuerCommonName,
+    );
+    expect(roots[0]).not.toBe(roots[1]);
+    expect(await account.downloadCertificate(valid, { preferredChain: roots[1] as string })).toBe(
+      chains[1],
+    );
+    expect(inspectCertificate(chains[1] as string).dnsNames).toEqual(names);
   });
 
   it('rolls the account key over: the new key works, the old one finds no account', async () => {
