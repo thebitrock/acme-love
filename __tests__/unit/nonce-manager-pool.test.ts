@@ -57,6 +57,19 @@ function makeOptions(
 describe('NonceManager', () => {
   const ns = 'caBase::acctX';
 
+  it('a default manager makes one newNonce request for one get() (#151)', async () => {
+    let fetches = 0;
+    const nm = new NonceManager(
+      makeOptions(async () => {
+        fetches++;
+        return createMockResponse({ statusCode: 200, headers: { 'replay-nonce': `n${fetches}` } });
+      }),
+    );
+    expect(await nm.get(ns)).toBe('n1');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetches).toBe(1);
+  });
+
   it('returns nonce from new-nonce response', async () => {
     const nm = new NonceManager(
       makeOptions(
