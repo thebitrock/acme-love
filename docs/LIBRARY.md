@@ -233,7 +233,7 @@ const accountKeys = {
 
 // Create account with existing account URL (kid)
 const account = new AcmeAccount(client, accountKeys, {
-  kid: savedAccount.accountUrl, // Use existing account URL
+  kid: asAccountUrl(savedAccount.accountUrl), // stored string -> AccountUrl
 });
 
 // No need to call register() - account already exists

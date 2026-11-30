@@ -1,3 +1,4 @@
+import { asAccountUrl } from '../../src/lib/types/branded.js';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { MockAgent } from 'undici';
 import { AcmeClient } from '../../src/lib/core/acme-client.js';
@@ -167,7 +168,7 @@ describe('AbortSignal reaches requests in flight and retry waits (#147)', () => 
     const keys = await generateKeyPair({ kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' });
     const client = new AcmeClient(`${ORIGIN}/dir`, { http: { dispatcher: agent } });
     const account = new AcmeAccount(client, keys as any, {
-      kid: `${ORIGIN}/acct/1`,
+      kid: asAccountUrl(`${ORIGIN}/acct/1`),
       ...(retry && { retry }),
     });
     return { pool, account };

@@ -42,7 +42,7 @@ import {
   type AcmeCertificateAlgorithm,
   type AcmeCryptoKeyPair,
 } from '../crypto/csr.js';
-import type { NonceManagerOptions } from '../managers/nonce-manager.js';
+import type { NonceOptions } from '../managers/nonce-manager.js';
 import type {
   AcmeIdentifier,
   AcmeOrder,
@@ -132,9 +132,9 @@ const DEFAULT_CERT_KEY: AcmeCertificateAlgorithm = {
  */
 export interface AcmeAccountOptions {
   /** Pre-existing account kid (if account already registered) */
-  kid?: string;
-  /** Per-account NonceManager overrides */
-  nonce?: Partial<NonceManagerOptions>;
+  kid?: AccountUrl;
+  /** Per-account nonce pool settings */
+  nonce?: NonceOptions;
   /** External account binding for CAs that require it */
   externalAccountBinding?: ExternalAccountBinding;
   /** Opt-in wait-and-retry for 429/503 responses (off by default) */

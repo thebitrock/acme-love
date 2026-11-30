@@ -11,6 +11,7 @@ import {
   validateHttp01ChallengeByUrl,
   type AcmeCertificateAlgorithm,
   type AccountKeys,
+  type AccountUrl,
   type ObtainCertificateChallenge,
 } from '../../index.js';
 import { createSpinner, heading, kv, paint, symbols, render } from '../logger.js';
@@ -234,7 +235,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
 
   const client = new AcmeClient(directoryUrl, { nonce: { maxPool: 64 } });
   let accountKeys: AccountKeys;
-  let kid: string | undefined;
+  let kid: AccountUrl | undefined;
 
   if (existsSync(accountKeyPath)) {
     console.log(symbols.info + ' Using existing account key');
