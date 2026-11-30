@@ -1,3 +1,78 @@
+## [4.0.0](https://github.com/thebitrock/acme-love/compare/v3.17.2...v4.0.0) (2026-11-30)
+
+### ⚠ BREAKING CHANGES
+
+- those signatures use the new exported AcmeResponse
+  ({ statusCode, headers, body }); createKeyChangeJws() and
+  createExternalAccountBindingJws() return FlattenedJws
+  ({ protected, payload, signature }).
+- **cli:** create-account-key defaults to
+  ./certificates/account-key.json. Pass -o to keep another path.
+- **cli:** unknown algorithm values and "Cancelled by user" exit 2;
+  a failed --deploy-hook exits 5 (the new certificate and key are in place).
+- **cli:** with --provider, --staging/--production choose that
+  provider's environment. --staging with --production or a different --env,
+  and --directory with any other directory flag, exit with code 2.
+- **core:** AcmeRequestSigner.signedPost() takes
+  { forceJwk?, signal? } as its third argument; signer.kid is
+  AccountUrl | undefined and the kid constructor option takes an AccountUrl.
+- **challenges:** validateHttp01Challenge() resolves with { ok: false,
+  reasons } for an invalid domain instead of rejecting.
+- **transport:** network failures reject with TransportError instead of
+  undici's errors. Read the system/undici code from error.context.code (or
+  error.cause). See docs/MIGRATION-4.0.md.
+- AcmeHttpClient, ParsedResponseData, isRetryableError,
+  DEFAULT_RETRY_CONFIG, buildUserAgent, detectJwsAlgorithm, AcmeOrderManager
+  and AcmeChallengeSolver are no longer exported; AcmeClient.getHttp() and
+  getDefaultNonceOptions() are internal. The nonce option of AcmeClient and
+  AcmeAccount is NonceOptions (no newNonceUrl or fetch). AcmeAccountOptions.kid
+  is an AccountUrl. See docs/MIGRATION-4.0.md.
+- **types:** AcmeChallenge.token, AcmeDirectory.revokeCert and
+  AcmeDirectory.keyChange are optional; AcmeAccount.kid must be set with an
+  AccountUrl (asAccountUrl()). See docs/MIGRATION-4.0.md.
+- removed AcmeRequestSigner.createExternalAccountBinding()
+  (use createExternalAccountBindingJws(), or externalAccountBinding in
+  register()), the unused AcmeAccountKeyPair type (use AcmeCryptoKeyPair),
+  and the internal helpers sleep, calculateRetryDelay, getRetryAfterMs and
+  safeReadBody. docs/MIGRATION-4.0.md lists the replacements.
+- **challenges:** validateHttp01Challenge() and validateHttp01ChallengeByUrl()
+  no longer reject private, loopback, localhost or .local hosts. Callers that
+  pass untrusted URLs must restrict them before the call.
+- **managers:** NonceManager no longer prefetches nonces by default. Pass
+  nonce: { prefetchLowWater: 5, prefetchHighWater: 10 } to keep the 3.x
+  behaviour.
+- **cli:** `acme-love cert --force` fails with "unknown option
+  '--force'". Remove the flag from scripts; it never had an effect. See
+  docs/MIGRATION-4.0.md.
+
+### Features
+
+- **transport:** wrap network errors in TransportError ([fbe98da](https://github.com/thebitrock/acme-love/commit/fbe98da8dfb7bd38678103d2efb9e26991ce6383)), closes [#183](https://github.com/thebitrock/acme-love/issues/183)
+
+### Bug Fixes
+
+- **challenges:** validateHttp01Challenge returns a result for an invalid domain ([4c33543](https://github.com/thebitrock/acme-love/commit/4c3354329422ed243be87f6270e1d7f7da20ef8b)), closes [#184](https://github.com/thebitrock/acme-love/issues/184)
+- **cli:** --staging and --production select the --provider environment ([8c4a970](https://github.com/thebitrock/acme-love/commit/8c4a970f3fda673a7cfff62c6d2cf1d31912b1db)), closes [#186](https://github.com/thebitrock/acme-love/issues/186)
+- **cli:** create-account-key writes where cert and renew look for the key ([6bb6853](https://github.com/thebitrock/acme-love/commit/6bb6853af58ff6620d0ba1ec9681b6ac99b123d4)), closes [#188](https://github.com/thebitrock/acme-love/issues/188)
+- **cli:** exit codes follow the documented table ([bcf3a70](https://github.com/thebitrock/acme-love/commit/bcf3a707e14f21a66416208532347767859a28ee)), closes [#187](https://github.com/thebitrock/acme-love/issues/187)
+
+### Performance Improvements
+
+- **managers:** turn nonce prefetch off by default ([282b13e](https://github.com/thebitrock/acme-love/commit/282b13e3c96f4fc9a07f2389a22583b69ee8cdcf)), closes [#151](https://github.com/thebitrock/acme-love/issues/151)
+
+### Miscellaneous Chores
+
+- **cli:** remove the hidden no-op --force option from cert ([ae559da](https://github.com/thebitrock/acme-love/commit/ae559dac659ef4ee8c463bbc15a075754dc4fbee)), closes [#115](https://github.com/thebitrock/acme-love/issues/115)
+
+### Code Refactoring
+
+- **challenges:** remove the HTTP-01 pre-check SSRF block ([5dc99d9](https://github.com/thebitrock/acme-love/commit/5dc99d95363fc1d87837e0b7d0319e11b2833fd5)), closes [#152](https://github.com/thebitrock/acme-love/issues/152)
+- **core:** signedPost options object; signer kid is AccountUrl | undefined ([a76c878](https://github.com/thebitrock/acme-love/commit/a76c8787b2424ec02f9afeedc002a7821230d472)), closes [#185](https://github.com/thebitrock/acme-love/issues/185)
+- own response and JWS types instead of undici and jose types in the public API ([f506faf](https://github.com/thebitrock/acme-love/commit/f506fafaba515f8eb9cd62dee36650759c41507b)), closes [#198](https://github.com/thebitrock/acme-love/issues/198)
+- remove deprecated and internal exports ([d47e1f2](https://github.com/thebitrock/acme-love/commit/d47e1f2dcd569f7151555260b5db22c08d45da98)), closes [#149](https://github.com/thebitrock/acme-love/issues/149)
+- stop exporting transport and protocol internals; narrow nonce and kid options ([61b17c3](https://github.com/thebitrock/acme-love/commit/61b17c3bc38726d297beccb26c3b21a5e9ce1ee9)), closes [#182](https://github.com/thebitrock/acme-love/issues/182)
+- **types:** make protocol types match what servers send ([0e40504](https://github.com/thebitrock/acme-love/commit/0e40504693c436543470d11b382d9d6e23aa84d5)), closes [#150](https://github.com/thebitrock/acme-love/issues/150)
+
 ## [3.17.2](https://github.com/thebitrock/acme-love/compare/v3.17.1...v3.17.2) (2026-11-30)
 
 ### Bug Fixes
