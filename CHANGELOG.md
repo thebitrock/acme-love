@@ -1,3 +1,9 @@
+## [3.12.0](https://github.com/thebitrock/acme-love/compare/v3.11.0...v3.12.0) (2026-11-30)
+
+### Features
+
+- **challenges:** dns-persist-01 (draft-ietf-acme-dns-persist-01) ([e875998](https://github.com/thebitrock/acme-love/commit/e875998d661f8fabaa9f57a3eff20d206afaac30)), closes [#122](https://github.com/thebitrock/acme-love/issues/122)
+
 ## [3.11.0](https://github.com/thebitrock/acme-love/compare/v3.10.0...v3.11.0) (2026-11-30)
 
 ### Features
