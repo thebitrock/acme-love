@@ -1,3 +1,9 @@
+## [3.12.4](https://github.com/thebitrock/acme-love/compare/v3.12.3...v3.12.4) (2026-11-30)
+
+### Bug Fixes
+
+- **errors:** tolerate malformed problem documents and JSON bodies ([36f8735](https://github.com/thebitrock/acme-love/commit/36f873578c0f9faab9ba51e4845cf0fc391812cf)), closes [#135](https://github.com/thebitrock/acme-love/issues/135)
+
 ## [3.12.3](https://github.com/thebitrock/acme-love/compare/v3.12.2...v3.12.3) (2026-11-30)
 
 ### Bug Fixes
