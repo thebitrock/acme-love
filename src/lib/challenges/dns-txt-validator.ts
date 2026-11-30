@@ -145,99 +145,66 @@ export async function resolveNsToIPs(nsHosts: string[]): Promise<string[]> {
 }
 
 export interface AuthoritativeOptions {
-  followCname?: boolean; // follow CNAME chain for _acme-challenge (one hop is typical)
+  /** Follow a CNAME at the name to its target's TXT record (default true, up to 3 hops) */
+  followCname?: boolean;
   timeoutMs?: number; // per DNS query timeout
 }
 
-/** Resolve TXT via a specific Resolver bound to given name servers (IPs) */
-async function resolveTxtWithResolver(resolver: Resolver, name: string): Promise<string[][]> {
-  return resolver.resolveTxt(name);
-}
+/** CNAME hops followed from `_acme-challenge.<domain>` (acme-dns needs one). */
+const MAX_CNAME_HOPS = 3;
 
-/** Try following one CNAME hop using the same resolver */
-async function maybeFollowCname(
-  resolver: Resolver,
+type Authoritative = Pick<AcmeDnsValidationResult, 'zone' | 'nsHosts' | 'nsIPs'>;
+
+/** A resolver pinned to the authoritative servers of the zone holding `name`, or why not. */
+async function authoritativeFor(
   name: string,
-  enabled: boolean | undefined,
-): Promise<string[][]> {
-  if (!enabled) {
-    return resolveTxtWithResolver(resolver, name);
+): Promise<{ resolver: Resolver; info: Authoritative } | { reason: string; info: Authoritative }> {
+  const zone = await findZoneWithNs(name);
+  if (!zone) {
+    return {
+      reason: `Failed to find zone with NS for ${name}`,
+      info: { zone: null, nsHosts: [], nsIPs: [] },
+    };
   }
+  let nsHosts: string[];
   try {
-    // Node's dns/promises doesn't expose CNAME + target in one call,
-    // so we attempt TXT first; if ENODATA or NXDOMAIN, try CNAME via system resolver,
-    // then re-query TXT at the target using the authoritative resolver.
-    const txt = await resolveTxtWithResolver(resolver, name);
-    if (txt.length > 0) return txt;
-  } catch {
-    // continue to try CNAME
+    nsHosts = await resolveNs(zone);
+  } catch (e) {
+    return {
+      reason: `Failed to resolve NS for ${zone}: ${String(e)}`,
+      info: { zone, nsHosts: [], nsIPs: [] },
+    };
   }
-
-  // Fallback: check CNAME via system resolver (acceptable for target discovery)
-  // CNAME fallback currently omitted.
-  // If we got here, just try TXT once more (will throw on failure)
-  return resolveTxtWithResolver(resolver, name);
+  const nsIPs = await resolveNsToIPs(nsHosts);
+  if (nsIPs.length === 0) {
+    return {
+      reason: `No IPs for NS of ${zone} (hosts: ${nsHosts.join(', ')})`,
+      info: { zone, nsHosts, nsIPs: [] },
+    };
+  }
+  const resolver = new Resolver();
+  resolver.setServers(nsIPs);
+  return { resolver, info: { zone, nsHosts, nsIPs } };
 }
 
 /**
  * Resolves and validates _acme-challenge.<domain> at authoritative name servers.
+ * When the name has no TXT record but is a CNAME (for example delegated to
+ * acme-dns), the target is checked at its own authoritative servers, as the CA
+ * does (RFC 8555 §8.4), up to {@link MAX_CNAME_HOPS} hops.
  * @param domain example.org (without _acme-challenge.)
  * @param expected optional — exact expected TXT value (43 characters base64url)
  * @param opts authoritative resolver options
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-8.4
  */
 export async function resolveAndValidateAcmeTxtAuthoritative(
   domain: string,
   expected?: string,
   opts: AuthoritativeOptions = {},
 ): Promise<AcmeDnsValidationResult> {
-  const name = domain.replace(/\.$/, '');
-  const zone = (await findZoneWithNs(name)) || (await findZoneWithNs(domain));
-
-  if (!zone) {
-    return {
-      ok: false,
-      allValues: [],
-      reasons: [`Failed to find zone with NS for ${name}`],
-      zone: null,
-      nsHosts: [],
-      nsIPs: [],
-    };
-  }
-
-  let nsHosts: string[];
-  try {
-    nsHosts = await resolveNs(zone);
-  } catch (e) {
-    return {
-      ok: false,
-      allValues: [],
-      reasons: [`Failed to resolve NS for ${zone}: ${String(e)}`],
-      zone,
-      nsHosts: [],
-      nsIPs: [],
-    };
-  }
-
-  const nsIPs = await resolveNsToIPs(nsHosts);
-  if (nsIPs.length === 0) {
-    return {
-      ok: false,
-      allValues: [],
-      reasons: [`No IPs for NS of ${zone} (hosts: ${nsHosts.join(', ')})`],
-      zone,
-      nsHosts,
-      nsIPs: [],
-    };
-  }
-
-  // Create a dedicated resolver pinned to authoritative IPs
-  const resolver = new Resolver();
-  resolver.setServers(nsIPs);
-
-  // Optional per-query timeout
-  const runWithTimeout = <T>(p: Promise<T>): Promise<T> => {
-    const { timeoutMs = 4000 } = opts;
-    return new Promise<T>((resolve, reject) => {
+  const { timeoutMs = 4000, followCname = true } = opts;
+  const runWithTimeout = <T>(p: Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
       const t = setTimeout(
         () => reject(new Error(`DNS query timeout after ${timeoutMs} ms`)),
         timeoutMs,
@@ -247,30 +214,46 @@ export async function resolveAndValidateAcmeTxtAuthoritative(
           clearTimeout(t);
           resolve(v);
         },
-        (e) => {
+        (e: unknown) => {
           clearTimeout(t);
           reject(e);
         },
       );
     });
-  };
 
-  let records: string[][];
-  try {
-    records = await runWithTimeout(maybeFollowCname(resolver, name, opts.followCname ?? true));
-  } catch (e) {
-    return {
-      ok: false,
-      allValues: [],
-      reasons: [`Failed to resolve TXT at authoritative servers for ${name}: ${String(e)}`],
-      zone,
-      nsHosts,
-      nsIPs,
-    };
+  let name = domain.replace(/\.$/, '');
+  for (let hop = 0; ; hop++) {
+    const auth = await authoritativeFor(name);
+    if ('reason' in auth) return { ok: false, allValues: [], reasons: [auth.reason], ...auth.info };
+    let records: string[][] = [];
+    let txtError: unknown;
+    try {
+      records = await runWithTimeout(auth.resolver.resolveTxt(name));
+    } catch (e) {
+      txtError = e;
+    }
+    if (records.length === 0 && followCname && hop < MAX_CNAME_HOPS) {
+      const target = await runWithTimeout(auth.resolver.resolveCname(name)).then(
+        (c) => c[0],
+        () => undefined, // not a CNAME either: report the TXT result below
+      );
+      if (target) {
+        name = target.replace(/\.$/, '');
+        continue;
+      }
+    }
+    if (txtError !== undefined) {
+      return {
+        ok: false,
+        allValues: [],
+        reasons: [
+          `Failed to resolve TXT at authoritative servers for ${name}: ${String(txtError)}`,
+        ],
+        ...auth.info,
+      };
+    }
+    return { ...validateAcmeTxtSet(records, expected), ...auth.info };
   }
-
-  const base = validateAcmeTxtSet(records, expected);
-  return { ...base, zone, nsHosts, nsIPs };
 }
 
 /**

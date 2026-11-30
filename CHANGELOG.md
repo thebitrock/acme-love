@@ -1,3 +1,33 @@
+## [3.12.11](https://github.com/thebitrock/acme-love/compare/v3.12.10...v3.12.11) (2026-11-30)
+
+### Bug Fixes
+
+- **challenges:** DNS-01 pre-check follows a CNAME-delegated _acme-challenge ([9222c21](https://github.com/thebitrock/acme-love/commit/9222c21a0e708872f348c1dfed92753882eeaec2)), closes [#131](https://github.com/thebitrock/acme-love/issues/131)
+
+## [3.12.10](https://github.com/thebitrock/acme-love/compare/v3.12.9...v3.12.10) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** write the certificate, key and account key file atomically ([ab07109](https://github.com/thebitrock/acme-love/commit/ab071098911ea7160d86ae680dcbc3134190f23a)), closes [#134](https://github.com/thebitrock/acme-love/issues/134)
+
+## [3.12.9](https://github.com/thebitrock/acme-love/compare/v3.12.8...v3.12.9) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** no CA menu under --yes, --json or without a terminal ([a7b8964](https://github.com/thebitrock/acme-love/commit/a7b89642706f800be0c440da57feb54fbff3e83b)), closes [#129](https://github.com/thebitrock/acme-love/issues/129)
+
+## [3.12.8](https://github.com/thebitrock/acme-love/compare/v3.12.7...v3.12.8) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** hook output and local check failures keep the --json and exit-code contract ([aae97fd](https://github.com/thebitrock/acme-love/commit/aae97fd6e8ff499c5e1a78b16dc2c698b9f6c068)), closes [#138](https://github.com/thebitrock/acme-love/issues/138)
+
+## [3.12.7](https://github.com/thebitrock/acme-love/compare/v3.12.6...v3.12.7) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** renew orders again without replaces after alreadyReplaced ([1692833](https://github.com/thebitrock/acme-love/commit/1692833ff2acb77e16fab030c4e67a7154baf0a8)), closes [#139](https://github.com/thebitrock/acme-love/issues/139)
+
 ## [3.12.6](https://github.com/thebitrock/acme-love/compare/v3.12.5...v3.12.6) (2026-11-30)
 
 ### Bug Fixes

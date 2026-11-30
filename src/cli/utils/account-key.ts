@@ -1,6 +1,7 @@
 import { createPrivateKey, createPublicKey, type webcrypto } from 'crypto';
-import { chmodSync, readFileSync, writeFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import type { AccountKeys, AcmeCertificateAlgorithm } from '../../index.js';
+import { writeFilesAtomic } from './output.js';
 
 /** On-disk format of a CLI account key file (JWK pair plus the account URL per CA). */
 interface AccountKeyFile {
@@ -87,8 +88,7 @@ export async function saveAccountKey(path: string, keys: AccountKeys): Promise<v
     privateKey: await crypto.subtle.exportKey('jwk', keys.privateKey),
     publicKey: await crypto.subtle.exportKey('jwk', keys.publicKey),
   };
-  writeFileSync(path, JSON.stringify(data, null, 2), { mode: 0o600 });
-  chmodSync(path, 0o600);
+  writeFilesAtomic([{ path, data: JSON.stringify(data, null, 2), mode: 0o600 }]);
 }
 
 /**
@@ -109,6 +109,5 @@ export async function importKeyPairPem(pem: string): Promise<AccountKeys> {
 export function saveAccountKid(path: string, kid: string, directoryUrl: string): void {
   const data = JSON.parse(readFileSync(path, 'utf-8')) as AccountKeyFile;
   data.accounts = { ...data.accounts, [directoryUrl]: kid };
-  writeFileSync(path, JSON.stringify(data, null, 2), { mode: 0o600 });
-  chmodSync(path, 0o600);
+  writeFilesAtomic([{ path, data: JSON.stringify(data, null, 2), mode: 0o600 }]);
 }
