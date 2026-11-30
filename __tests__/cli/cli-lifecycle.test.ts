@@ -9,7 +9,7 @@ type AnyFn = (...args: any[]) => any;
 const handleCertCommand = jest.fn<AnyFn>(async () => {});
 jest.unstable_mockModule('../../src/cli/commands/cert.js', () => ({ handleCertCommand }));
 
-const { AcmeAccount, AcmeClient, RenewalInfoError, certificateId, generateKeyPair } =
+const { AcmeAccount, AcmeClient, RenewalInfoError, certificateId, generateKeyPair, provider } =
   await import('../../src/index.js');
 const lifecycle = await import('../../src/cli/commands/lifecycle.js');
 const { saveAccountKey, saveAccountKid } = await import('../../src/cli/utils/account-key.js');
@@ -19,7 +19,7 @@ const ALG = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' };
 const DAY = 86_400_000;
 const NOW = new Date(Math.floor(Date.now() / 1000) * 1000);
 
-async function makeCert(daysLeft: number): Promise<string> {
+async function makeCert(daysLeft: number, ip?: string): Promise<string> {
   const keys = await webcrypto.subtle.generateKey(ALG, true, ['sign', 'verify']);
   const cert = await x509.X509CertificateGenerator.createSelfSigned({
     serialNumber: '0102',
@@ -32,6 +32,7 @@ async function makeCert(daysLeft: number): Promise<string> {
       new x509.SubjectAlternativeNameExtension([
         { type: 'dns', value: 'a.test' },
         { type: 'dns', value: '*.a.test' },
+        ...(ip ? [{ type: 'ip' as const, value: ip }] : []),
       ]),
       new x509.AuthorityKeyIdentifierExtension('0102030405'),
     ],
@@ -114,6 +115,41 @@ describe('renew / status / revoke commands', () => {
     );
   });
 
+  test('renew writes back to --cert and its sibling .key, keeping IP names', async () => {
+    const pem = await makeCert(5, '192.0.2.1');
+    jest.spyOn(AcmeClient.prototype, 'getRenewalInfo').mockResolvedValue(window(-30, -1));
+    const dir = mkdtempSync(join(tmpdir(), 'acme-life-'));
+    const cert = join(dir, 'site.pem');
+    writeFileSync(cert, pem);
+    await lifecycle.handleRenewCommand({ cert, staging: true, yes: true });
+    expect(handleCertCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        certFile: cert,
+        keyFile: join(dir, 'site.key'),
+        domain: ['a.test', '*.a.test', '192.0.2.1'],
+      }),
+    );
+  });
+
+  test('renew keeps explicit --cert-file / --key-file', async () => {
+    jest.spyOn(AcmeClient.prototype, 'getRenewalInfo').mockResolvedValue(window(-30, -1));
+    await lifecycle.handleRenewCommand({
+      cert: certFile(await makeCert(5)),
+      certFile: '/x/out.crt',
+      keyFile: '/x/out.key',
+      staging: true,
+      yes: true,
+    });
+    expect(handleCertCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ certFile: '/x/out.crt', keyFile: '/x/out.key' }),
+    );
+  });
+
+  test('siblingKeyPath', () => {
+    expect(lifecycle.siblingKeyPath('/a/b.crt')).toBe('/a/b.key');
+    expect(lifecycle.siblingKeyPath('/a/b.c/site')).toBe('/a/b.c/site.key');
+  });
+
   test('renew does nothing when not due', async () => {
     jest.spyOn(AcmeClient.prototype, 'getRenewalInfo').mockResolvedValue(window(1000, 1001));
     await lifecycle.handleRenewCommand({ cert: certFile(pem30), staging: true });
@@ -140,16 +176,25 @@ describe('renew / status / revoke commands', () => {
       await generateKeyPair({ kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' }),
     );
     const revoke = jest.spyOn(AcmeAccount.prototype, 'revokeCertificate').mockResolvedValue();
-    await expect(
-      lifecycle.handleRevokeCommand({ cert: certFile(pem30), accountKey: keyPath, staging: true }),
-    ).rejects.toThrow(/no registered account/);
-    saveAccountKid(keyPath, 'https://ca.test/acct/1');
+    const find = jest
+      .spyOn(AcmeAccount.prototype, 'findAccount')
+      .mockResolvedValue({ accountUrl: 'https://x/acct/9' } as any);
+    // No account URL for this CA in the file: looked up with onlyReturnExisting (#128)
+    await lifecycle.handleRevokeCommand({
+      cert: certFile(pem30),
+      accountKey: keyPath,
+      staging: true,
+    });
+    expect(find).toHaveBeenCalledTimes(1);
+    saveAccountKid(keyPath, 'https://ca.test/acct/1', provider.letsencrypt.staging.directoryUrl);
+    find.mockClear();
     await lifecycle.handleRevokeCommand({
       cert: certFile(pem30),
       accountKey: keyPath,
       staging: true,
       reason: 'keyCompromise',
     });
+    expect(find).not.toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledWith(pem30, 1);
   });
 });
