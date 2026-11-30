@@ -8,6 +8,7 @@
 - [ ] `AcmeChallenge.token`, `AcmeDirectory.revokeCert` and `keyChange` are optional; `account.kid = ...` takes an `AccountUrl`
 - [ ] Internal classes and helpers are no longer exported (`AcmeHttpClient`, `AcmeOrderManager`, `AcmeChallengeSolver`, ...); `nonce` options no longer take `newNonceUrl`/`fetch`; the `kid` option takes an `AccountUrl`
 - [ ] Network failures reject with `TransportError` (code in `context.code`, original error in `cause`)
+- [ ] `validateHttp01Challenge()` returns `{ ok: false, reasons }` for an invalid domain instead of throwing
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -85,3 +86,7 @@ try {
 ```
 
 `TransportError.code` is `'TRANSPORT_ERROR'`, as for every `TransportError`. An aborted request (`signal`) still rejects with the abort error.
+
+## `validateHttp01Challenge()` never throws for a bad domain
+
+In 3.x `validateHttp01Challenge(domain, token, ...)` threw `Error('Invalid domain name: ...')` when `domain` was not a valid host name or IP, while `validateHttp01ChallengeByUrl()` returned `{ ok: false, reasons }`. In 4.0 both return the result. Check `result.ok` instead of catching. An IPv6 `domain` is now put in brackets in the URL.

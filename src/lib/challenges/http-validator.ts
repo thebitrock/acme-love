@@ -57,7 +57,7 @@ export interface AcmeHttpValidationResult {
  * Options for HTTP-01 challenge validation
  */
 export interface AcmeHttpValidationOptions {
-  /** Request timeout in milliseconds (default: 10000) */
+  /** Request timeout in milliseconds, for the whole check including redirects (default: 4000) */
   timeoutMs?: number;
   /** Follow HTTP redirects with max 3 hops (default: true) */
   followRedirects?: boolean;
@@ -75,6 +75,7 @@ export interface AcmeHttpValidationOptions {
  * @param token The challenge token from ACME server
  * @param expectedKeyAuth The expected key authorization value
  * @param opts Validation options
+ * @returns `{ ok: false, reasons }` for an invalid domain, like any other failure; never throws
  */
 export async function validateHttp01Challenge(
   domain: string,
@@ -82,8 +83,14 @@ export async function validateHttp01Challenge(
   expectedKeyAuth?: string,
   opts: AcmeHttpValidationOptions = {},
 ): Promise<AcmeHttpValidationResult> {
-  validateDomain(domain);
-  const url = `http://${domain}/.well-known/acme-challenge/${token}`;
+  try {
+    validateDomain(domain);
+  } catch (error) {
+    return { ok: false, reasons: [error instanceof Error ? error.message : String(error)] };
+  }
+  // RFC 3986 §3.2.2: an IPv6 literal goes in brackets
+  const host = isIP(domain) === 6 ? `[${domain}]` : domain;
+  const url = `http://${host}/.well-known/acme-challenge/${token}`;
   return validateHttp01ChallengeByUrl(url, expectedKeyAuth, opts);
 }
 
