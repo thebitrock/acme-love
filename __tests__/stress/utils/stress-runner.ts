@@ -345,7 +345,7 @@ export async function runStressTest(config: StressTestConfig) {
             const authz = await acct.getAuthorization(order.authorizations[0]);
             const httpChallenge = authz.challenges.find((c: any) => c.type === 'http-01');
             if (!httpChallenge) throw new Error('No HTTP-01 challenge');
-            await acct.keyAuthorization(httpChallenge.token);
+            await acct.keyAuthorization(httpChallenge.token!);
             receivedChallenges++;
             if (receivedChallenges % reportingInterval === 0) {
               const progress = Math.round((receivedChallenges / TOTAL_ORDERS) * 100);

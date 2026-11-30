@@ -23,11 +23,11 @@ export interface AcmeDirectory {
   /** URL for new authorization (optional, RFC 8555 Section 7.5) */
   newAuthz?: string;
 
-  /** URL for certificate revocation (RFC 8555 Section 7.6) */
-  revokeCert: string;
+  /** URL for certificate revocation (RFC 8555 Section 7.6); absent when the CA does not offer it */
+  revokeCert?: string;
 
-  /** URL for key change operations (RFC 8555 Section 7.3.5) */
-  keyChange: string;
+  /** URL for key change operations (RFC 8555 Section 7.3.5); absent when the CA does not offer it */
+  keyChange?: string;
 
   /**
    * ACME Renewal Information endpoint, when the CA supports ARI

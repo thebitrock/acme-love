@@ -253,6 +253,13 @@ export class AccountError extends AcmeOperationError {
     });
   }
 
+  /** The directory has no URL for this operation (RFC 8555 §7.1.1). */
+  public static notSupported(operation: 'keyChange' | 'revokeCert'): AccountError {
+    return new AccountError(`The ACME server's directory has no ${operation} URL`, {
+      missing: operation,
+    });
+  }
+
   public static invalidAccountUrl(accountUrl: string): AccountError {
     return new AccountError(`Invalid account URL in Location header: "${accountUrl}"`, {
       accountUrl,
