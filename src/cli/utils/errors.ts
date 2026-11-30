@@ -42,19 +42,24 @@ export class UsageError extends Error {}
  */
 export const EXIT = { ok: 0, error: 1, usage: 2, challenge: 3, ca: 4 } as const;
 
-/** Exit code for an error thrown by a command; see {@link EXIT}. */
-export function exitCodeFor(error: unknown): number {
+/**
+ * Exit code for an error thrown by a command; see {@link EXIT}. The CA's
+ * validation errors (dns, connection, unauthorized, ...) mean a failed
+ * challenge only for commands that issue (`issuance`); elsewhere, for example
+ * a deactivated account answering `unauthorized`, they are CA errors.
+ */
+export function exitCodeFor(error: unknown, issuance = true): number {
   if (error instanceof UsageError) return EXIT.usage;
+  if (error instanceof ChallengeError || error instanceof AuthorizationError) return EXIT.challenge;
   if (
-    error instanceof ChallengeError ||
-    error instanceof AuthorizationError ||
+    issuance &&
     // the CA's validation result for a challenge (RFC 8555 §8.2, §6.7)
-    error instanceof DNSError ||
-    error instanceof IncorrectResponseError ||
-    error instanceof ConnectionError ||
-    error instanceof TLSError ||
-    error instanceof CAAError ||
-    error instanceof UnauthorizedError
+    (error instanceof DNSError ||
+      error instanceof IncorrectResponseError ||
+      error instanceof ConnectionError ||
+      error instanceof TLSError ||
+      error instanceof CAAError ||
+      error instanceof UnauthorizedError)
   ) {
     return EXIT.challenge;
   }
