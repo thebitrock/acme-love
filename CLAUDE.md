@@ -89,7 +89,7 @@ Built with `commander`; prompts use `@inquirer/prompts`. `program.ts` registers 
 - **Two tsconfigs**: `tsconfig.json` (dev: `src/`, `__tests__/`, `examples/`) and `tsconfig.prod.json` (`rootDir: ./src`, no sourcemaps).
 - **Prettier**: single quotes, trailing commas, 100 columns, LF.
 - **Debug logging**: `DEBUG=acme-love:*`; namespaces `nonce`, `http`, `challenge`, `client`, `validator`, `main`. Use the helpers in `utils/debug.ts`, not `console.log`, in `src/lib/`.
-- **Node support**: `engines.node` in `package.json` is the contract. Do not use APIs newer than the lowest supported version.
+- **Node support**: `engines.node` in `package.json` is the contract. Do not use APIs newer than the lowest supported version. Raising it past an end-of-life Node line is a minor release (`feat:`), not a major (policy since 4.0).
 
 ## Architecture Rules
 
