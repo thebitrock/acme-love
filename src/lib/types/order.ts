@@ -101,6 +101,8 @@ export interface AcmeOrder {
   certificate?: string;
   /** Order URL (set by client) */
   url?: string;
+  /** ARI identifier of the certificate this order replaces (RFC 9773 §5) */
+  replaces?: string;
   /** Error information if order failed */
   error?: AcmeProblem;
 }

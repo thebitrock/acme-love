@@ -117,6 +117,18 @@ export class BadRevocationReasonError extends AcmeError {
 }
 
 /**
+ * Error indicating that the predecessor certificate in `replaces` is already replaced
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc9773#section-5
+ */
+export class AlreadyReplacedError extends AcmeError {
+  constructor(detail = 'The predecessor certificate has already been replaced', status = 409) {
+    super(detail, status);
+    this.type = ACME_ERROR.alreadyReplaced;
+  }
+}
+
+/**
  * Error indicating that the JWS was signed with an algorithm the server does not support
  */
 export class BadSignatureAlgorithmError extends AcmeError {

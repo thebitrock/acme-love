@@ -1,3 +1,9 @@
+## [3.1.0](https://github.com/thebitrock/acme-love/compare/v3.0.0...v3.1.0) (2026-11-30)
+
+### Features
+
+- **core:** ACME Renewal Information (ARI, RFC 9773) ([a68af09](https://github.com/thebitrock/acme-love/commit/a68af09b610781b7bcd6beee5552b9ff27b0e2f9)), closes [#34](https://github.com/thebitrock/acme-love/issues/34)
+
 ## [3.0.0](https://github.com/thebitrock/acme-love/compare/v2.9.2...v3.0.0) (2026-11-30)
 
 ### ⚠ BREAKING CHANGES

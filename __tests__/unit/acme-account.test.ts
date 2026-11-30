@@ -392,7 +392,11 @@ describe('AcmeAccount', () => {
     describe('delegation methods', () => {
       test('createOrder delegates to orders', async () => {
         await diAccount.createOrder(['example.com']);
-        expect(mockOrders.createOrder).toHaveBeenCalledWith(['example.com']);
+        expect(mockOrders.createOrder).toHaveBeenCalledWith(['example.com'], {});
+        await diAccount.createOrder(['example.com'], { replaces: 'aki.serial' });
+        expect(mockOrders.createOrder).toHaveBeenLastCalledWith(['example.com'], {
+          replaces: 'aki.serial',
+        });
       });
 
       test('finalize delegates to orders', async () => {

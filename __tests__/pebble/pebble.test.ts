@@ -14,6 +14,8 @@ import {
   AcmeError,
   AlreadyRevokedError,
   RejectedIdentifierError,
+  AlreadyReplacedError,
+  certificateId,
   createAcmeCsr,
   generateKeyPair,
   type AcmeOrder,
@@ -90,6 +92,33 @@ suite('Pebble integration', () => {
     });
     expect(second.accountUrl).toBe(accountUrl);
     expect((await again.getAccount()).status).toBe('valid');
+  });
+
+  it('ARI: fetches renewal info, renews with replaces, rejects a second replaces (RFC 9773)', async () => {
+    const account = await newAccount();
+    const client = newClient();
+    const names = [name('ari')];
+    const pem = await issue(
+      account,
+      await account.solveHttp01(await account.createOrder(names), http01),
+      names,
+    );
+
+    const info = await client.getRenewalInfo(pem);
+    expect(info.suggestedWindow.end.getTime()).toBeGreaterThan(
+      info.suggestedWindow.start.getTime(),
+    );
+    expect(info.retryAfter.getTime()).toBeGreaterThan(Date.now());
+
+    const replaces = certificateId(pem);
+    const renewal = await account.createOrder(names, { replaces });
+    expect(renewal.replaces).toBe(replaces);
+    const renewed = await issue(account, await account.solveHttp01(renewal, http01), names);
+    expect(sans(renewed)).toEqual(names);
+
+    await expect(account.createOrder(names, { replaces })).rejects.toBeInstanceOf(
+      AlreadyReplacedError,
+    );
   });
 
   it('issues a certificate for several names over HTTP-01 (validation spans several polls)', async () => {
