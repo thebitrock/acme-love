@@ -15,7 +15,7 @@ Thank you for your interest in contributing to acme-love! We welcome contributio
 
 ### Prerequisites
 
-- **Node.js** 20.18.1 or higher
+- **Node.js** 22 or higher
 - **npm** 10.0.0 or higher
 - **Git**
 

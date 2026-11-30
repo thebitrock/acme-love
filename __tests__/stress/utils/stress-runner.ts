@@ -370,19 +370,7 @@ export async function runStressTest(config: StressTestConfig) {
     const orderCreationTime = Date.now() - orderStart;
     console.log(`   🎯 Orders created in ${orderCreationTime}ms`);
 
-    // Phase 3 Nonce Analysis (minimal for now)
     collector.startPhase('Nonce Analysis');
-    let totalNoncesRemaining = 0;
-    accounts.forEach(({ accountIndex, core }) => {
-      try {
-        const nonceManager = core.getDefaultNonce();
-        const poolSize = (nonceManager as any).pool?.length || 0;
-        totalNoncesRemaining += poolSize;
-        console.log(`   📊 Account ${accountIndex + 1} final nonce pool: ${poolSize}`);
-      } catch {
-        console.log(`   ⚠️  Could not get nonce stats for account ${accountIndex + 1}`);
-      }
-    });
 
     const results = collector.getResults();
     const totalTime = Date.now() - (results.startTime || 0);
@@ -604,7 +592,6 @@ export async function runStressTest(config: StressTestConfig) {
     lines.push(`| Total New-Nonce Requests | ${results.newNonceRequests} |`);
     lines.push(`| Requests Saved (Heuristic) | ${poolSaved} |`);
     lines.push(`| Pool Efficiency | ${pct(poolEfficiency, 0)} |`);
-    lines.push(`| Final Pool State | ${totalNoncesRemaining} nonces |`);
     lines.push('');
 
     lines.push('### ⏱️ Phase Breakdown');

@@ -26,14 +26,6 @@ export interface AcmeProvider {
  * Complete ACME directory configuration containing all providers
  */
 export interface AcmeDirectoryConfig {
-  /**
-   * Buypass certificate authority.
-   *
-   * @deprecated Buypass ended its ACME service (Go SSL): no new accounts since
-   * 2025-10-15, no issuance since 2025-10-31; both directory URLs return 404.
-   * Will be removed in 3.0.
-   */
-  buypass: Required<Pick<AcmeProvider, 'staging' | 'production'>>;
   /** Google Trust Services certificate authority */
   google: Required<Pick<AcmeProvider, 'staging' | 'production'>>;
   /** Let's Encrypt certificate authority */
@@ -56,20 +48,7 @@ export interface AcmeDirectoryConfig {
  * const prodUrl = provider.google.production.directoryUrl;
  * ```
  */
-export const directory: AcmeDirectoryConfig = {
-  /** @deprecated Buypass ended its ACME service; the URLs return 404. Removed in 3.0. */
-  buypass: {
-    staging: {
-      directoryUrl: 'https://api.test4.buypass.no/acme/directory',
-      name: 'Buypass Staging',
-      environment: 'staging' as const,
-    },
-    production: {
-      directoryUrl: 'https://api.buypass.com/acme/directory',
-      name: 'Buypass Production',
-      environment: 'production' as const,
-    },
-  },
+export const provider: AcmeDirectoryConfig = {
   google: {
     staging: {
       directoryUrl: 'https://dv.acme-v02.test-api.pki.goog/directory',
@@ -102,11 +81,3 @@ export const directory: AcmeDirectoryConfig = {
     },
   },
 };
-
-// Main export with semantic name
-export const provider: AcmeDirectoryConfig = directory;
-
-// Legacy exports for backwards compatibility
-export const directories: AcmeDirectoryConfig = directory;
-export const letsencrypt: Required<Pick<AcmeProvider, 'staging' | 'production'>> =
-  directory.letsencrypt;

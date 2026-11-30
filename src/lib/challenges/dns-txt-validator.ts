@@ -204,7 +204,7 @@ export async function resolveAndValidateAcmeTxtAuthoritative(
     };
   }
 
-  let nsHosts: string[] = [];
+  let nsHosts: string[];
   try {
     nsHosts = await resolveNs(zone);
   } catch (e) {
@@ -255,7 +255,7 @@ export async function resolveAndValidateAcmeTxtAuthoritative(
     });
   };
 
-  let records: string[][] = [];
+  let records: string[][];
   try {
     records = await runWithTimeout(maybeFollowCname(resolver, name, opts.followCname ?? true));
   } catch (e) {

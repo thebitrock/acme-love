@@ -2,6 +2,7 @@ import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { AcmeClient } from '../../src/lib/core/acme-client.js';
 import { AcmeAccount } from '../../src/lib/core/acme-account.js';
 import { testAccountManager } from '../utils/account-manager.js';
+import { nonceManagerFor } from '../test-utils.js';
 
 describe('ACME Rate Limiting E2E Test', () => {
   const STAGING_DIRECTORY_URL = 'https://acme-staging-v02.api.letsencrypt.org/directory';
@@ -114,9 +115,10 @@ describe('ACME Rate Limiting E2E Test', () => {
     console.log('🔥 Testing nonce exhaustion scenario...');
 
     // Force many rapid nonce requests
+    const sharedNonce = nonceManagerFor(client);
     const noncePromises = Array.from({ length: 100 }, async (_, i) => {
       try {
-        const nonceManager = client.getDefaultNonce();
+        const nonceManager = await sharedNonce;
         const namespace = new URL(STAGING_DIRECTORY_URL).host;
         const nonce = await nonceManager.get(namespace);
         console.log(`✅ Nonce ${i}: ${nonce.substring(0, 16)}...`);

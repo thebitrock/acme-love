@@ -60,25 +60,23 @@ Two entry points:
 
 ### `src/lib/` layers
 
-| Layer           | Files                                                                                                              | Purpose                                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **core/**       | `acme-client.ts`, `acme-account.ts`, `acme-request-signer.ts`, `acme-order-manager.ts`, `acme-challenge-solver.ts` | ACME protocol. `AcmeClient` fetches the directory. `AcmeAccount` is the public facade over the signer (JWS + nonce), order manager and challenge solver.      |
-| **transport/**  | `http-client.ts`, `retry.ts`, `middleware.ts`                                                                      | HTTP over `undici`. Only `http-client.ts` is on the live request path; `retry.ts` and `middleware.ts` are exported but not used by core (issue #27).          |
-| **managers/**   | `nonce-manager.ts`, `rate-limiter.ts`                                                                              | Nonce pool per namespace (RFC 8555 §6.5), badNonce retry, rate limiting of `newNonce` fetches.                                                                |
-| **crypto/**     | `csr.ts`, `signer.ts`                                                                                              | Key generation (ECDSA P-256/384/521, RSA 2048/3072/4096) and CSR creation with `@peculiar/x509`. `signer.ts` (`JoseAcmeSigner`) is legacy and unused by core. |
-| **challenges/** | `dns-txt-validator.ts`, `http-validator.ts`                                                                        | Client-side pre-checks that a DNS-01 TXT record / HTTP-01 file is in place. They do not talk to the ACME server.                                              |
-| **errors/**     | `acme-server-errors.ts`, `acme-operation-errors.ts`, `factory.ts`, `codes.ts`                                      | Typed errors. `createErrorFromProblem()` maps RFC 7807 problem documents to classes; `*OperationError` classes cover client-side failures.                    |
-| **types/**      | `directory.ts`, `order.ts`, `status.ts`, `branded.ts`, `account.ts`                                                | Protocol object types and status constants.                                                                                                                   |
-| **constants/**  | `defaults.ts`, `status.ts`                                                                                         | Default timings and pool sizes. `status.ts` duplicates `types/status.ts`; core imports from `types/status.ts`.                                                |
-| **utils/**      | `debug.ts`, `user-agent.ts`, `index.ts`                                                                            | Debug logger, User-Agent builder, PEM/body helpers.                                                                                                           |
+| Layer           | Files                                                                                                              | Purpose                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **core/**       | `acme-client.ts`, `acme-account.ts`, `acme-request-signer.ts`, `acme-order-manager.ts`, `acme-challenge-solver.ts` | ACME protocol. `AcmeClient` fetches the directory. `AcmeAccount` is the public facade over the signer (JWS + nonce), order manager and challenge solver.                 |
+| **transport/**  | `http-client.ts`, `retry.ts`                                                                                       | HTTP over `undici` (`http-client.ts`). `retry.ts` (`withRetry`) is the only retry mechanism: `NonceManager` and opt-in `AcmeAccountOptions.retry` use it.                |
+| **managers/**   | `nonce-manager.ts`                                                                                                 | Nonce pool per namespace (RFC 8555 §6.5), badNonce retry. `newNonce` fetches retry through `transport/retry.ts` (`withRetry`), the only retry mechanism since 3.0 (#57). |
+| **crypto/**     | `csr.ts`                                                                                                           | Key generation (ECDSA P-256/384/521, RSA 2048/3072/4096) and CSR creation with `@peculiar/x509` on Node's WebCrypto. JWS signing lives in `core/acme-request-signer.ts`. |
+| **challenges/** | `dns-txt-validator.ts`, `http-validator.ts`                                                                        | Client-side pre-checks that a DNS-01 TXT record / HTTP-01 file is in place. They do not talk to the ACME server.                                                         |
+| **errors/**     | `acme-server-errors.ts`, `acme-operation-errors.ts`, `factory.ts`, `codes.ts`                                      | Typed errors. `createErrorFromProblem()` maps RFC 7807 problem documents to classes; `*OperationError` classes cover client-side failures.                               |
+| **types/**      | `directory.ts`, `order.ts`, `status.ts`, `branded.ts`                                                              | Protocol object types and status constants.                                                                                                                              |
+| **constants/**  | `defaults.ts`, `status.ts`                                                                                         | Default timings and pool sizes; `status.ts` holds `REVOCATION_REASON`. Status constants live in `types/status.ts`.                                                       |
+| **utils/**      | `debug.ts`, `user-agent.ts`, `index.ts`                                                                            | Debug logger, User-Agent builder, PEM/body helpers.                                                                                                                      |
 
 Request path: `AcmeAccount` → `AcmeRequestSigner.signedPost()` → `NonceManager.withNonceRetry()` → `AcmeHttpClient.post()`.
 
-`src/lib/demo.ts`, `example.ts` and `compat-test.ts` are leftovers excluded from lint/coverage rules. Do not add to them or import from them.
-
 ### `src/directory.ts`
 
-Preset ACME directory URLs, exported as `provider` (preferred) and `directory`. The `buypass` preset is `@deprecated` since 2.6.9 (Buypass ended its ACME service in 2025, #19). It is hidden from the CLI and is removed in 3.0.
+Preset ACME directory URLs, exported as `provider` (Let's Encrypt, Google Trust Services, ZeroSSL). `directory`, `directories`, `letsencrypt` and the Buypass preset were removed in 3.0 (#70).
 
 ### `src/cli/`
 
@@ -90,7 +88,7 @@ Built with `commander`; prompts use `@inquirer/prompts`. `program.ts` registers 
 - **Strict TypeScript**: `noUnusedLocals`, `noUnusedParameters`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`. With `exactOptionalPropertyTypes`, do not pass `undefined` for an optional property; omit it (see the conditional spreads in `acme-account.ts`).
 - **Two tsconfigs**: `tsconfig.json` (dev: `src/`, `__tests__/`, `examples/`) and `tsconfig.prod.json` (`rootDir: ./src`, no sourcemaps).
 - **Prettier**: single quotes, trailing commas, 100 columns, LF.
-- **Debug logging**: `DEBUG=acme-love:*`; namespaces `nonce`, `http`, `challenge`, `client`, `ratelimit`, `validator`, `main`. Use the helpers in `utils/debug.ts`, not `console.log`, in `src/lib/`.
+- **Debug logging**: `DEBUG=acme-love:*`; namespaces `nonce`, `http`, `challenge`, `client`, `validator`, `main`. Use the helpers in `utils/debug.ts`, not `console.log`, in `src/lib/`.
 - **Node support**: `engines.node` in `package.json` is the contract. Do not use APIs newer than the lowest supported version.
 
 ## Architecture Rules
@@ -146,7 +144,7 @@ Tests in `__tests__/` are exempt.
 
 ### Branded types
 
-`src/lib/types/branded.ts` defines `AccountUrl`, `Nonce`, `Base64UrlString`, `PemString`, `ChallengeToken`, `DirectoryUrl` with `asAccountUrl()`, `asNonce()`, etc. Use them in new or changed signatures, and brand values at trust boundaries (after validation, after parsing a server response) with the helper functions, never with a direct cast. Existing core signatures still use plain `string`; migrating them is issue #82.
+`src/lib/types/branded.ts` defines `AccountUrl`, `Nonce`, `Base64UrlString`, `PemString`, `ChallengeToken`, `DirectoryUrl` with `asAccountUrl()`, `asNonce()`, etc. Use them in new or changed signatures, and brand values at trust boundaries (after validation, after parsing a server response) with the helper functions, never with a direct cast. The core API uses them: `AcmeAccount.kid` and `register().accountUrl` (`AccountUrl`), `finalize()` CSR (`Base64UrlString`, as returned by `createAcmeCsr()`), `downloadCertificate()` (`PemString`), `AcmeChallenge.token` (`ChallengeToken`), `AcmeClient.directoryUrl` (`DirectoryUrl`), `NonceManager.get()` (`Nonce`).
 
 ## Tests
 

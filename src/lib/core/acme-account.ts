@@ -7,12 +7,20 @@
  * @see https://datatracker.ietf.org/doc/html/rfc8555
  */
 
+import type { AcmeAccountObject } from '../types/account.js';
+import {
+  asAccountUrl,
+  type AccountUrl,
+  type Base64UrlString,
+  type PemString,
+} from '../types/branded.js';
 import type { FlattenedJWS } from 'jose';
 import type { AcmeClient } from './acme-client.js';
 import {
   AcmeRequestSigner,
   type AccountKeys,
   type ExternalAccountBinding,
+  type RateLimitRetryOptions,
 } from './acme-request-signer.js';
 import { AcmeOrderManager, type WaitOrderOptions } from './acme-order-manager.js';
 import {
@@ -33,7 +41,11 @@ import { AccountError } from '../errors/acme-operation-errors.js';
 import { pemToBase64Url } from '../utils/index.js';
 
 // Re-export types that were originally defined here
-export type { AccountKeys, ExternalAccountBinding } from './acme-request-signer.js';
+export type {
+  AccountKeys,
+  ExternalAccountBinding,
+  RateLimitRetryOptions,
+} from './acme-request-signer.js';
 export type { ChallengePreparation } from './acme-challenge-solver.js';
 
 /**
@@ -60,12 +72,8 @@ export interface AcmeAccountOptions {
   nonce?: Partial<NonceManagerOptions>;
   /** External account binding for CAs that require it */
   externalAccountBinding?: ExternalAccountBinding;
-  /** @internal Test-only: inject a pre-built request signer */
-  _signer?: AcmeRequestSigner;
-  /** @internal Test-only: inject a pre-built order manager */
-  _orders?: AcmeOrderManager;
-  /** @internal Test-only: inject a pre-built challenge solver */
-  _challenges?: AcmeChallengeSolver;
+  /** Opt-in wait-and-retry for 429/503 responses (off by default) */
+  retry?: RateLimitRetryOptions;
 }
 
 /**
@@ -98,18 +106,13 @@ export class AcmeAccount {
 
   constructor(client: AcmeClient, keys: AccountKeys, opts: AcmeAccountOptions = {}) {
     this.opts = opts;
-    this.signer =
-      opts._signer ??
-      new AcmeRequestSigner(client, keys, {
-        ...(opts.kid !== undefined && { kid: opts.kid }),
-        ...(opts.nonce !== undefined && { nonce: opts.nonce }),
-      });
-    this.orders = opts._orders ?? new AcmeOrderManager(this.signer);
-    this.challenges = opts._challenges ?? new AcmeChallengeSolver(this.signer, this.orders);
-
-    // Late-bind so subclass overrides of getAuthorization are respected
-    // by the internal challenge solve loop
-    this.challenges.resolveAuthorization = (url) => this.getAuthorization(url);
+    this.signer = new AcmeRequestSigner(client, keys, {
+      ...(opts.kid !== undefined && { kid: opts.kid }),
+      ...(opts.nonce !== undefined && { nonce: opts.nonce }),
+      ...(opts.retry !== undefined && { retry: opts.retry }),
+    });
+    this.orders = new AcmeOrderManager(this.signer);
+    this.challenges = new AcmeChallengeSolver(this.signer, this.orders);
   }
 
   /** Account key pair */
@@ -118,8 +121,8 @@ export class AcmeAccount {
   }
 
   /** Account key identifier (set after registration) */
-  public get kid(): string | undefined {
-    return this.signer.kid || undefined;
+  public get kid(): AccountUrl | undefined {
+    return this.signer.kid ? asAccountUrl(this.signer.kid) : undefined;
   }
 
   public set kid(value: string) {
@@ -140,8 +143,8 @@ export class AcmeAccount {
     contact,
     termsOfServiceAgreed,
   }: AcmeAccountRegistrationPayload): Promise<{
-    accountUrl: string;
-    account: Record<string, unknown>;
+    accountUrl: AccountUrl;
+    account: AcmeAccountObject;
   }> {
     const directory = await this.getDirectory();
     const contactsArray = Array.isArray(contact) ? contact : [contact];
@@ -176,8 +179,8 @@ export class AcmeAccount {
     this.signer.kid = accountUrl;
 
     return {
-      accountUrl,
-      account: response.body as Record<string, unknown>,
+      accountUrl: asAccountUrl(accountUrl),
+      account: response.body as AcmeAccountObject,
     };
   }
 
@@ -186,12 +189,12 @@ export class AcmeAccount {
    *
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.2
    */
-  public async getAccount(): Promise<Record<string, unknown>> {
+  public async getAccount(): Promise<AcmeAccountObject> {
     if (!this.signer.kid) {
       throw AccountError.notRegistered();
     }
 
-    return postAsGet<Record<string, unknown>>(this.signer, this.signer.kid);
+    return postAsGet<AcmeAccountObject>(this.signer, this.signer.kid);
   }
 
   /**
@@ -218,7 +221,7 @@ export class AcmeAccount {
     return this.orders.createOrder(identifiers);
   }
 
-  public async finalize(order: AcmeOrder, csrDerBase64Url: string): Promise<AcmeOrder> {
+  public async finalize(order: AcmeOrder, csrDerBase64Url: Base64UrlString): Promise<AcmeOrder> {
     return this.orders.finalize(order, csrDerBase64Url);
   }
 
@@ -230,7 +233,7 @@ export class AcmeAccount {
     return this.orders.waitOrder(order, targetStatuses, options);
   }
 
-  public async downloadCertificate(order: AcmeOrder): Promise<string> {
+  public async downloadCertificate(order: AcmeOrder): Promise<PemString> {
     return this.orders.downloadCertificate(order);
   }
 
@@ -256,7 +259,7 @@ export class AcmeAccount {
   // --- Challenge solving (delegated to AcmeChallengeSolver) ---
 
   public async getAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
-    return postAsGet<AcmeAuthorization>(this.signer, authzUrl);
+    return this.challenges.getAuthorization(authzUrl);
   }
 
   public async getChallenge(challengeUrl: string): Promise<AcmeChallenge> {
