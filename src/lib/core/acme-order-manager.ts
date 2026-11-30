@@ -53,6 +53,12 @@ export interface WaitOrderOptions {
   signal?: AbortSignal;
 }
 
+/** Options for `createOrder()` */
+export interface CreateOrderOptions {
+  /** ARI identifier of the certificate being renewed (RFC 9773 §5) */
+  replaces?: string;
+}
+
 /**
  * ACME Order Manager
  *
@@ -65,9 +71,15 @@ export class AcmeOrderManager {
    * Create new certificate order
    *
    * @param identifiers - Array of domain names for the certificate
+   * @param options.replaces - ARI identifier (`certificateId()`) of the certificate
+   *   this order renews; send it only to a CA whose directory has `renewalInfo`
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
+   * @see https://datatracker.ietf.org/doc/html/rfc9773#section-5
    */
-  public async createOrder(identifiers: string[]): Promise<AcmeOrder> {
+  public async createOrder(
+    identifiers: string[],
+    options: CreateOrderOptions = {},
+  ): Promise<AcmeOrder> {
     const directory = await this.signer.getDirectory();
 
     const payload = {
@@ -75,6 +87,7 @@ export class AcmeOrderManager {
         type: 'dns',
         value: domain,
       })),
+      ...(options.replaces !== undefined && { replaces: options.replaces }),
     };
 
     const response = expectStatus(await this.signer.signedPost(directory.newOrder, payload), [201]);

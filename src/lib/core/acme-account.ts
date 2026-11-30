@@ -22,7 +22,11 @@ import {
   type ExternalAccountBinding,
   type RateLimitRetryOptions,
 } from './acme-request-signer.js';
-import { AcmeOrderManager, type WaitOrderOptions } from './acme-order-manager.js';
+import {
+  AcmeOrderManager,
+  type CreateOrderOptions,
+  type WaitOrderOptions,
+} from './acme-order-manager.js';
 import {
   AcmeChallengeSolver,
   type SolveDns01Options,
@@ -217,8 +221,11 @@ export class AcmeAccount {
 
   // --- Order management (delegated to AcmeOrderManager) ---
 
-  public async createOrder(identifiers: string[]): Promise<AcmeOrder> {
-    return this.orders.createOrder(identifiers);
+  public async createOrder(
+    identifiers: string[],
+    options: CreateOrderOptions = {},
+  ): Promise<AcmeOrder> {
+    return this.orders.createOrder(identifiers, options);
   }
 
   public async finalize(order: AcmeOrder, csrDerBase64Url: Base64UrlString): Promise<AcmeOrder> {

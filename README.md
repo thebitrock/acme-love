@@ -28,6 +28,7 @@ A Node.js / TypeScript ACME client for certificate automation with Let's Encrypt
 - [Library Usage](#library-usage)
   - [Installation](#installation)
   - [Modern ACME Client](#modern-acme-client)
+  - [Renewal](#renewal)
 - [Supported ACME Providers](#supported-acme-providers)
 - [Ecosystem](#ecosystem)
 - [Documentation](#documentation)
@@ -201,7 +202,24 @@ await account.revokeCertificate(certificate); // no reason
 await account.revokeCertificate(certificate, REVOCATION_REASON.KEY_COMPROMISE); // with reason
 ```
 
-Everything else (polling options, EAB, existing accounts, revocation, CSR, validators): [docs/LIBRARY.md](./docs/LIBRARY.md).
+### Renewal
+
+Let's Encrypt, Google Trust Services and ZeroSSL say when to renew through [ARI (RFC 9773)](https://datatracker.ietf.org/doc/html/rfc9773). Check periodically and renew with `replaces`; such renewals are exempt from several Let's Encrypt rate limits.
+
+```ts
+import { certificateId, shouldRenew } from 'acme-love';
+
+const info = await client.getRenewalInfo(certificate); // suggestedWindow, retryAfter, explanationURL?
+if (shouldRenew(info)) {
+  const order = await account.createOrder(['acme-love.com'], {
+    replaces: certificateId(certificate),
+  });
+  // solve, finalize and download as above
+}
+// check again after info.retryAfter
+```
+
+Everything else (polling options, EAB, existing accounts, revocation, renewal, CSR, validators): [docs/LIBRARY.md](./docs/LIBRARY.md).
 
 <a id="supported-acme-providers"></a>
 
