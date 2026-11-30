@@ -26,17 +26,18 @@ function keyPath(opts: AccountCommandOptions): string {
 /** Open the account of a key file; a file without a kid gets it from the CA (findAccount). */
 async function openAccount(
   opts: AccountCommandOptions,
-): Promise<{ account: AcmeAccount; path: string }> {
+): Promise<{ account: AcmeAccount; path: string; directoryUrl: string }> {
   const path = keyPath(opts);
   if (!existsSync(path)) throw new UsageError(`Account key ${path} does not exist`);
-  const { keys, kid } = await loadAccountKey(path);
-  const client = new AcmeClient(await resolveDirectoryUrl(opts));
+  const directoryUrl = await resolveDirectoryUrl(opts);
+  const { keys, kid } = await loadAccountKey(path, directoryUrl);
+  const client = new AcmeClient(directoryUrl);
   const account = new AcmeAccount(client, keys, kid ? { kid } : {});
   if (!kid) {
     const { accountUrl } = await account.findAccount();
-    saveAccountKid(path, accountUrl);
+    saveAccountKid(path, accountUrl, directoryUrl);
   }
-  return { account, path };
+  return { account, path, directoryUrl };
 }
 
 function show(url: string, account: AcmeAccountObject): object {
@@ -76,7 +77,7 @@ export async function handleAccountUpdate(
 export async function handleAccountRollover(
   opts: AccountCommandOptions & { algo?: string },
 ): Promise<object> {
-  const { account, path } = await openAccount(opts);
+  const { account, path, directoryUrl } = await openAccount(opts);
   const next = `${path}.next`;
   const generated = await generateKeyPair(
     accountKeyAlgorithm(parseAlgorithm(opts.algo || 'ec-p256')),
@@ -84,7 +85,7 @@ export async function handleAccountRollover(
   if (!generated.privateKey) throw new Error('Key generation failed');
   const newKeys = { privateKey: generated.privateKey, publicKey: generated.publicKey };
   await saveAccountKey(next, newKeys);
-  saveAccountKid(next, account.kid as string);
+  saveAccountKid(next, account.kid as string, directoryUrl);
   try {
     await account.rolloverKey(newKeys);
   } catch (error) {

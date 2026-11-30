@@ -9,7 +9,7 @@ type AnyFn = (...args: any[]) => any;
 const handleCertCommand = jest.fn<AnyFn>(async () => {});
 jest.unstable_mockModule('../../src/cli/commands/cert.js', () => ({ handleCertCommand }));
 
-const { AcmeAccount, AcmeClient, RenewalInfoError, certificateId, generateKeyPair } =
+const { AcmeAccount, AcmeClient, RenewalInfoError, certificateId, generateKeyPair, provider } =
   await import('../../src/index.js');
 const lifecycle = await import('../../src/cli/commands/lifecycle.js');
 const { saveAccountKey, saveAccountKid } = await import('../../src/cli/utils/account-key.js');
@@ -140,16 +140,25 @@ describe('renew / status / revoke commands', () => {
       await generateKeyPair({ kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' }),
     );
     const revoke = jest.spyOn(AcmeAccount.prototype, 'revokeCertificate').mockResolvedValue();
-    await expect(
-      lifecycle.handleRevokeCommand({ cert: certFile(pem30), accountKey: keyPath, staging: true }),
-    ).rejects.toThrow(/no registered account/);
-    saveAccountKid(keyPath, 'https://ca.test/acct/1');
+    const find = jest
+      .spyOn(AcmeAccount.prototype, 'findAccount')
+      .mockResolvedValue({ accountUrl: 'https://x/acct/9' } as any);
+    // No account URL for this CA in the file: looked up with onlyReturnExisting (#128)
+    await lifecycle.handleRevokeCommand({
+      cert: certFile(pem30),
+      accountKey: keyPath,
+      staging: true,
+    });
+    expect(find).toHaveBeenCalledTimes(1);
+    saveAccountKid(keyPath, 'https://ca.test/acct/1', provider.letsencrypt.staging.directoryUrl);
+    find.mockClear();
     await lifecycle.handleRevokeCommand({
       cert: certFile(pem30),
       accountKey: keyPath,
       staging: true,
       reason: 'keyCompromise',
     });
+    expect(find).not.toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledWith(pem30, 1);
   });
 });

@@ -167,10 +167,12 @@ export async function handleRevokeCommand(
   }
   const accountKeyPath =
     opts.accountKey || join(opts.output || './certificates', 'account-key.json');
-  const { keys, kid } = await loadAccountKey(accountKeyPath);
-  if (!kid) throw new Error(`Account key ${accountKeyPath} has no registered account (kid)`);
-  const client = new AcmeClient(await resolveDirectoryUrl(opts));
-  await new AcmeAccount(client, keys, { kid }).revokeCertificate(pem, reason);
+  const directoryUrl = await resolveDirectoryUrl(opts);
+  const { keys, kid } = await loadAccountKey(accountKeyPath, directoryUrl);
+  const account = new AcmeAccount(new AcmeClient(directoryUrl), keys, kid ? { kid } : {});
+  // No account URL for this CA in the file: ask the CA (RFC 8555 §7.3.1 onlyReturnExisting).
+  if (!kid) await account.findAccount();
+  await account.revokeCertificate(pem, reason);
   console.log(`${symbols.success} Certificate revoked`);
   return { revoked: true };
 }
