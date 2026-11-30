@@ -50,7 +50,7 @@ export default {
   // Extensions to treat as ESM
   extensionsToTreatAsEsm: ['.ts'],
 
-  // Test timeout for regular tests (stress tests have their own timeout)
+  // Test timeout for regular tests
   testTimeout: 60000,
 
   // Clear mocks between tests

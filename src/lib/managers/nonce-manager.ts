@@ -222,9 +222,12 @@ export class NonceManager {
   private async doRefill(namespace: string): Promise<void> {
     debugNonce('Starting refill operation: namespace=%s', namespace);
 
+    // Bounds prefetch rounds and rounds that serve no waiter; a round that serves a
+    // waiter does not count, so every queued get() is answered however many there are.
     const HARD_CAP = Math.max(8, this.opts.maxPool);
+    let idleRounds = 0;
 
-    for (let i = 0; i < HARD_CAP; i++) {
+    while (idleRounds < HARD_CAP) {
       const queueNeed = this.pending.get(namespace)?.length ?? 0;
       const pool = this.pool.get(namespace) ?? [];
       const poolLen = pool.length;
@@ -258,6 +261,7 @@ export class NonceManager {
       try {
         await this.fetchNewNonce(namespace);
         this.drain(namespace);
+        if ((this.pending.get(namespace)?.length ?? 0) >= queueNeed) idleRounds++;
       } catch (error) {
         debugNonce('Refill failed: %j', error);
         // On error, reject all pending waiters
