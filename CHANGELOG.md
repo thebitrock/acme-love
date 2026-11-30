@@ -1,3 +1,9 @@
+## [3.2.0](https://github.com/thebitrock/acme-love/compare/v3.1.0...v3.2.0) (2026-11-30)
+
+### Features
+
+- **core:** ACME profiles — read meta.profiles and select a profile in newOrder ([4c677b4](https://github.com/thebitrock/acme-love/commit/4c677b4146dc2f574f778b928aa00d7e96fbf308)), closes [#35](https://github.com/thebitrock/acme-love/issues/35)
+
 ## [3.1.0](https://github.com/thebitrock/acme-love/compare/v3.0.0...v3.1.0) (2026-11-30)
 
 ### Features
