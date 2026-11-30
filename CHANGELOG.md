@@ -1,3 +1,9 @@
+## [3.12.5](https://github.com/thebitrock/acme-love/compare/v3.12.4...v3.12.5) (2026-11-30)
+
+### Bug Fixes
+
+- **managers:** nonce refill serves every queued waiter ([6f9c110](https://github.com/thebitrock/acme-love/commit/6f9c110a34b5c1c02325671ce040c5136bb769d5)), closes [#136](https://github.com/thebitrock/acme-love/issues/136)
+
 ## [3.12.4](https://github.com/thebitrock/acme-love/compare/v3.12.3...v3.12.4) (2026-11-30)
 
 ### Bug Fixes
