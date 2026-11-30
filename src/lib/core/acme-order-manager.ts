@@ -13,7 +13,8 @@ import {
   ORDER_POLL_RETRY_AFTER_MAX_MS,
   ORDER_POLL_RETRY_AFTER_MIN_MS,
 } from '../constants/defaults.js';
-import type { AcmeAuthorization, AcmeOrder } from '../types/order.js';
+import type { AcmeAuthorization, AcmeIdentifier, AcmeOrder } from '../types/order.js';
+import { toAcmeIdentifier } from '../utils/identifiers.js';
 import { asPem, type Base64UrlString, type PemString } from '../types/branded.js';
 import { AUTHORIZATION_STATUS, ORDER_STATUS, type AcmeOrderStatus } from '../types/status.js';
 import { createErrorFromProblem } from '../errors/factory.js';
@@ -62,6 +63,15 @@ export interface CreateOrderOptions {
    * (draft-ietf-acme-profiles-03 §4). Omit it to let the CA choose.
    */
   profile?: string;
+  /** Requested start of validity (RFC 8555 §7.4); many CAs, Let's Encrypt among them, reject it */
+  notBefore?: Date | string;
+  /** Requested end of validity (RFC 8555 §7.4); many CAs, Let's Encrypt among them, reject it */
+  notAfter?: Date | string;
+}
+
+/** RFC 3339 timestamp for an order field. */
+function timestamp(value: Date | string): string {
+  return typeof value === 'string' ? value : value.toISOString();
 }
 
 /**
@@ -75,7 +85,8 @@ export class AcmeOrderManager {
   /**
    * Create new certificate order
    *
-   * @param identifiers - Array of domain names for the certificate
+   * @param identifiers - DNS names, IP addresses or identifier objects; strings go
+   *   through {@link toAcmeIdentifier} (IP detection, lower case, A-labels)
    * @param options.replaces - ARI identifier (`certificateId()`) of the certificate
    *   this order renews; send it only to a CA whose directory has `renewalInfo`
    * @param options.profile - Certificate profile; must be advertised in `meta.profiles`
@@ -85,7 +96,7 @@ export class AcmeOrderManager {
    * @see https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/ (draft -03 §4)
    */
   public async createOrder(
-    identifiers: string[],
+    identifiers: ReadonlyArray<string | AcmeIdentifier>,
     options: CreateOrderOptions = {},
   ): Promise<AcmeOrder> {
     const directory = await this.signer.getDirectory();
@@ -99,10 +110,9 @@ export class AcmeOrderManager {
     }
 
     const payload = {
-      identifiers: identifiers.map((domain) => ({
-        type: 'dns',
-        value: domain,
-      })),
+      identifiers: identifiers.map(toAcmeIdentifier),
+      ...(options.notBefore !== undefined && { notBefore: timestamp(options.notBefore) }),
+      ...(options.notAfter !== undefined && { notAfter: timestamp(options.notAfter) }),
       ...(options.replaces !== undefined && { replaces: options.replaces }),
       ...(options.profile !== undefined && { profile: options.profile }),
     };

@@ -17,6 +17,7 @@ import {
   type Pkcs10CertificateRequestCreateParamsName,
 } from '@peculiar/x509';
 import { asBase64Url, asPem, type Base64UrlString, type PemString } from '../types/branded.js';
+import { toAcmeIdentifier } from '../utils/identifiers.js';
 import { webcrypto } from 'crypto';
 
 /**
@@ -118,9 +119,16 @@ export async function generateKeyPair(
 const CN_MAX_LENGTH = 64;
 
 /**
- * Creates a CSR for ACME with SAN = all provided DNS names.
+ * Creates a CSR for ACME with SAN = all provided names. IP literals become IP SANs
+ * (RFC 8738 §5); DNS names are lower-cased and converted to A-labels.
  * `commonName` defaults to the first DNS name when it is at most 64 characters;
- * a longer first name gives a SAN-only CSR (no CN).
+ * a longer first name, or IP addresses only, gives a SAN-only CSR (no CN).
+ *
+ * To finalize with a CSR built elsewhere, skip this function and pass
+ * `asBase64Url(pemToBase64Url(csrPem))` (or `asBase64Url(der.toString('base64url'))`
+ * for DER) to `finalize()`.
+ *
+ * @see https://datatracker.ietf.org/doc/html/rfc8738#section-5
  */
 export async function createAcmeCsr(
   dnsNames: string[],
@@ -129,8 +137,10 @@ export async function createAcmeCsr(
   keys?: AcmeCryptoKeyPair,
 ): Promise<CreateCsrResult> {
   if (!dnsNames?.length) {
-    throw new Error('dnsNames must contain at least one DNS name');
+    throw new Error('dnsNames must contain at least one DNS name or IP address');
   }
+  // Same normalisation as the order, so the CSR names match its identifiers
+  const ids = dnsNames.map(toAcmeIdentifier);
 
   // Bind the WebCrypto provider for @peculiar/x509 here, not at import time:
   // the package declares "sideEffects": false
@@ -141,13 +151,18 @@ export async function createAcmeCsr(
 
   // CN defaults to the first name, but only when it fits the X.520 limit of
   // 64 characters; otherwise the CSR is SAN-only, which ACME CAs accept.
-  const firstName = dnsNames[0] ?? '';
-  const cn = commonName ?? (firstName.length <= CN_MAX_LENGTH ? firstName : undefined);
+  // IP addresses go only into the SAN: CAs (Let's Encrypt among them) refuse an IP in the CN.
+  const firstName = ids.find((id) => id.type === 'dns')?.value;
+  const cn =
+    commonName ??
+    (firstName !== undefined && firstName.length <= CN_MAX_LENGTH ? firstName : undefined);
   const name: Pkcs10CertificateRequestCreateParamsName | undefined =
     cn === undefined ? undefined : `CN=${cn}`;
 
   // SAN extension: pass "dns:example.org" strings (see SubjectAlternativeNameExtension API)
-  const san = new SubjectAlternativeNameExtension(dnsNames.map((n) => ({ type: 'dns', value: n })));
+  const san = new SubjectAlternativeNameExtension(
+    ids.map((id) => ({ type: id.type === 'ip' ? 'ip' : 'dns', value: id.value })),
+  );
 
   // Map our algo to signingAlgorithm for the CSR
   const signingAlgorithm =
