@@ -9,8 +9,14 @@ type AnyFn = (...args: any[]) => any;
 const handleCertCommand = jest.fn<AnyFn>(async () => {});
 jest.unstable_mockModule('../../src/cli/commands/cert.js', () => ({ handleCertCommand }));
 
-const { AcmeAccount, AcmeClient, RenewalInfoError, certificateId, generateKeyPair } =
-  await import('../../src/index.js');
+const {
+  AcmeAccount,
+  AcmeClient,
+  AlreadyReplacedError,
+  RenewalInfoError,
+  certificateId,
+  generateKeyPair,
+} = await import('../../src/index.js');
 const lifecycle = await import('../../src/cli/commands/lifecycle.js');
 const { saveAccountKey, saveAccountKid } = await import('../../src/cli/utils/account-key.js');
 
@@ -148,6 +154,16 @@ describe('renew / status / revoke commands', () => {
   test('siblingKeyPath', () => {
     expect(lifecycle.siblingKeyPath('/a/b.crt')).toBe('/a/b.key');
     expect(lifecycle.siblingKeyPath('/a/b.c/site')).toBe('/a/b.c/site.key');
+  });
+
+  test('renew orders again without replaces after alreadyReplaced (#139)', async () => {
+    const pem = await makeCert(5);
+    jest.spyOn(AcmeClient.prototype, 'getRenewalInfo').mockResolvedValue(window(-30, -1));
+    handleCertCommand.mockRejectedValueOnce(new AlreadyReplacedError('already replaced'));
+    await lifecycle.handleRenewCommand({ cert: certFile(pem), staging: true, yes: true });
+    expect(handleCertCommand).toHaveBeenCalledTimes(2);
+    expect(handleCertCommand.mock.calls[0]![0]).toHaveProperty('replaces', certificateId(pem));
+    expect(handleCertCommand.mock.calls[1]![0]).not.toHaveProperty('replaces');
   });
 
   test('renew does nothing when not due', async () => {
