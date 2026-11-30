@@ -232,6 +232,29 @@ order.profile; // the profile the server selected
 
 On the command line, use `--profile <name>`. Interactive mode asks you to choose a profile when the CA offers any.
 
+## Order Identifiers and Validity
+
+`createOrder()` and `obtainCertificate()` accept DNS names and IP addresses. `createOrder()` also accepts `{ type, value }` identifier objects, which it sends unchanged.
+
+- **IP addresses (RFC 8738).** An IP literal becomes an `ip` identifier. IPv6 addresses are sent in RFC 5952 form, for example `2001:db8::1`. The CSR gets an IP SAN, and an IP address never becomes the CN. HTTP-01 URLs put IPv6 addresses in brackets. A CA validates an IP address only with HTTP-01 or TLS-ALPN-01, never with DNS-01. Let's Encrypt issues IP certificates only with the `shortlived` profile.
+- **Domain names.** Names are lower-cased and converted to A-labels: `Bücher.example` becomes `xn--bcher-kva.example`. An invalid name throws `OrderError` before any request is sent.
+- **Validity window.** `notBefore` and `notAfter` (a `Date` or an RFC 3339 string) request a validity window (RFC 8555 §7.4). Many CAs, Let's Encrypt among them, reject these fields. Use a profile instead.
+
+```ts
+const order = await account.createOrder(['192.0.2.10', 'Bücher.example'], {
+  notAfter: new Date(Date.now() + 7 * 86_400_000),
+});
+```
+
+**Your own CSR.** To finalize with a CSR made elsewhere (an HSM, openssl), convert it to base64url DER and pass it to `finalize()`. The CSR names must match the order identifiers.
+
+```ts
+import { asBase64Url, pemToBase64Url } from 'acme-love';
+
+const finalized = await account.finalize(ready, asBase64Url(pemToBase64Url(csrPem)));
+// from DER bytes: asBase64Url(derBuffer.toString('base64url'))
+```
+
 ## Renewal Information (ARI)
 
 [RFC 9773](https://datatracker.ietf.org/doc/html/rfc9773). Available when the CA's directory has `renewalInfo` (all live presets do).
@@ -773,7 +796,7 @@ The `createAcmeCsr` helper generates everything needed for certificate finalizat
 import { createAcmeCsr } from 'acme-love';
 
 const { pem, derBase64Url, keys } = await createAcmeCsr(
-  ['acme-love.com', 'www.acme-love.com'], // domains (first = CN)
+  ['acme-love.com', 'www.acme-love.com'], // DNS names and/or IP addresses (first DNS name = CN)
   { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' },
 );
 

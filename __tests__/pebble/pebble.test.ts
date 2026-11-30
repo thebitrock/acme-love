@@ -149,6 +149,27 @@ suite('Pebble integration', () => {
     );
   });
 
+  it('issues for an IP address and a DNS name together (RFC 8738)', async () => {
+    const account = await newAccount();
+    // challtestsrv's address in the scripts/pebble.sh network; Pebble connects to it for HTTP-01
+    const ip = process.env.CHALLTESTSRV_IP ?? '10.30.50.3';
+    const dnsName = name('ip-mix');
+    const { certificate, order } = await account.obtainCertificate({
+      identifiers: [ip, dnsName],
+      challenge: { type: 'http-01', ...http01 },
+      poll: { intervalMs: 500 },
+    });
+    expect(order.identifiers).toEqual(
+      expect.arrayContaining([
+        { type: 'ip', value: ip },
+        { type: 'dns', value: dnsName },
+      ]),
+    );
+    const altNames = new X509Certificate(certificate).subjectAltName ?? '';
+    expect(altNames).toContain(`IP Address:${ip}`);
+    expect(altNames).toContain(`DNS:${dnsName}`);
+  });
+
   it('issues a certificate for several names over HTTP-01 (validation spans several polls)', async () => {
     const account = await newAccount();
     const names = [name('http-a'), name('http-b')];

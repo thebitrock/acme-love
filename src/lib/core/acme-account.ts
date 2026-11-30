@@ -39,6 +39,7 @@ import {
 } from '../crypto/csr.js';
 import type { NonceManagerOptions } from '../managers/nonce-manager.js';
 import type {
+  AcmeIdentifier,
   AcmeOrder,
   AcmeOrderStatus,
   AcmeAuthorization,
@@ -76,7 +77,10 @@ export type ObtainCertificateChallenge =
 
 /** Options for {@link AcmeAccount.obtainCertificate} */
 export interface ObtainCertificateOptions {
-  /** DNS names for the certificate; the first becomes the CN when it fits */
+  /**
+   * DNS names and/or IP addresses (RFC 8738) for the certificate; the first DNS
+   * name becomes the CN when it fits
+   */
   identifiers: string[];
   /** How to answer the authorizations */
   challenge: ObtainCertificateChallenge;
@@ -267,8 +271,13 @@ export class AcmeAccount {
 
   // --- Order management (delegated to AcmeOrderManager) ---
 
+  /**
+   * Create an order. Strings are DNS names or IP addresses (RFC 8738).
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
+   */
   public async createOrder(
-    identifiers: string[],
+    identifiers: ReadonlyArray<string | AcmeIdentifier>,
     options: CreateOrderOptions = {},
   ): Promise<AcmeOrder> {
     return this.orders.createOrder(identifiers, options);
