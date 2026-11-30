@@ -119,30 +119,31 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 
 **Options:**
 
-| Parameter               | Description                                                                           | Example                               |
-| ----------------------- | ------------------------------------------------------------------------------------- | ------------------------------------- |
-| `-d, --domain <name>`   | Domain name; repeat or comma-separate for one certificate with several names          | `-d acme-love.com,*.acme-love.com`    |
-| `-e, --email <email>`   | Email for ACME account registration                                                   | `-e admin@acme-love.com`              |
-| `--staging`             | Use Let's Encrypt staging                                                             | `--staging`                           |
-| `--production`          | Use Let's Encrypt production                                                          | `--production`                        |
-| `--directory <url>`     | Custom ACME directory                                                                 | `--directory https://acme.ca.com/dir` |
-| `--provider <name>`     | Preset CA: `letsencrypt`, `google`, `zerossl`                                         | `--provider google`                   |
-| `--env <env>`           | Preset environment: `staging` or `production` (default)                               | `--env staging`                       |
-| `-o, --output <path>`   | Output directory for certificates                                                     | `-o ./certs`                          |
-| `--cert-file <path>`    | Certificate file instead of `<output>/<domain>.crt`                                   | `--cert-file /etc/ssl/site.pem`       |
-| `--key-file <path>`     | Private key file instead of `<output>/<domain>.key`                                   | `--key-file /etc/ssl/site.key`        |
-| `--account-key <path>`  | Path to account key                                                                   | `--account-key ./account.json`        |
-| `--challenge <type>`    | Challenge type: `dns-01` or `http-01`                                                 | `--challenge dns-01`                  |
-| `--account-algo <algo>` | Account key algorithm                                                                 | `--account-algo ec-p256`              |
-| `--cert-algo <algo>`    | Certificate key algorithm                                                             | `--cert-algo ec-p384`                 |
-| `--eab-kid <kid>`       | External Account Binding key identifier                                               | `--eab-kid your-kid`                  |
-| `--eab-hmac-key <key>`  | External Account Binding HMAC key (base64url)                                         | `--eab-hmac-key your-key`             |
-| `--profile <name>`      | Certificate profile from the CA's directory; interactive mode offers a choice         | `--profile shortlived`                |
-| `--dns-hook <cmd>`      | Command that publishes the DNS-01 TXT record instead of prompting                     | `--dns-hook ./dns-add.sh`             |
-| `--http-webroot <dir>`  | Write HTTP-01 files to `<dir>/.well-known/acme-challenge/` and remove them afterwards | `--http-webroot /var/www/html`        |
-| `--cleanup-hook <cmd>`  | Command that removes a challenge after validation                                     | `--cleanup-hook ./dns-del.sh`         |
-| `-y, --yes`             | Never prompt. A missing `--domain` or `--email` is an error.                          | `--yes`                               |
-| `--json`                | Print one JSON object on stdout; implies `--yes`, logs go to stderr                   | `--json`                              |
+| Parameter               | Description                                                                           | Example                                  |
+| ----------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `-d, --domain <name>`   | Domain name; repeat or comma-separate for one certificate with several names          | `-d acme-love.com,*.acme-love.com`       |
+| `-e, --email <email>`   | Email for ACME account registration                                                   | `-e admin@acme-love.com`                 |
+| `--staging`             | Use Let's Encrypt staging                                                             | `--staging`                              |
+| `--production`          | Use Let's Encrypt production                                                          | `--production`                           |
+| `--directory <url>`     | Custom ACME directory                                                                 | `--directory https://acme.ca.com/dir`    |
+| `--provider <name>`     | Preset CA: `letsencrypt`, `google`, `zerossl`                                         | `--provider google`                      |
+| `--env <env>`           | Preset environment: `staging` or `production` (default)                               | `--env staging`                          |
+| `-o, --output <path>`   | Output directory for certificates                                                     | `-o ./certs`                             |
+| `--cert-file <path>`    | Certificate file instead of `<output>/<domain>.crt`                                   | `--cert-file /etc/ssl/site.pem`          |
+| `--key-file <path>`     | Private key file instead of `<output>/<domain>.key`                                   | `--key-file /etc/ssl/site.key`           |
+| `--account-key <path>`  | Path to account key                                                                   | `--account-key ./account.json`           |
+| `--challenge <type>`    | Challenge type: `dns-01` or `http-01`                                                 | `--challenge dns-01`                     |
+| `--account-algo <algo>` | Account key algorithm                                                                 | `--account-algo ec-p256`                 |
+| `--cert-algo <algo>`    | Certificate key algorithm                                                             | `--cert-algo ec-p384`                    |
+| `--eab-kid <kid>`       | External Account Binding key identifier                                               | `--eab-kid your-kid`                     |
+| `--eab-hmac-key <key>`  | External Account Binding HMAC key (base64url)                                         | `--eab-hmac-key your-key`                |
+| `--profile <name>`      | Certificate profile from the CA's directory; interactive mode offers a choice         | `--profile shortlived`                   |
+| `--dns-hook <cmd>`      | Command that publishes the DNS-01 TXT record instead of prompting                     | `--dns-hook ./dns-add.sh`                |
+| `--http-webroot <dir>`  | Write HTTP-01 files to `<dir>/.well-known/acme-challenge/` and remove them afterwards | `--http-webroot /var/www/html`           |
+| `--cleanup-hook <cmd>`  | Command that removes a challenge after validation                                     | `--cleanup-hook ./dns-del.sh`            |
+| `--deploy-hook <cmd>`   | Command run once after a new certificate and key were written                         | `--deploy-hook 'systemctl reload nginx'` |
+| `-y, --yes`             | Never prompt. A missing `--domain` or `--email` is an error.                          | `--yes`                                  |
+| `--json`                | Print one JSON object on stdout; implies `--yes`, logs go to stderr                   | `--json`                                 |
 
 **Output files.** The files are named after the first domain: `<name>.crt` and `<name>.key`. A wildcard name `*.example.com` gives `_wildcard.example.com.crt`. The key file is created with mode `0600`.
 
@@ -152,6 +153,8 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 - `ACME_RECORD_VALUE`: the TXT value or the file content.
 - `ACME_DOMAIN`: the domain being validated.
 - `ACME_TOKEN`: the HTTP-01 token. It is empty for DNS-01.
+
+`--deploy-hook` runs once after `cert` or `renew` has written a new certificate and key, and never when `renew` finds nothing due. It gets `ACME_CERT_FILE`, `ACME_KEY_FILE` and `ACME_DOMAINS` (comma-separated). If it fails, the command exits with code 1; the new files stay in place.
 
 The values are passed only in the environment, never inserted into the command line. Hooks run in the system shell: `sh` on Linux and macOS (`$ACME_RECORD_NAME`), `cmd.exe` on Windows (`%ACME_RECORD_NAME%`). After the hook runs, the CLI checks the authoritative DNS servers (DNS-01) or fetches the URL (HTTP-01) until the record or file is visible, then answers the challenge.
 
