@@ -11,11 +11,30 @@ export function isDnsName(name: string): boolean {
   return host.length > 0 && host.length <= 253 && host.split('.').every((l) => LABEL.test(l));
 }
 
-/** `<outputDir>/<domain>.crt` and `.key`; throws when `domain` is not a DNS name (#97). */
+/**
+ * Domains from repeated and/or comma-separated `-d` values: trimmed, lower-cased,
+ * de-duplicated, each checked to be a DNS name.
+ */
+export function parseDomains(values: string | string[] | undefined): string[] {
+  const list = (Array.isArray(values) ? values : [values ?? ''])
+    .flatMap((v) => v.split(','))
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  for (const name of list) {
+    if (!isDnsName(name)) throw new Error(`Invalid domain name "${name}"`);
+  }
+  return [...new Set(list)];
+}
+
+/**
+ * `<outputDir>/<name>.crt` and `.key` for the first domain; `*.example.com`
+ * becomes `_wildcard.example.com`. Throws when `domain` is not a DNS name (#97).
+ */
 export function certificateFilePaths(
   outputDir: string,
   domain: string,
 ): { certPath: string; keyPath: string } {
   if (!isDnsName(domain)) throw new Error(`Invalid domain name "${domain}"`);
-  return { certPath: join(outputDir, `${domain}.crt`), keyPath: join(outputDir, `${domain}.key`) };
+  const base = domain.replace(/^\*\./, '_wildcard.');
+  return { certPath: join(outputDir, `${base}.crt`), keyPath: join(outputDir, `${base}.key`) };
 }
