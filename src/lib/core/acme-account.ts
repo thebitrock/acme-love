@@ -8,13 +8,13 @@
  */
 
 import type { AcmeAccountObject } from '../types/account.js';
+import type { FlattenedJws } from '../types/response.js';
 import {
   asAccountUrl,
   type AccountUrl,
   type Base64UrlString,
   type PemString,
 } from '../types/branded.js';
-import type { FlattenedJWS } from 'jose';
 import type { AcmeClient } from './acme-client.js';
 import {
   AcmeRequestSigner,
@@ -232,7 +232,7 @@ export class AcmeAccount {
     const payload: {
       contact?: string[];
       termsOfServiceAgreed: true;
-      externalAccountBinding?: FlattenedJWS;
+      externalAccountBinding?: FlattenedJws;
     } = {
       ...(contact !== undefined && { contact: contactUris(contact) }),
       termsOfServiceAgreed,

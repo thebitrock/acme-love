@@ -1,4 +1,4 @@
-import type { ParsedResponseData } from '../transport/http-client.js';
+import type { AcmeResponse } from '../types/response.js';
 
 /**
  * Safely read and parse response body from ACME HTTP response
@@ -32,7 +32,7 @@ export function pemToBase64Url(pem: string): string {
   return base64.slice(0, length).replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-export async function safeReadBody(res: ParsedResponseData): Promise<object | null> {
+export async function safeReadBody(res: AcmeResponse): Promise<object | null> {
   const body = res.body;
 
   try {

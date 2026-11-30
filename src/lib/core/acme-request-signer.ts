@@ -15,7 +15,7 @@ import type { AcmeClient } from './acme-client.js';
 import type { AccountUrl } from '../types/branded.js';
 import { NonceManager, type NonceOptions } from '../managers/nonce-manager.js';
 import type { AcmeDirectory } from '../types/directory.js';
-import type { ParsedResponseData } from '../transport/http-client.js';
+import type { AcmeResponse, FlattenedJws } from '../types/response.js';
 import { withRetry } from '../transport/retry.js';
 import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 import { RATE_LIMIT_MAX_RETRIES, RATE_LIMIT_MAX_WAIT_MS } from '../constants/defaults.js';
@@ -62,13 +62,18 @@ export interface RateLimitRetryOptions {
 
 const RATE_LIMIT_STATUSES = new Set([429, 503]);
 
+/** The three members RFC 8555 sends; jose's type also allows `header` and an absent `protected`. */
+function flattened(jws: jose.FlattenedJWS): FlattenedJws {
+  return { protected: jws.protected ?? '', payload: jws.payload, signature: jws.signature };
+}
+
 /** Internal: a rate-limited response raised so that withRetry retries it */
 class RetryableResponse extends Error {
-  constructor(public readonly response: ParsedResponseData) {
+  constructor(public readonly response: AcmeResponse) {
     super(`HTTP ${response.statusCode}`);
   }
 
-  public get headers(): ParsedResponseData['headers'] {
+  public get headers(): AcmeResponse['headers'] {
     return this.response.headers;
   }
 }
@@ -190,12 +195,18 @@ export class AcmeRequestSigner {
    *
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.5
    */
-  public async createKeyChangeJws(newKeys: AccountKeys, url: string): Promise<jose.FlattenedJWS> {
+  public async createKeyChangeJws(newKeys: AccountKeys, url: string): Promise<FlattenedJws> {
     const newJwk = await jose.exportJWK(newKeys.publicKey);
     const payload = { account: this.kid, oldKey: await this.publicJwk() };
-    return new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(payload)))
-      .setProtectedHeader({ alg: jwsAlgorithmFromJwk(newJwk, newKeys.publicKey), jwk: newJwk, url })
-      .sign(newKeys.privateKey);
+    return flattened(
+      await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(payload)))
+        .setProtectedHeader({
+          alg: jwsAlgorithmFromJwk(newJwk, newKeys.publicKey),
+          jwk: newJwk,
+          url,
+        })
+        .sign(newKeys.privateKey),
+    );
   }
 
   public async getDirectory(): Promise<AcmeDirectory> {
@@ -215,13 +226,13 @@ export class AcmeRequestSigner {
     url: string,
     payload: string | Record<string, unknown> | Uint8Array | null | undefined,
     options: SignedPostOptions = {},
-  ): Promise<ParsedResponseData> {
+  ): Promise<AcmeResponse> {
     const { forceJwk = false, signal } = options;
     const nonceManager = await this.ensureNonceManager();
     const namespace = new URL(this.client.directoryUrl).host;
     const alg = await this.getAlgorithm();
 
-    const send = (): Promise<ParsedResponseData> =>
+    const send = (): Promise<AcmeResponse> =>
       nonceManager.withNonceRetry(namespace, async (nonce) => {
         const protectedHeader: Record<string, unknown> = {
           alg,
@@ -311,7 +322,7 @@ export class AcmeRequestSigner {
   public async createExternalAccountBindingJws(
     eab: ExternalAccountBinding,
     url: string,
-  ): Promise<jose.FlattenedJWS> {
+  ): Promise<FlattenedJws> {
     // Validate EAB HMAC key is valid base64url
     if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) {
       throw AccountError.invalidEabKey();
@@ -320,9 +331,11 @@ export class AcmeRequestSigner {
     const publicKeyJwk = await this.publicJwk();
     const hmacKey = jose.base64url.decode(eab.hmacKey);
 
-    return await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(publicKeyJwk)))
-      .setProtectedHeader({ alg: 'HS256', kid: eab.kid, url })
-      .sign(hmacKey);
+    return flattened(
+      await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(publicKeyJwk)))
+        .setProtectedHeader({ alg: 'HS256', kid: eab.kid, url })
+        .sign(hmacKey),
+    );
   }
 
   private async ensureNonceManager(): Promise<NonceManager> {

@@ -139,6 +139,7 @@ export {
 
 // Transport layer
 export type { AcmeHttpClientOptions } from './transport/http-client.js';
+export type { AcmeResponse, FlattenedJws } from './types/response.js';
 export { withRetry, type RetryConfig } from './transport/retry.js';
 
 // Cryptographic operations

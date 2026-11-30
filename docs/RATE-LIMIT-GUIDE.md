@@ -29,11 +29,16 @@ ACME servers say when to slow down: a `429` (or `503`) response with a `Retry-Af
 `NonceManager` fetches nonces with `withRetry` (from `transport/retry.ts`). Network errors and HTTP 408/429/5xx are retried with exponential backoff, and a `Retry-After` header is honoured. Tune it with the `retry` option:
 
 ```typescript
-import { NonceManager } from 'acme-love';
+import { NonceManager, type FetchLike } from 'acme-love';
+
+const fetchNonce: FetchLike = async (url) => {
+  const res = await fetch(url, { method: 'HEAD' });
+  return { statusCode: res.status, headers: Object.fromEntries(res.headers), body: undefined };
+};
 
 const nonceManager = new NonceManager({
   newNonceUrl,
-  fetch,
+  fetch: fetchNonce,
   retry: { maxRetries: 5, baseDelayMs: 1_000, maxDelayMs: 30_000 },
 });
 ```
