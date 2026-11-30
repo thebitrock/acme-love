@@ -18,6 +18,7 @@ import type { ParsedResponseData } from '../transport/http-client.js';
 import { withRetry } from '../transport/retry.js';
 import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 import { RATE_LIMIT_MAX_RETRIES, RATE_LIMIT_MAX_WAIT_MS } from '../constants/defaults.js';
+import { AccountError } from '../errors/acme-operation-errors.js';
 
 /**
  * Keys bound to a single ACME account session
@@ -97,7 +98,7 @@ function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): str
       case 'P-521':
         return 'ES512';
       default:
-        throw new Error(`Unsupported EC curve: ${jwk.crv}`);
+        throw AccountError.unsupportedKey(`EC curve: ${jwk.crv}`);
     }
   }
 
@@ -111,7 +112,7 @@ function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): str
     return 'RS256';
   }
 
-  throw new Error(`Unsupported key type: ${jwk.kty}`);
+  throw AccountError.unsupportedKey(`key type: ${jwk.kty}`);
 }
 
 /**
@@ -304,7 +305,7 @@ export class AcmeRequestSigner {
   ): Promise<jose.FlattenedJWS> {
     // Validate EAB HMAC key is valid base64url
     if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) {
-      throw new Error('EAB HMAC key must be a valid base64url-encoded string');
+      throw AccountError.invalidEabKey();
     }
 
     const publicKeyJwk = await this.publicJwk();
