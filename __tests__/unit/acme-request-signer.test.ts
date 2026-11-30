@@ -230,28 +230,13 @@ describe('AcmeRequestSigner', () => {
     }
   });
 
-  it('createExternalAccountBinding produces valid EAB', async () => {
-    const signer = new AcmeRequestSigner(mockClient, keys, {
-      nonceManager: mockNonceManager,
-    });
-
-    const eab = await signer.createExternalAccountBinding(
-      { kid: 'eab-kid', hmacKey: 'dGVzdC1obWFjLWtleQ' },
-      'https://acme.test/new-account',
-    );
-
-    // EAB should be a valid JWT string
-    expect(typeof eab).toBe('string');
-    expect(eab.split('.').length).toBe(3);
-  });
-
-  it('createExternalAccountBinding rejects invalid HMAC key', async () => {
+  it('createExternalAccountBindingJws rejects invalid HMAC key', async () => {
     const signer = new AcmeRequestSigner(mockClient, keys, {
       nonceManager: mockNonceManager,
     });
 
     await expect(
-      signer.createExternalAccountBinding(
+      signer.createExternalAccountBindingJws(
         { kid: 'eab-kid', hmacKey: 'invalid=key+chars/' },
         'https://acme.test/new-account',
       ),

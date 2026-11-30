@@ -316,21 +316,6 @@ export class AcmeRequestSigner {
       .sign(hmacKey);
   }
 
-  /**
-   * Create the External Account Binding as a compact JWS string.
-   *
-   * @deprecated CAs reject this form: RFC 8555 §7.3.4 requires a flattened JWS
-   * object. Use {@link createExternalAccountBindingJws}. Kept for compatibility;
-   * removed in 4.0.
-   */
-  public async createExternalAccountBinding(
-    eab: ExternalAccountBinding,
-    url: string,
-  ): Promise<string> {
-    const jws = await this.createExternalAccountBindingJws(eab, url);
-    return `${jws.protected}.${jws.payload}.${jws.signature}`;
-  }
-
   private async ensureNonceManager(): Promise<NonceManager> {
     if (!this.nonce) {
       const directory = await this.client.getDirectory();
