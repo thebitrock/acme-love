@@ -1,4 +1,15 @@
-import { ServerMaintenanceError } from '../../index.js';
+import {
+  AcmeError,
+  AuthorizationError,
+  CAAError,
+  ChallengeError,
+  ConnectionError,
+  DNSError,
+  IncorrectResponseError,
+  ServerMaintenanceError,
+  TLSError,
+  UnauthorizedError,
+} from '../../index.js';
 import chalk from 'chalk';
 
 /** Central error handler for CLI commands with ACME maintenance heuristics. */
@@ -20,4 +31,33 @@ export function handleError(error: unknown): void {
   } else {
     console.error('Unknown error:', error);
   }
+}
+
+/** Invalid or missing command-line input (exit code 2). */
+export class UsageError extends Error {}
+
+/**
+ * Process exit codes: 0 success, 1 unexpected error, 2 usage error,
+ * 3 challenge or authorization failed, 4 the CA rejected a request.
+ */
+export const EXIT = { ok: 0, error: 1, usage: 2, challenge: 3, ca: 4 } as const;
+
+/** Exit code for an error thrown by a command; see {@link EXIT}. */
+export function exitCodeFor(error: unknown): number {
+  if (error instanceof UsageError) return EXIT.usage;
+  if (
+    error instanceof ChallengeError ||
+    error instanceof AuthorizationError ||
+    // the CA's validation result for a challenge (RFC 8555 §8.2, §6.7)
+    error instanceof DNSError ||
+    error instanceof IncorrectResponseError ||
+    error instanceof ConnectionError ||
+    error instanceof TLSError ||
+    error instanceof CAAError ||
+    error instanceof UnauthorizedError
+  ) {
+    return EXIT.challenge;
+  }
+  if (error instanceof AcmeError) return EXIT.ca;
+  return EXIT.error;
 }
