@@ -2,6 +2,8 @@
 
 4.0 has breaking changes in the library and the CLI. The checklist lists each one.
 
+Node.js: 4.0 needs the same Node.js as 3.x (≥ 22.19). From 4.0 on, support for a Node.js line ends with its end of life, and raising `engines.node` past an end-of-life line ships in a minor release. 3.x gets security and critical fixes for 6 months after 4.0.0 (npm dist-tag `release-3.x`).
+
 ## Checklist
 
 - [ ] `acme-love cert --force` is gone
