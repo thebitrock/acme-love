@@ -8,6 +8,7 @@ import {
   ChallengeError,
   generateKeyPair,
   resolveAndValidateAcmeTxtAuthoritative,
+  validateHttp01ChallengeByUrl,
   type AcmeCertificateAlgorithm,
   type AccountKeys,
   type ObtainCertificateChallenge,
@@ -482,8 +483,6 @@ function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateC
       if (!proceed) throw new Error('Cancelled by user');
     },
     waitFor: async (prep) => {
-      const { validateHttp01ChallengeByUrl } =
-        await import('../../lib/challenges/http-validator.js');
       const maxAttempts = 12;
       const delayMs = CHECK_INTERVAL_MS;
       let ok = false;
