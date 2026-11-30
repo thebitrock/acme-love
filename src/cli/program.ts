@@ -1,4 +1,4 @@
-import { Command, Option } from 'commander';
+import { Command } from 'commander';
 import { getPackageInfo } from '../index.js';
 import { exitCodeFor, handleError } from './utils/errors.js';
 import { handleCertCommand } from './commands/cert.js';
@@ -101,8 +101,6 @@ export function createCli(): Command {
   }
 
   issuanceOptions(program.command('cert').description('Obtain SSL certificate using ACME protocol'))
-    // Never implemented; kept hidden so existing scripts do not break (#115).
-    .addOption(new Option('--force').hideHelp())
     .option('--json', JSON_HELP)
     .action((opts) =>
       run(opts.json, () => handleCertCommand({ ...opts, yes: opts.yes || opts.json }), true),
