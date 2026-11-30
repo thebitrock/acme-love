@@ -17,43 +17,13 @@ import { buildUserAgent } from '../utils/user-agent.js';
 /** RFC 1123 hostname pattern (labels separated by dots, no trailing dot). */
 const HOSTNAME_RE = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})*$/;
 
-/** Private/reserved IPv4 CIDR prefixes that must be blocked to prevent SSRF. */
-const PRIVATE_IPV4_PREFIXES = [
-  '127.',
-  '10.',
-  '0.',
-  '169.254.',
-  // 172.16.0.0/12
-  ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.`),
-  // 192.168.0.0/16
-  '192.168.',
-];
-
-function isPrivateOrReservedIP(host: string): boolean {
-  if (
-    host === '::1' ||
-    host === '::' ||
-    host.startsWith('fe80:') ||
-    host.startsWith('fc') ||
-    host.startsWith('fd')
-  ) {
-    return true;
-  }
-  return PRIVATE_IPV4_PREFIXES.some((prefix) => host.startsWith(prefix));
-}
-
+/**
+ * Checks the URL form only. Since 4.0 private and loopback addresses are allowed
+ * (private CAs, internal hosts); callers that pass untrusted URLs restrict them.
+ */
 function validateDomain(domain: string): void {
-  if (isIP(domain) !== 0) {
-    if (isPrivateOrReservedIP(domain)) {
-      throw new Error(`SSRF blocked: "${domain}" resolves to a private/reserved IP address`);
-    }
-    return; // public IP is allowed
-  }
-  if (!HOSTNAME_RE.test(domain)) {
+  if (isIP(domain) === 0 && !HOSTNAME_RE.test(domain)) {
     throw new Error(`Invalid domain name: "${domain}"`);
-  }
-  if (domain === 'localhost' || domain.endsWith('.localhost') || domain.endsWith('.local')) {
-    throw new Error(`SSRF blocked: "${domain}" is a loopback/local domain`);
   }
 }
 
