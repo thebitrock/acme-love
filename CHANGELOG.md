@@ -1,3 +1,9 @@
+## [3.7.0](https://github.com/thebitrock/acme-love/compare/v3.6.0...v3.7.0) (2026-11-30)
+
+### Features
+
+- **core:** IP identifiers (RFC 8738), IDN normalisation, notBefore/notAfter ([f8b2426](https://github.com/thebitrock/acme-love/commit/f8b2426c0cdffbde653509058ee3e351f0135a31)), closes [#36](https://github.com/thebitrock/acme-love/issues/36)
+
 ## [3.6.0](https://github.com/thebitrock/acme-love/compare/v3.5.0...v3.6.0) (2026-11-30)
 
 ### Features
