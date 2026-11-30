@@ -12,6 +12,7 @@
 - [ ] `AcmeRequestSigner.signedPost(url, payload, { forceJwk, signal })` takes an options object; `signer.kid` is `AccountUrl | undefined`
 - [ ] CLI: `--provider X --staging` now means X's staging (was Let's Encrypt staging); conflicting directory flags exit 2
 - [ ] CLI exit codes: unknown `--account-algo`/`--cert-algo` and "Cancelled by user" exit 2 (was 1); a failed `--deploy-hook` exits 5 (was 1)
+- [ ] CLI: `create-account-key` writes `./certificates/account-key.json` by default (was `./account-key.json`)
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -122,3 +123,7 @@ These combinations now exit with code 2 instead of picking one flag silently: `-
 | `--deploy-hook` failed after the certificate and key were written | 1   | 5   |
 
 Exit 1 now means only an unexpected error. With 5, a script knows the new certificate is in place and only the reload failed.
+
+## CLI: `create-account-key` default path
+
+In 3.x `create-account-key` wrote `./account-key.json`, but `cert`, `renew`, `revoke` and `account` read `./certificates/account-key.json`, so `cert` did not find the new key and created another one. In 4.0 the default is `./certificates/account-key.json`. Scripts that pass `-o` are not affected. If you have a key at `./account-key.json`, move it or pass `--account-key ./account-key.json`.
