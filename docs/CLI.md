@@ -160,7 +160,26 @@ acme-love cert --yes --production -e admin@example.com \
   -d example.com,www.example.com --challenge http-01 --http-webroot /var/www/html
 ```
 
-### 4. Interactive Mode
+### 4. Renew, Revoke, Status
+
+```bash
+# Renew when due: the CA's ARI window (RFC 9773) decides; without ARI,
+# renew when fewer than --days-before days are left (default 30).
+acme-love renew --cert ./certificates/example.com.crt --production --yes \
+  -e admin@example.com --challenge dns-01 --dns-hook ./dns-add.sh
+
+# Revoke with the account that issued the certificate
+acme-love revoke --cert ./certificates/example.com.crt --production --reason keyCompromise
+
+# Names and expiry; add a directory flag to see the CA's renewal window
+acme-love status --cert ./certificates/example.com.crt --production
+```
+
+- **`renew`** takes the same options as `cert`. By default it renews all the names of the existing certificate; pass `-d` to change them. When the CA supports ARI, the new order has `replaces` set, and Let's Encrypt does not count such renewals against several rate limits. When renewal is not due yet, `renew` prints the reason and exits with code 0, so you can run it daily from cron.
+- **`revoke`** reads the account key from `--account-key` (default: `<output>/account-key.json`). That key must be the account that issued the certificate. `--reason` accepts `0`–`5` or a name: `unspecified`, `keyCompromise`, `caCompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation`.
+- **`status`** works offline. With `--staging`, `--production` or `--directory`, it also shows the CA's renewal window and whether renewal is due.
+
+### 5. Interactive Mode
 
 ```bash
 acme-love interactive

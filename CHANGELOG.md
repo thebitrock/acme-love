@@ -1,3 +1,9 @@
+## [3.5.0](https://github.com/thebitrock/acme-love/compare/v3.4.0...v3.5.0) (2026-11-30)
+
+### Features
+
+- **cli:** renew, revoke and status commands ([25e97b8](https://github.com/thebitrock/acme-love/commit/25e97b8d8ff740309cf66c5a2056f7ef1c4c87dc)), closes [#112](https://github.com/thebitrock/acme-love/issues/112)
+
 ## [3.4.0](https://github.com/thebitrock/acme-love/compare/v3.3.0...v3.4.0) (2026-11-30)
 
 ### Features
