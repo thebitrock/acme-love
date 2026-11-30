@@ -1,11 +1,14 @@
 # Migrating from 3.x to 4.0
 
-4.0 changes some protocol types and one CLI option.
+4.0 has breaking changes in the library and the CLI. The checklist lists each one.
 
 ## Checklist
 
 - [ ] `acme-love cert --force` is gone
 - [ ] `AcmeChallenge.token`, `AcmeDirectory.revokeCert` and `keyChange` are optional; `account.kid = ...` takes an `AccountUrl`
+- [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
+- [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
+- [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
 
 ## `cert --force`
 
@@ -17,6 +20,31 @@
 - `AcmeDirectory.revokeCert` and `keyChange` are optional (RFC 8555 §7.1.1 does not require them). `rolloverKey()`, `revokeCertificate()` and `revokeCertificateWithKey()` throw `AccountError` when the CA's directory lacks the URL, instead of failing with `Invalid URL: undefined`.
 - The `AcmeAccount.kid` setter takes an `AccountUrl`. Brand a stored string with `asAccountUrl()`:
 
-```ts
+````ts
 account.kid = asAccountUrl(savedKid);
-```
+
+## Removed exports
+
+| Removed                                            | Replacement                                                                                                                                          |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AcmeRequestSigner.createExternalAccountBinding()` | `createExternalAccountBindingJws()`; CAs reject the compact string (RFC 8555 §7.3.4). Usually pass `externalAccountBinding` to `register()` instead. |
+| `AcmeAccountKeyPair` (type)                        | `AcmeCryptoKeyPair`; the old type was used nowhere.                                                                                                  |
+| `sleep`                                            | `setTimeout` from `node:timers/promises`.                                                                                                            |
+| `calculateRetryDelay`, `getRetryAfterMs`           | None; internal to `withRetry`. Use `withRetry` with a `RetryConfig`.                                                                                 |
+| `safeReadBody`                                     | None; internal. Read the response body yourself.                                                                                                     |
+
+## HTTP-01 pre-check: private and loopback hosts
+
+`validateHttp01Challenge()` and `validateHttp01ChallengeByUrl()` refused literal private and loopback IPs (`10.x`, `127.x`, `::1`, ...) and the names `localhost`, `*.localhost` and `*.local` with an `SSRF blocked` reason. The block never checked the resolved address, so it did not protect against SSRF, and it stopped pre-checks against private CAs and internal hosts. 4.0 removes it: those URLs are fetched like any other. The URL form is still checked (`http:` or `https:`, a valid host name or IP), and each redirect hop is checked the same way.
+
+If your code passes URLs from an untrusted source to these functions, restrict the hosts before the call.
+
+## Nonce prefetch is off by default
+
+In 3.x, `prefetchLowWater` defaulted to 5 and `prefetchHighWater` to 10, so the first `get()` on a new `NonceManager` made 6 `newNonce` requests. Every account and every `revokeCertificateWithKey()` call paid for this. In 4.0, `prefetchLowWater` defaults to 0: one request per missing nonce, and nonces from `Replay-Nonce` headers are still reused. To keep the 3.x behaviour, pass the old values:
+
+```ts
+const account = new AcmeAccount(client, keys, {
+  nonce: { prefetchLowWater: 5, prefetchHighWater: 10 },
+});
+````

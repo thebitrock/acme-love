@@ -20,19 +20,6 @@ import { asBase64Url, asPem, type Base64UrlString, type PemString } from '../typ
 import { toAcmeIdentifier } from '../utils/identifiers.js';
 import { webcrypto } from 'crypto';
 
-/**
- * ACME Account Cryptographic Keys (RFC 8555)
- * Interface for account private/public key management
- */
-export interface AcmeAccountKeyPair {
-  /** Account private key for signing */
-  privateKey: webcrypto.CryptoKey | Uint8Array;
-  /** Account public key for verification */
-  publicKey: webcrypto.CryptoKey | Uint8Array;
-  /** Optional key ID from ACME server */
-  keyId?: string;
-}
-
 // Node's built-in WebCrypto (always present on Node 22+)
 const provider = webcrypto;
 
