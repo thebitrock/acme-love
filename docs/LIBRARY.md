@@ -107,13 +107,13 @@ ACME Love supports multiple cryptographic algorithms for both account keys and c
 
 ```ts
 // P-256 (recommended for most cases)
-const p256Algo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const p256Algo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const;
 
 // P-384 for enhanced security
-const p384Algo = { kind: 'ec', namedCurve: 'P-384', hash: 'SHA-384' };
+const p384Algo = { kind: 'ec', namedCurve: 'P-384', hash: 'SHA-384' } as const;
 
 // P-521 for maximum security
-const p521Algo = { kind: 'ec', namedCurve: 'P-521', hash: 'SHA-512' };
+const p521Algo = { kind: 'ec', namedCurve: 'P-521', hash: 'SHA-512' } as const;
 ```
 
 ### RSA (Rivest-Shamir-Adleman)
@@ -124,13 +124,13 @@ const p521Algo = { kind: 'ec', namedCurve: 'P-521', hash: 'SHA-512' };
 
 ```ts
 // RSA 2048-bit (minimum)
-const rsa2048Algo = { kind: 'rsa', modulusLength: 2048, hash: 'SHA-256' };
+const rsa2048Algo = { kind: 'rsa', modulusLength: 2048, hash: 'SHA-256' } as const;
 
 // RSA 3072-bit (enhanced security)
-const rsa3072Algo = { kind: 'rsa', modulusLength: 3072, hash: 'SHA-256' };
+const rsa3072Algo = { kind: 'rsa', modulusLength: 3072, hash: 'SHA-256' } as const;
 
 // RSA 4096-bit (maximum security)
-const rsa4096Algo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-384' };
+const rsa4096Algo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-384' } as const;
 ```
 
 ### Algorithm Selection Guidelines
@@ -159,16 +159,16 @@ const algo: AcmeCertificateAlgorithm = ecAlgo; // Union type
 import { generateKeyPair, createAcmeCsr } from 'acme-love';
 
 // Use P-256 for account keys (fast ACME protocol operations)
-const accountAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const accountAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const;
 const accountKeys = await generateKeyPair(accountAlgo);
 
 // Use P-384 for certificate keys (enhanced security in final certificate)
-const certAlgo = { kind: 'ec', namedCurve: 'P-384', hash: 'SHA-384' };
+const certAlgo = { kind: 'ec', namedCurve: 'P-384', hash: 'SHA-384' } as const;
 const { derBase64Url, keys: certKeys } = await createAcmeCsr(['acme-love.com'], certAlgo);
 
 // Or mix ECDSA and RSA
-const accountAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' }; // Fast ECDSA for account
-const certAlgo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-256' }; // RSA for certificate compatibility
+const accountAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const; // Fast ECDSA for account
+const certAlgo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-256' } as const; // RSA for certificate compatibility
 ```
 
 <a id="working-with-existing-accounts"></a>
@@ -712,14 +712,14 @@ const ready = await acct.solveHttp01(order, {
 import { generateKeyPair, createAcmeCsr } from 'acme-love';
 
 // High-security setup: P-521 for account, RSA-4096 for certificate
-const accountAlgo = { kind: 'ec', namedCurve: 'P-521', hash: 'SHA-512' };
-const certAlgo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-384' };
+const accountAlgo = { kind: 'ec', namedCurve: 'P-521', hash: 'SHA-512' } as const;
+const certAlgo = { kind: 'rsa', modulusLength: 4096, hash: 'SHA-384' } as const;
 
 const accountKeys = await generateKeyPair(accountAlgo);
 const { derBase64Url, keys: certKeys } = await createAcmeCsr(['acme-love.com'], certAlgo);
 
 // Performance-optimized setup: P-256 for both
-const fastAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const fastAlgo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const;
 const accountKeys = await generateKeyPair(fastAlgo);
 const { derBase64Url } = await createAcmeCsr(['acme-love.com'], fastAlgo);
 ```
@@ -829,7 +829,7 @@ const client = new AcmeClient(provider.letsencrypt.production, {
 | ------------------- | ------- | -------------------------------------------------- |
 | `maxPool`           | 32      | Maximum cached nonces per namespace                |
 | `prefetchLowWater`  | 0       | Start prefetch when pool below this (0 = disabled) |
-| `prefetchHighWater` | 0       | Target fill level for prefetch                     |
+| `prefetchHighWater` | 10      | Target fill level for prefetch                     |
 | `maxAgeMs`          | 300000  | Discard nonces older than 5 minutes                |
 
 For performance scenarios, per-account overrides, and advanced configuration see [docs/NONCE-MANAGER.md](./NONCE-MANAGER.md).
@@ -872,7 +872,7 @@ const result = await resolveAndValidateAcmeTxtAuthoritative(
 if (result.ok) {
   console.log(' DNS challenge validated');
 } else {
-  console.log(' DNS validation failed:', result.error);
+  console.log(' DNS validation failed:', result.reasons);
 }
 
 // Standard DNS validation with fallback to public resolvers

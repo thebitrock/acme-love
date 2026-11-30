@@ -1,4 +1,4 @@
-import type { ParsedResponseData } from '../transport/http-client.js';
+import type { AcmeResponse } from '../types/response.js';
 
 /**
  * Target URLs of the `Link` header entries with relation `rel`, resolved
@@ -7,11 +7,7 @@ import type { ParsedResponseData } from '../transport/http-client.js';
  *
  * @see https://datatracker.ietf.org/doc/html/rfc8288#section-3
  */
-export function linkUrls(
-  headers: ParsedResponseData['headers'],
-  rel: string,
-  base: string,
-): string[] {
+export function linkUrls(headers: AcmeResponse['headers'], rel: string, base: string): string[] {
   const raw = headers.link;
   const values = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
   const urls: string[] = [];

@@ -7,7 +7,7 @@
 import { BadNonceError } from '../errors/acme-server-errors.js';
 import { NonceError } from '../errors/acme-operation-errors.js';
 import { createErrorFromProblem } from '../errors/factory.js';
-import type { ParsedResponseData } from '../transport/http-client.js';
+import type { AcmeResponse } from '../types/response.js';
 import { safeReadBody } from '../utils/index.js';
 import {
   NONCE_MAX_AGE_MS,
@@ -26,7 +26,7 @@ function isValidNonce(nonce: string): nonce is Nonce {
 }
 
 /** Whether a response is a badNonce problem (RFC 8555 §6.5) */
-async function isBadNonceResponse(res: ParsedResponseData): Promise<boolean> {
+async function isBadNonceResponse(res: AcmeResponse): Promise<boolean> {
   if (res.statusCode < 400) {
     return false;
   }
@@ -39,10 +39,10 @@ async function isBadNonceResponse(res: ParsedResponseData): Promise<boolean> {
 }
 
 /**
- * Minimal fetch-like function signature returning a ParsedResponseData
+ * Minimal fetch-like function signature returning a AcmeResponse
  * (your implementation can wrap undici / node fetch / custom HTTP client).
  */
-export type FetchLike = (url: string) => Promise<ParsedResponseData>;
+export type FetchLike = (url: string) => Promise<AcmeResponse>;
 
 /**
  * Configuration options for the ACME nonce manager
@@ -447,9 +447,9 @@ export class NonceManager {
    */
   public async withNonceRetry(
     namespace: string,
-    fn: (nonce: Nonce) => Promise<ParsedResponseData>,
+    fn: (nonce: Nonce) => Promise<AcmeResponse>,
     maxAttempts = 3,
-  ): Promise<ParsedResponseData> {
+  ): Promise<AcmeResponse> {
     for (let attempt = 1; ; attempt++) {
       const nonce = await this.get(namespace);
       const res = await fn(nonce);
@@ -473,7 +473,7 @@ export class NonceManager {
   /**
    * Extract and store nonce from response headers
    */
-  private putFromResponse(namespace: string, res: ParsedResponseData): void {
+  private putFromResponse(namespace: string, res: AcmeResponse): void {
     try {
       const raw = res.headers['replay-nonce'] || res.headers['Replay-Nonce'];
       if (!raw) return;

@@ -15,6 +15,7 @@ Node.js: 4.0 needs the same Node.js as 3.x (≥ 22.19). From 4.0 on, support for
 - [ ] CLI: `--provider X --staging` now means X's staging (was Let's Encrypt staging); conflicting directory flags exit 2
 - [ ] CLI exit codes: unknown `--account-algo`/`--cert-algo` and "Cancelled by user" exit 2 (was 1); a failed `--deploy-hook` exits 5 (was 1)
 - [ ] CLI: `create-account-key` writes `./certificates/account-key.json` by default (was `./account-key.json`)
+- [ ] `signedPost()`, `FetchLike` and `withNonceRetry()` use the new `AcmeResponse` type; JWS builders return `FlattenedJws`
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -29,8 +30,9 @@ Node.js: 4.0 needs the same Node.js as 3.x (≥ 22.19). From 4.0 on, support for
 - `AcmeDirectory.revokeCert` and `keyChange` are optional (RFC 8555 §7.1.1 does not require them). `rolloverKey()`, `revokeCertificate()` and `revokeCertificateWithKey()` throw `AccountError` when the CA's directory lacks the URL, instead of failing with `Invalid URL: undefined`.
 - The `AcmeAccount.kid` setter takes an `AccountUrl`. Brand a stored string with `asAccountUrl()`:
 
-````ts
+```ts
 account.kid = asAccountUrl(savedKid);
+```
 
 ## Removed exports
 
@@ -56,7 +58,7 @@ In 3.x, `prefetchLowWater` defaulted to 5 and `prefetchHighWater` to 10, so the 
 const account = new AcmeAccount(client, keys, {
   nonce: { prefetchLowWater: 5, prefetchHighWater: 10 },
 });
-````
+```
 
 ## Internal classes are no longer public
 
@@ -129,3 +131,17 @@ Exit 1 now means only an unexpected error. With 5, a script knows the new certif
 ## CLI: `create-account-key` default path
 
 In 3.x `create-account-key` wrote `./account-key.json`, but `cert`, `renew`, `revoke` and `account` read `./certificates/account-key.json`, so `cert` did not find the new key and created another one. In 4.0 the default is `./certificates/account-key.json`. Scripts that pass `-o` are not affected. If you have a key at `./account-key.json`, move it or pass `--account-key ./account-key.json`.
+
+## Own response and JWS types
+
+`AcmeRequestSigner.signedPost()`, `NonceManager.withNonceRetry()` and the `FetchLike` function of `NonceManager` used undici's response type. In 4.0 they use `AcmeResponse`:
+
+```ts
+interface AcmeResponse {
+  statusCode: number;
+  headers: Record<string, string | string[] | undefined>;
+  body: unknown;
+}
+```
+
+A custom `fetch` for `NonceManager` returns only these three fields; undici's `trailers`, `opaque` and `context` are no longer required. `createKeyChangeJws()` and `createExternalAccountBindingJws()` return `FlattenedJws` (`{ protected, payload, signature }`) instead of jose's `FlattenedJWS`. Both types are exported.
