@@ -1,8 +1,9 @@
 import { readFileSync } from 'fs';
-import { join } from 'path';
+import { extname, join } from 'path';
 import {
   AcmeAccount,
   AcmeClient,
+  AlreadyReplacedError,
   REVOCATION_REASON,
   certificateId,
   inspectCertificate,
@@ -21,11 +22,11 @@ import { handleCertCommand, type CertCommandOptions, type CertResult } from './c
 
 const DAY_MS = 86_400_000;
 
-/** DNS names, expiry and remaining days of the first certificate in a PEM file. */
+/** Names (DNS, then IP), expiry and remaining days of the first certificate in a PEM file. */
 export function certificateInfo(pem: string, now: Date = new Date()) {
-  const { dnsNames, notAfter, issuer } = inspectCertificate(pem);
+  const { dnsNames, ipAddresses, notAfter, issuer } = inspectCertificate(pem);
   return {
-    names: dnsNames,
+    names: [...dnsNames, ...ipAddresses],
     issuer,
     notAfter,
     daysLeft: Math.floor((notAfter.getTime() - now.getTime()) / DAY_MS),
@@ -107,6 +108,12 @@ export async function handleStatusCommand(
   return result;
 }
 
+/** `site.crt` → `site.key`, `site.pem` → `site.key`, `site` → `site.key`. */
+export function siblingKeyPath(certPath: string): string {
+  const ext = extname(certPath);
+  return `${ext ? certPath.slice(0, -ext.length) : certPath}.key`;
+}
+
 /** `renew --cert <file>`: re-issue for the same names when renewal is due. */
 export async function handleRenewCommand(
   opts: CertCommandOptions & { cert: string; daysBefore?: number },
@@ -120,11 +127,27 @@ export async function handleRenewCommand(
     return { renewed: false, reason: decision.reason };
   }
   console.log(`${symbols.info} Renewing: ${decision.reason}`);
-  const result = await handleCertCommand({
+  // Write over the file being renewed (and its sibling .key), not <output>/<first-name>.crt:
+  // otherwise --cert stays stale and the next run re-sends the same `replaces`.
+  const certOpts: CertCommandOptions = {
     ...opts,
+    certFile: opts.certFile ?? opts.cert,
+    keyFile: opts.keyFile ?? siblingKeyPath(opts.cert),
     domain: opts.domain ?? names,
-    ...(decision.replaces !== undefined && { replaces: decision.replaces }),
-  });
+  };
+  let result: CertResult;
+  try {
+    result = await handleCertCommand({
+      ...certOpts,
+      ...(decision.replaces !== undefined && { replaces: decision.replaces }),
+    });
+  } catch (error) {
+    // RFC 9773 §5: this certificate was already replaced (a manual re-issue, a lost
+    // write). The ARI hint is only an optimisation: order again without it.
+    if (!(error instanceof AlreadyReplacedError)) throw error;
+    console.log(`${symbols.warn} Already replaced at the CA; ordering without "replaces"`);
+    result = await handleCertCommand(certOpts);
+  }
   return { renewed: true, reason: decision.reason, result };
 }
 
@@ -167,10 +190,12 @@ export async function handleRevokeCommand(
   }
   const accountKeyPath =
     opts.accountKey || join(opts.output || './certificates', 'account-key.json');
-  const { keys, kid } = await loadAccountKey(accountKeyPath);
-  if (!kid) throw new Error(`Account key ${accountKeyPath} has no registered account (kid)`);
-  const client = new AcmeClient(await resolveDirectoryUrl(opts));
-  await new AcmeAccount(client, keys, { kid }).revokeCertificate(pem, reason);
+  const directoryUrl = await resolveDirectoryUrl(opts);
+  const { keys, kid } = await loadAccountKey(accountKeyPath, directoryUrl);
+  const account = new AcmeAccount(new AcmeClient(directoryUrl), keys, kid ? { kid } : {});
+  // No account URL for this CA in the file: ask the CA (RFC 8555 §7.3.1 onlyReturnExisting).
+  if (!kid) await account.findAccount();
+  await account.revokeCertificate(pem, reason);
   console.log(`${symbols.success} Certificate revoked`);
   return { revoked: true };
 }

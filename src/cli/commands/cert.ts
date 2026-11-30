@@ -198,7 +198,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
 
   if (existsSync(accountKeyPath)) {
     console.log(symbols.info + ' Using existing account key');
-    ({ keys: accountKeys, kid } = await loadAccountKey(accountKeyPath));
+    ({ keys: accountKeys, kid } = await loadAccountKey(accountKeyPath, directoryUrl));
   } else {
     console.log(symbols.info + ' Creating new ACME account...');
     const keyPair = await generateKeyPair(accountKeyAlgorithm(accountAlgo));
@@ -231,7 +231,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
     });
     kid = registered.accountUrl;
     // Persist right away so a failed issuance does not lose the account.
-    saveAccountKid(accountKeyPath, kid);
+    saveAccountKid(accountKeyPath, kid, directoryUrl);
     console.log(symbols.success + ' Account registered');
   } else {
     console.log(symbols.success + ' Account ready');
