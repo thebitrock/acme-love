@@ -184,17 +184,35 @@ acme-love status --cert ./certificates/example.com.crt --production
 - **`revoke`** reads the account key from `--account-key` (default: `<output>/account-key.json`). That key must be the account that issued the certificate. `--reason` accepts `0`–`5` or a name: `unspecified`, `keyCompromise`, `caCompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation`.
 - **`status`** shows the names, the issuer and the expiry date. It works offline. With `--staging`, `--production` or `--directory`, it also shows the CA's renewal window and whether renewal is due.
 
+### Account
+
+```bash
+acme-love account show --production                  # account URL, status, contacts
+acme-love account update --production -e ops@example.com
+acme-love account update --production --clear-contact
+acme-love account rollover --production --algo ec-p384
+acme-love account deactivate --production --yes      # permanent
+```
+
+All four subcommands read the account key from `--account-key` (default `<output>/account-key.json`) and accept `--json`.
+
+- **Missing account URL.** If the key file has no account URL, it is recovered from the key and saved into the file. If no account uses the key, the command exits with code 4.
+- **`rollover`** writes the new key to `<file>.next` before it sends the key change. When the CA confirms the change, `<file>.next` replaces the key file. If the CA refuses, the old file stays and `<file>.next` is deleted.
+- **`deactivate`** asks for confirmation unless you pass `--yes`.
+
+If the account key is lost, revoke with the certificate key instead: `acme-love revoke --cert site.crt --key-file site.key --production`.
+
 ### Scripting: JSON Output and Exit Codes
 
 `cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
 
-| Exit code | Meaning                                                          |
-| --------- | ---------------------------------------------------------------- |
-| `0`       | Success, including `renew` when renewal is not due yet           |
-| `1`       | Unexpected error                                                 |
-| `2`       | Invalid or missing command-line input                            |
-| `3`       | A challenge or authorization failed (DNS, HTTP, CAA, TLS checks) |
-| `4`       | The CA rejected a request (rate limit, bad CSR, account error)   |
+| Exit code | Meaning                                                                                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | Success, including `renew` when renewal is not due yet                                                                                                     |
+| `1`       | Unexpected error                                                                                                                                           |
+| `2`       | Invalid or missing command-line input                                                                                                                      |
+| `3`       | A challenge or authorization failed (DNS, HTTP, CAA, TLS checks). Only `cert` and `renew` use this code; for other commands these CA errors exit with `4`. |
+| `4`       | The CA rejected a request (rate limit, bad CSR, account error)                                                                                             |
 
 ```bash
 acme-love status --cert ./certificates/example.com.crt --provider letsencrypt --json | jq .renewal.due

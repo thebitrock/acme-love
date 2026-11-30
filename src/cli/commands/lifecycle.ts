@@ -10,7 +10,7 @@ import {
   type AcmeRenewalInfo,
 } from '../../index.js';
 import { heading, kv, symbols } from '../logger.js';
-import { loadAccountKey } from '../utils/account-key.js';
+import { importKeyPairPem, loadAccountKey } from '../utils/account-key.js';
 import {
   hasDirectoryFlag,
   resolveDirectoryUrl,
@@ -147,10 +147,24 @@ export function parseRevocationReason(value: string | undefined): number | undef
 
 /** `revoke --cert <file> [--reason]`: revoke with the account that issued it. */
 export async function handleRevokeCommand(
-  opts: DirectoryFlags & { cert: string; reason?: string; accountKey?: string; output?: string },
+  opts: DirectoryFlags & {
+    cert: string;
+    reason?: string;
+    accountKey?: string;
+    output?: string;
+    keyFile?: string;
+  },
 ): Promise<{ revoked: true }> {
   const pem = readFileSync(opts.cert, 'utf8');
   const reason = parseRevocationReason(opts.reason);
+  if (opts.keyFile) {
+    // RFC 8555 §7.6: signed with the certificate key, for when the account key is lost
+    const certKeys = await importKeyPairPem(readFileSync(opts.keyFile, 'utf8'));
+    const client = new AcmeClient(await resolveDirectoryUrl(opts));
+    await new AcmeAccount(client, certKeys).revokeCertificateWithKey(pem, certKeys, reason);
+    console.log(`${symbols.success} Certificate revoked with its own key`);
+    return { revoked: true };
+  }
   const accountKeyPath =
     opts.accountKey || join(opts.output || './certificates', 'account-key.json');
   const { keys, kid } = await loadAccountKey(accountKeyPath);
