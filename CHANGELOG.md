@@ -1,3 +1,15 @@
+## [3.17.0](https://github.com/thebitrock/acme-love/compare/v3.16.0...v3.17.0) (2026-11-30)
+
+### Features
+
+- **cli:** --dns-timeout and --no-precheck for the local challenge check ([f53a33d](https://github.com/thebitrock/acme-love/commit/f53a33da0480dbaae159591a30af9a4fc1bba75b)), closes [#132](https://github.com/thebitrock/acme-love/issues/132)
+
+## [3.16.0](https://github.com/thebitrock/acme-love/compare/v3.15.0...v3.16.0) (2026-11-30)
+
+### Features
+
+- **cli:** --deploy-hook runs only when a new certificate was written ([4b5e88e](https://github.com/thebitrock/acme-love/commit/4b5e88edc0554f88cbc181cda20094bca33996f3)), closes [#141](https://github.com/thebitrock/acme-love/issues/141)
+
 ## [3.15.0](https://github.com/thebitrock/acme-love/compare/v3.14.0...v3.15.0) (2026-11-30)
 
 ### Features
