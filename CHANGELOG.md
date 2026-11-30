@@ -1,3 +1,9 @@
+## [3.12.1](https://github.com/thebitrock/acme-love/compare/v3.12.0...v3.12.1) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** renew writes back to --cert and keeps IP names ([aeee26b](https://github.com/thebitrock/acme-love/commit/aeee26b0c58ada76d9a12ece60b64a058c36104a)), closes [#127](https://github.com/thebitrock/acme-love/issues/127)
+
 ## [3.12.0](https://github.com/thebitrock/acme-love/compare/v3.11.0...v3.12.0) (2026-11-30)
 
 ### Features
