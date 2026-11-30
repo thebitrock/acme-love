@@ -1,3 +1,9 @@
+## [3.11.0](https://github.com/thebitrock/acme-love/compare/v3.10.0...v3.11.0) (2026-11-30)
+
+### Features
+
+- **cli:** account show / update / rollover / deactivate, revoke --key-file ([13aa6c4](https://github.com/thebitrock/acme-love/commit/13aa6c4bfd4aac377033c788287b7c002631915e)), closes [#119](https://github.com/thebitrock/acme-love/issues/119)
+
 ## [3.10.0](https://github.com/thebitrock/acme-love/compare/v3.9.0...v3.10.0) (2026-11-30)
 
 ### Features
