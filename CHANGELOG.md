@@ -1,3 +1,9 @@
+## [3.12.2](https://github.com/thebitrock/acme-love/compare/v3.12.1...v3.12.2) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** keep one account URL per CA in the account key file ([293c4c6](https://github.com/thebitrock/acme-love/commit/293c4c63556ba0e593b694b6d35d89c4bd4b949e)), closes [#128](https://github.com/thebitrock/acme-love/issues/128)
+
 ## [3.12.1](https://github.com/thebitrock/acme-love/compare/v3.12.0...v3.12.1) (2026-11-30)
 
 ### Bug Fixes
