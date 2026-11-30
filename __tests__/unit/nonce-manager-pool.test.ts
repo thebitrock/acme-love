@@ -386,3 +386,22 @@ describe('NonceManager', () => {
     expect(result.statusCode).toBe(200);
   });
 });
+
+describe('refill with many waiters (#136)', () => {
+  test('40 concurrent get() on an empty pool all resolve', async () => {
+    let n = 0;
+    const nm = new NonceManager({
+      newNonceUrl: 'https://acme.test/new-nonce',
+      fetch: async () =>
+        createMockResponse({ statusCode: 200, headers: { 'replay-nonce': `n${n++}` } }),
+      prefetchLowWater: 0,
+      prefetchHighWater: 0,
+    });
+    const settled = await Promise.race([
+      Promise.all(Array.from({ length: 40 }, () => nm.get('ns'))),
+      new Promise<'stuck'>((r) => setTimeout(() => r('stuck'), 2000).unref()),
+    ]);
+    expect(settled).not.toBe('stuck');
+    expect(new Set(settled as string[]).size).toBe(40);
+  });
+});

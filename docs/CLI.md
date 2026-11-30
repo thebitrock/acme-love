@@ -196,7 +196,8 @@ acme-love account deactivate --production --yes      # permanent
 
 All four subcommands read the account key from `--account-key` (default `<output>/account-key.json`) and accept `--json`.
 
-- **Missing account URL.** If the key file has no account URL, it is recovered from the key and saved into the file. If no account uses the key, the command exits with code 4.
+- **One key, several CAs.** The key file stores the account URL for each directory it was used with, so the same `account-key.json` works with `--staging` and `--production`. `cert` and `renew` register an account at a CA the file has no URL for; the other commands and `revoke` look it up there.
+- **Missing account URL.** If the key file has no account URL for this CA, it is recovered from the key and saved into the file. If no account uses the key, the command exits with code 4.
 - **`rollover`** writes the new key to `<file>.next` before it sends the key change. When the CA confirms the change, `<file>.next` replaces the key file. If the CA refuses, the old file stays and `<file>.next` is deleted.
 - **`deactivate`** asks for confirmation unless you pass `--yes`.
 

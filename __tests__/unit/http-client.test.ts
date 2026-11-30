@@ -215,3 +215,20 @@ describe('AcmeClient directory', () => {
     await expect(acme.getDirectory()).resolves.toEqual(directory);
   });
 });
+
+describe('JSON bodies that do not parse (#135)', () => {
+  const PROBLEM_CT = { 'content-type': 'application/problem+json' };
+  it('keeps the raw text of a broken JSON body', async () => {
+    pool.intercept({ path: '/x', method: 'GET' }).reply(500, '<html>bad gateway</html>', {
+      headers: PROBLEM_CT,
+    });
+    const res = await client().get(`${ORIGIN}/x`);
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toBe('<html>bad gateway</html>');
+  });
+
+  it('an empty JSON body is undefined', async () => {
+    pool.intercept({ path: '/x', method: 'GET' }).reply(500, '', { headers: PROBLEM_CT });
+    expect((await client().get(`${ORIGIN}/x`)).body).toBeUndefined();
+  });
+});
