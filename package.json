@@ -54,7 +54,7 @@
     "seo:check": "node scripts/check-seo.mjs",
     "toc": "node scripts/generate-toc.mjs",
     "toc:check": "node scripts/generate-toc.mjs --check",
-    "links:check": "node scripts/check-links.mjs",
+    "links:check": "node scripts/check-links.mjs && node scripts/check-doc-imports.mjs",
     "pack:dry": "npm run clean && npm run build:prod && npm pack --dry-run",
     "cli": "tsx src/cli.ts"
   },
