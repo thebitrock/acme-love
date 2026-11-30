@@ -1,3 +1,9 @@
+## [3.6.0](https://github.com/thebitrock/acme-love/compare/v3.5.0...v3.6.0) (2026-11-30)
+
+### Features
+
+- **cli:** --provider/--env presets, --json output, exit codes, --cert-file/--key-file ([a1d02e2](https://github.com/thebitrock/acme-love/commit/a1d02e26d025a3f4282cd28ec413dafc6bc8ccbf)), closes [#113](https://github.com/thebitrock/acme-love/issues/113)
+
 ## [3.5.0](https://github.com/thebitrock/acme-love/compare/v3.4.0...v3.5.0) (2026-11-30)
 
 ### Features
