@@ -8,7 +8,8 @@
 // Nonce Manager defaults
 export const NONCE_MAX_AGE_MS = 120_000; // 2 minutes
 export const NONCE_MAX_POOL_SIZE = 32;
-export const NONCE_PREFETCH_LOW_WATER = 5;
+/** 0: no prefetch; one newNonce request per missing nonce (4.0, #151) */
+export const NONCE_PREFETCH_LOW_WATER = 0;
 export const NONCE_PREFETCH_HIGH_WATER = 10;
 export const NONCE_WAITER_TIMEOUT_MS = 30_000; // 30 seconds
 
