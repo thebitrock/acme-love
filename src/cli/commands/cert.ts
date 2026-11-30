@@ -51,6 +51,8 @@ export interface CertCommandOptions {
   cleanupHook?: string;
   /** Non-interactive: never prompt; missing required values are an error */
   yes?: boolean;
+  /** ARI identifier of the certificate being renewed (set by `renew`) */
+  replaces?: string;
 }
 
 /** Hook settings that replace the manual challenge prompts. */
@@ -135,6 +137,9 @@ export async function handleCertCommand(options: CertCommandOptions) {
     console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
   }
 
+  if (options.yes && !options.staging && !options.production && !options.directory) {
+    throw new Error('--staging, --production or --directory is required with --yes');
+  }
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
@@ -223,6 +228,7 @@ export async function handleCertCommand(options: CertCommandOptions) {
       challenge: challengeFor(challengeType as string, spin, options),
       key: certAlgo,
       ...(profile && { profile }),
+      ...(options.replaces !== undefined && { replaces: options.replaces }),
     }));
   } catch (e) {
     spin.fail('Certificate issuance failed');

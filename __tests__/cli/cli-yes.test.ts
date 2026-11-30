@@ -29,3 +29,9 @@ describe('cert --yes (#41)', () => {
     ).rejects.toThrow(/Invalid domain name/);
   });
 });
+
+test('cert --yes needs a directory flag instead of prompting for one', async () => {
+  await expect(
+    handleCertCommand({ yes: true, domain: ['a.test'], email: 'a@b.test' }),
+  ).rejects.toThrow('--staging, --production or --directory is required with --yes');
+});
