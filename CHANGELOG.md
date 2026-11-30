@@ -1,3 +1,9 @@
+## [3.12.11](https://github.com/thebitrock/acme-love/compare/v3.12.10...v3.12.11) (2026-11-30)
+
+### Bug Fixes
+
+- **challenges:** DNS-01 pre-check follows a CNAME-delegated _acme-challenge ([9222c21](https://github.com/thebitrock/acme-love/commit/9222c21a0e708872f348c1dfed92753882eeaec2)), closes [#131](https://github.com/thebitrock/acme-love/issues/131)
+
 ## [3.12.10](https://github.com/thebitrock/acme-love/compare/v3.12.9...v3.12.10) (2026-11-30)
 
 ### Bug Fixes
