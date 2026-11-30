@@ -440,7 +440,7 @@ acme-love renew --cert /etc/ssl/acme/example.com.crt --production --yes \
 systemctl reload nginx
 ```
 
-With `--json`, `renewed` in the output tells whether a new certificate was written.
+With `--json`, `renewed` in the output tells whether a new certificate was written. [RECIPES.md](RECIPES.md) has a systemd timer, a loop over several certificates and worked DNS hooks.
 
 ### CI/CD Integration
 
