@@ -1,3 +1,4 @@
+import { asAccountUrl } from '../../src/lib/types/branded.js';
 import { describe, it, expect, jest } from '@jest/globals';
 import * as jose from 'jose';
 import type { webcrypto } from 'crypto';
@@ -11,7 +12,7 @@ import type { AcmeClient } from '../../src/lib/core/acme-client.js';
 
 type AnyFn = (...args: any[]) => any;
 const CA = 'https://ca.test';
-const ACCT = `${CA}/acct/1`;
+const ACCT = asAccountUrl(`${CA}/acct/1`);
 const DIR = {
   newNonce: `${CA}/nonce`,
   newAccount: `${CA}/new-acct`,

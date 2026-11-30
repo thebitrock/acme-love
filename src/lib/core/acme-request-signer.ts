@@ -12,7 +12,7 @@ import * as jose from 'jose';
 
 import type { webcrypto } from 'crypto';
 import type { AcmeClient } from './acme-client.js';
-import { NonceManager, type NonceManagerOptions } from '../managers/nonce-manager.js';
+import { NonceManager, type NonceOptions } from '../managers/nonce-manager.js';
 import type { AcmeDirectory } from '../types/directory.js';
 import type { ParsedResponseData } from '../transport/http-client.js';
 import { withRetry } from '../transport/retry.js';
@@ -126,7 +126,7 @@ export class AcmeRequestSigner {
 
   private readonly client: AcmeClient;
   private nonce: NonceManager | null = null;
-  private readonly nonceOptions: Partial<NonceManagerOptions>;
+  private readonly nonceOptions: NonceOptions;
   private jwsAlgorithm: string | null = null;
   private readonly retry: RateLimitRetryOptions | undefined;
   private jwk: Promise<jose.JWK> | undefined;
@@ -138,7 +138,7 @@ export class AcmeRequestSigner {
     keys: AccountKeys,
     opts: {
       kid?: string;
-      nonce?: Partial<NonceManagerOptions>;
+      nonce?: NonceOptions;
       nonceManager?: NonceManager;
       retry?: RateLimitRetryOptions;
     },

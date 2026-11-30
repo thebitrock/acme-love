@@ -47,6 +47,12 @@ export type FetchLike = (url: string) => Promise<ParsedResponseData>;
 /**
  * Configuration options for the ACME nonce manager
  */
+/**
+ * Nonce pool settings a caller may change. The newNonce URL comes from the
+ * directory and the transport from the client, so they are not options.
+ */
+export type NonceOptions = Omit<Partial<NonceManagerOptions>, 'newNonceUrl' | 'fetch'>;
+
 export interface NonceManagerOptions {
   /** Full URL of the ACME newNonce endpoint (absolute). */
   newNonceUrl: string;

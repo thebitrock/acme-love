@@ -1,9 +1,9 @@
+import { AcmeHttpClient } from '../../src/lib/transport/http-client.js';
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import { webcrypto } from 'node:crypto';
 import * as x509 from '@peculiar/x509';
 import {
   AcmeClient,
-  AcmeHttpClient,
   AlreadyReplacedError,
   RenewalInfoError,
   certificateId,

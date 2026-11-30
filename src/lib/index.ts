@@ -23,21 +23,19 @@ export {
 } from './core/acme-account.js';
 
 // Internal sub-modules (advanced usage)
-export { AcmeRequestSigner, detectJwsAlgorithm } from './core/acme-request-signer.js';
-export {
-  AcmeOrderManager,
-  type WaitOrderOptions,
-  type CreateOrderOptions,
-  type DownloadCertificateOptions,
+export { AcmeRequestSigner } from './core/acme-request-signer.js';
+export type {
+  WaitOrderOptions,
+  CreateOrderOptions,
+  DownloadCertificateOptions,
 } from './core/acme-order-manager.js';
-export {
-  AcmeChallengeSolver,
-  type SolveChallengeOptions,
-  type SolveDns01Options,
-  type SolveHttp01Options,
-  type SolveTlsAlpn01Options,
-  type SolveDnsPersist01Options,
-  type SolveCustomChallengeOptions,
+export type {
+  SolveChallengeOptions,
+  SolveDns01Options,
+  SolveHttp01Options,
+  SolveTlsAlpn01Options,
+  SolveDnsPersist01Options,
+  SolveCustomChallengeOptions,
 } from './core/acme-challenge-solver.js';
 
 // Error handling
@@ -117,6 +115,7 @@ export type {
 export {
   NonceManager,
   type NonceManagerOptions,
+  type NonceOptions,
   type FetchLike,
 } from './managers/nonce-manager.js';
 
@@ -139,17 +138,8 @@ export {
 } from './challenges/index.js';
 
 // Transport layer
-export {
-  AcmeHttpClient,
-  type AcmeHttpClientOptions,
-  type ParsedResponseData,
-} from './transport/http-client.js';
-export {
-  withRetry,
-  isRetryableError,
-  DEFAULT_RETRY_CONFIG,
-  type RetryConfig,
-} from './transport/retry.js';
+export type { AcmeHttpClientOptions } from './transport/http-client.js';
+export { withRetry, type RetryConfig } from './transport/retry.js';
 
 // Cryptographic operations
 export {
@@ -174,7 +164,7 @@ export { REVOCATION_REASON, type RevocationReasonValue } from './constants/statu
 
 // Utils
 export { pemToBase64Url } from './utils/index.js';
-export { buildUserAgent, getPackageInfo, type PackageInfo } from './utils/user-agent.js';
+export { getPackageInfo, type PackageInfo } from './utils/user-agent.js';
 
 // Branded types for compile-time safety
 export type {

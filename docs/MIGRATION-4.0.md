@@ -6,6 +6,7 @@
 
 - [ ] `acme-love cert --force` is gone
 - [ ] `AcmeChallenge.token`, `AcmeDirectory.revokeCert` and `keyChange` are optional; `account.kid = ...` takes an `AccountUrl`
+- [ ] Internal classes and helpers are no longer exported (`AcmeHttpClient`, `AcmeOrderManager`, `AcmeChallengeSolver`, ...); `nonce` options no longer take `newNonceUrl`/`fetch`; the `kid` option takes an `AccountUrl`
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -48,3 +49,22 @@ const account = new AcmeAccount(client, keys, {
   nonce: { prefetchLowWater: 5, prefetchHighWater: 10 },
 });
 ````
+
+## Internal classes are no longer public
+
+These were exported for "advanced usage" but had no documented purpose. Some exposed undici and jose types, so a dependency update would have changed the public API.
+
+| Removed                                            | Use instead                                                     |
+| -------------------------------------------------- | --------------------------------------------------------------- |
+| `AcmeHttpClient`, `ParsedResponseData`             | `AcmeClient` with the `http` option (`dispatcher`, `timeoutMs`) |
+| `AcmeOrderManager`, `AcmeChallengeSolver`          | The same methods on `AcmeAccount`                               |
+| `isRetryableError`, `DEFAULT_RETRY_CONFIG`         | `withRetry` with a `RetryConfig`                                |
+| `buildUserAgent`                                   | `getPackageInfo()` for the name and version                     |
+| `detectJwsAlgorithm`                               | None; the signer picks the algorithm from the key               |
+| `AcmeClient.getHttp()`, `getDefaultNonceOptions()` | Removed from the type declarations; still used internally       |
+
+The `nonce` option of `AcmeClient` and `AcmeAccount` now has type `NonceOptions`: the pool settings without `newNonceUrl` and `fetch`, which come from the directory and the client. The `kid` option of `AcmeAccount` takes an `AccountUrl`:
+
+```ts
+new AcmeAccount(client, keys, { kid: asAccountUrl(savedKid) });
+```
