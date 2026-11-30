@@ -1,3 +1,9 @@
+## [3.15.0](https://github.com/thebitrock/acme-love/compare/v3.14.0...v3.15.0) (2026-11-30)
+
+### Features
+
+- **errors:** typed errors instead of bare Error in the library ([da4acb9](https://github.com/thebitrock/acme-love/commit/da4acb96f59a64d5c5bd1db68718ab999d1723f5)), closes [#146](https://github.com/thebitrock/acme-love/issues/146)
+
 ## [3.14.0](https://github.com/thebitrock/acme-love/compare/v3.13.0...v3.14.0) (2026-11-30)
 
 ### Features
