@@ -43,6 +43,7 @@ export {
   BadPublicKeyError,
   BadRevocationReasonError,
   AlreadyReplacedError,
+  InvalidProfileError,
   BadSignatureAlgorithmError,
   CAAError,
   CompoundError,

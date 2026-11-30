@@ -97,6 +97,13 @@ export const ACME_ERROR = {
   alreadyReplaced: `${prefix}alreadyReplaced`,
 
   /**
+   * The order names a certificate profile the server does not support
+   *
+   * @see {@link https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/ | draft-ietf-acme-profiles-03 Section 6.3}
+   */
+  invalidProfile: `${prefix}invalidProfile`,
+
+  /**
    * The JWS was signed with an algorithm the server does not support
    *
    * This error occurs when the signature algorithm specified in the

@@ -103,6 +103,8 @@ export interface AcmeOrder {
   url?: string;
   /** ARI identifier of the certificate this order replaces (RFC 9773 §5) */
   replaces?: string;
+  /** Certificate profile of the order (draft-ietf-acme-profiles-03 §4) */
+  profile?: string;
   /** Error information if order failed */
   error?: AcmeProblem;
 }

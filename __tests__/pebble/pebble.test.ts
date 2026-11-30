@@ -121,6 +121,18 @@ suite('Pebble integration', () => {
     );
   });
 
+  it('orders with a profile from meta.profiles (draft-ietf-acme-profiles)', async () => {
+    const account = await newAccount();
+    const profiles = Object.keys((await newClient().getDirectory()).meta?.profiles ?? {});
+    expect(profiles.length).toBeGreaterThan(0);
+    const profile = profiles[profiles.length - 1] as string;
+    const names = [name('profile')];
+    const order = await account.createOrder(names, { profile });
+    expect(order.profile).toBe(profile);
+    const ready = await account.solveHttp01(order, http01);
+    expect(sans(await issue(account, ready, names))).toEqual(names);
+  });
+
   it('issues a certificate for several names over HTTP-01 (validation spans several polls)', async () => {
     const account = await newAccount();
     const names = [name('http-a'), name('http-b')];

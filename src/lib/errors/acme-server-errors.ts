@@ -129,6 +129,18 @@ export class AlreadyReplacedError extends AcmeError {
 }
 
 /**
+ * Error indicating that the requested certificate profile is not supported
+ *
+ * @see https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/ (draft -03 §6.3)
+ */
+export class InvalidProfileError extends AcmeError {
+  constructor(detail = 'The server does not support the requested profile', status = 400) {
+    super(detail, status);
+    this.type = ACME_ERROR.invalidProfile;
+  }
+}
+
+/**
  * Error indicating that the JWS was signed with an algorithm the server does not support
  */
 export class BadSignatureAlgorithmError extends AcmeError {

@@ -56,7 +56,8 @@ export interface AcmeDirectoryMeta {
   externalAccountRequired?: boolean;
 
   /**
-   * Certificate profiles the CA offers: profile name → human-readable description
+   * Certificate profiles the CA offers: profile name → URL of a human-readable
+   * description (draft-ietf-acme-profiles-03 §3)
    * @see https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/
    */
   profiles?: Record<string, string>;

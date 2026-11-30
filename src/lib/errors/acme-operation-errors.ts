@@ -133,6 +133,16 @@ export class OrderError extends AcmeOperationError {
     return new OrderError('Order does not have certificate URL', { missing: 'certificate' });
   }
 
+  /** The requested profile is not in the directory's `meta.profiles`. */
+  public static unknownProfile(profile: string, available: string[]): OrderError {
+    return new OrderError(
+      available.length > 0
+        ? `Unknown certificate profile "${profile}"; the CA offers: ${available.join(', ')}`
+        : `Unknown certificate profile "${profile}"; the CA advertises no profiles`,
+      { profile, available },
+    );
+  }
+
   public static invalidCertificate(certificateUrl: string): OrderError {
     return new OrderError('Certificate download did not return a PEM certificate chain', {
       certificateUrl,

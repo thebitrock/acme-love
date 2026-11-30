@@ -38,6 +38,25 @@ export interface CertCommandOptions {
   eabKid?: string;
   eabHmacKey?: string;
   force?: boolean;
+  /** Certificate profile from the CA's directory (`meta.profiles`) */
+  profile?: string;
+  /** Set by interactive mode: ask for a profile when the CA offers any */
+  interactive?: boolean;
+}
+
+/** Let the user pick one of the CA's certificate profiles; undefined = CA default. */
+export async function askProfile(client: AcmeClient): Promise<string | undefined> {
+  const profiles = (await client.getDirectory()).meta?.profiles ?? {};
+  const names = Object.keys(profiles);
+  if (names.length === 0) return undefined;
+  const choice = await select({
+    message: 'Certificate profile:',
+    choices: [
+      { name: 'CA default', value: '' },
+      ...names.map((name) => ({ name, value: name, description: profiles[name] ?? '' })),
+    ],
+  });
+  return choice || undefined;
 }
 
 /** Execute full certificate issuance flow for a single domain. */
@@ -155,8 +174,9 @@ export async function handleCertCommand(options: CertCommandOptions) {
     console.log(symbols.success + ' Account ready');
   }
 
+  const profile = options.profile ?? (options.interactive ? await askProfile(client) : undefined);
   const spinOrder = createSpinner().start('Creating certificate order...');
-  const order = await acct.createOrder([domain]);
+  const order = await acct.createOrder([domain], profile ? { profile } : {});
   spinOrder.succeed('Order created');
 
   const ready = await solveChallenge(acct, order, challengeType as string);

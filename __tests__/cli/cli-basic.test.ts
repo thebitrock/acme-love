@@ -59,6 +59,8 @@ describe('acme-love CLI', () => {
         './tmp-certs',
         '--account-key',
         './tmp-certs/account.json',
+        '--profile',
+        'shortlived',
       ]);
       expect(handleCert).toHaveBeenCalledTimes(1);
       const passed = handleCert.mock.calls[0][0];
@@ -69,6 +71,7 @@ describe('acme-love CLI', () => {
         challenge: 'http-01',
         output: './tmp-certs',
         accountKey: './tmp-certs/account.json',
+        profile: 'shortlived',
       });
     }),
   );

@@ -136,7 +136,7 @@ Some values have branded string types, so they cannot be mixed up with other str
 | `AcmeChallenge.token`                  | `ChallengeToken`  | the server's challenge object        |
 | `AcmeClient.directoryUrl`              | `DirectoryUrl`    | constructor argument                 |
 
-A CSR from another tool goes through `asBase64Url(csr)`. `register()` and `getAccount()` return an `AcmeAccountObject` (`status`, `contact`, `orders`, ...). `AcmeDirectory` has the optional `renewalInfo` (ARI, RFC 9773) and `meta.profiles` fields.
+A CSR from another tool goes through `asBase64Url(csr)`. `register()` and `getAccount()` return an `AcmeAccountObject` (`status`, `contact`, `orders`, ...). `AcmeDirectory` has the optional `renewalInfo` (ARI, RFC 9773) and `meta.profiles` fields (see [Certificate Profiles](#certificate-profiles)).
 
 ## Working with Existing Accounts
 
@@ -190,6 +190,25 @@ const account = new AcmeAccount(client, accountKeys, {
 // No need to call register() - account already exists
 const order = await account.createOrder(['acme-love.com']);
 ```
+
+## Certificate Profiles
+
+CAs list the certificate profiles they offer in the directory: `meta.profiles` maps each name to a URL that describes it. Let's Encrypt offers `classic`, `tlsserver` and `shortlived`, and Google Trust Services offers `minimal` and `standard`. Choose one when you create the order:
+
+```ts
+const { meta } = await client.getDirectory();
+console.log(meta?.profiles); // { classic: 'https://…', shortlived: 'https://…' }
+
+const order = await account.createOrder(['acme-love.com'], { profile: 'shortlived' });
+order.profile; // the profile the server selected
+```
+
+- If you omit `profile`, the CA uses its default.
+- If you request a name that is not in `meta.profiles`, `createOrder` throws `OrderError`. It does not send the request, and the error message lists the profiles the CA offers.
+- If the server rejects the profile, the library throws `InvalidProfileError`.
+- This follows draft-ietf-acme-profiles-03.
+
+On the command line, use `--profile <name>`. Interactive mode asks you to choose a profile when the CA offers any.
 
 ## Renewal Information (ARI)
 
