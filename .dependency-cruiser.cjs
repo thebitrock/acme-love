@@ -10,6 +10,13 @@ module.exports = {
       to: { path: '^src/cli/' },
     },
     {
+      name: 'cli-imports-lib-through-index',
+      comment: 'CLI code uses the public API only: import src/index.ts, not src/lib/**',
+      severity: 'error',
+      from: { path: '^src/cli/' },
+      to: { path: '^src/lib/' },
+    },
+    {
       name: 'no-transport-imports-core',
       comment: 'Transport layer must not depend on core ACME logic',
       severity: 'error',
