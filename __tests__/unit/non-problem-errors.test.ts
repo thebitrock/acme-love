@@ -2,7 +2,11 @@ import { describe, it, expect } from '@jest/globals';
 import { createErrorFromProblem } from '../../src/lib/errors/factory.js';
 import { AcmeOrderManager } from '../../src/lib/core/acme-order-manager.js';
 import type { AcmeRequestSigner } from '../../src/lib/core/acme-request-signer.js';
-import { MalformedError } from '../../src/lib/errors/acme-server-errors.js';
+import {
+  AcmeError,
+  MalformedError,
+  RateLimitedError,
+} from '../../src/lib/errors/acme-server-errors.js';
 
 const HTML = '<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>';
 
@@ -49,5 +53,28 @@ describe('errors for non-problem response bodies (#72)', () => {
       .catch((e: unknown) => e)) as { status?: number; message: string };
     expect(error.status).toBe(502);
     expect(error.message).toContain('Bad Gateway');
+  });
+});
+
+describe('malformed problem fields (#135)', () => {
+  it('a non-string detail does not crash the factory', () => {
+    const err = createErrorFromProblem({ detail: 123, title: ['x'] }, {}, 500);
+    expect(err).toBeInstanceOf(AcmeError);
+    expect(err.detail).toBe('Unknown error');
+    expect(err.status).toBe(500);
+  });
+
+  it('an unparseable retryAfter is dropped', () => {
+    const err = createErrorFromProblem(
+      {
+        type: 'urn:ietf:params:acme:error:rateLimited',
+        detail: 'slow down',
+        retryAfter: 'garbage',
+      },
+      {},
+      429,
+    );
+    expect(err).toBeInstanceOf(RateLimitedError);
+    expect((err as InstanceType<typeof RateLimitedError>).retryAfter).toBeUndefined();
   });
 });

@@ -57,10 +57,11 @@ jobs:
   test:
     name: Test (${{ matrix.node }} • ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         node: ['22.x', '24.x', '26.x']
     steps:
       - name: Checkout
@@ -76,6 +77,29 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+  # macOS runners are often not assigned at all ("job was not acquired by Runner"),
+  # so macOS runs once and does not gate the release (#140).
+  test-macos:
+    name: Test (24.x • macos-15, non-blocking)
+    runs-on: macos-15
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
           cache: npm
 
       - name: Install

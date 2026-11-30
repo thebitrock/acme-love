@@ -9,8 +9,8 @@
 #   PEBBLE_DIRECTORY=https://localhost:$PEBBLE_PORT/dir npm run test:pebble
 set -euo pipefail
 
-PEBBLE_IMAGE=${PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:latest}
-CTS_IMAGE=${CTS_IMAGE:-ghcr.io/letsencrypt/pebble-challtestsrv:latest}
+PEBBLE_IMAGE=${PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:2.10.3}
+CTS_IMAGE=${CTS_IMAGE:-ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3}
 PEBBLE_PORT=${PEBBLE_PORT:-14000}
 PEBBLE_EAB_PORT=${PEBBLE_EAB_PORT:-14001}
 CHALLTESTSRV_PORT=${CHALLTESTSRV_PORT:-8055}
