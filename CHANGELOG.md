@@ -1,3 +1,9 @@
+## [3.13.0](https://github.com/thebitrock/acme-love/compare/v3.12.11...v3.13.0) (2026-11-30)
+
+### Features
+
+- **cli:** read EAB credentials from ACME_EAB_KID and ACME_EAB_HMAC_KEY ([6d38e07](https://github.com/thebitrock/acme-love/commit/6d38e0780a1373cb132a0a6fa302b37e0bf5da2e)), closes [#142](https://github.com/thebitrock/acme-love/issues/142)
+
 ## [3.12.11](https://github.com/thebitrock/acme-love/compare/v3.12.10...v3.12.11) (2026-11-30)
 
 ### Bug Fixes
