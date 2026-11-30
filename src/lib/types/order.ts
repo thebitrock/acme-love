@@ -59,8 +59,14 @@ export interface AcmeChallenge {
   url: string;
   /** Challenge status */
   status: AcmeChallengeStatus;
-  /** Challenge token (base64url, RFC 8555 §8.1) */
+  /** Challenge token (base64url, RFC 8555 §8.1). Absent for `dns-persist-01`. */
   token: ChallengeToken;
+  /** `dns-persist-01` (draft-ietf-acme-dns-persist-01): the account URL to put in the record */
+  accounturi?: string;
+  /** `dns-persist-01` (draft-ietf-acme-dns-persist-01): issuer names the CA accepts */
+  'issuer-domain-names'?: string[];
+  /** `dns-persist-01` (draft-ietf-acme-dns-persist-02 and later): issuer names the CA accepts */
+  issuerDomainNames?: string[];
   /** Validation timestamp */
   validated?: string;
   /** Error information if validation failed */
