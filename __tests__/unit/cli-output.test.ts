@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@jest/globals';
 import { join } from 'path';
-import { certificateFilePaths, isDnsName } from '../../src/cli/utils/output.js';
+import { certificateFilePaths, isDnsName, parseDomains } from '../../src/cli/utils/output.js';
 
 describe('certificateFilePaths (#97)', () => {
   it('builds <dir>/<domain>.crt and .key', () => {
@@ -29,5 +29,28 @@ describe('certificateFilePaths (#97)', () => {
     `${'a'.repeat(64)}.com`,
   ])('rejects %j', (domain) => {
     expect(() => certificateFilePaths('./certificates', domain)).toThrow('Invalid domain name');
+  });
+});
+
+describe('parseDomains and wildcard file names (#41)', () => {
+  it('accepts repeated and comma-separated values, trims, lower-cases and de-duplicates', () => {
+    expect(parseDomains(['Example.com, *.example.com', 'www.example.com', 'example.com'])).toEqual([
+      'example.com',
+      '*.example.com',
+      'www.example.com',
+    ]);
+    expect(parseDomains('a.test')).toEqual(['a.test']);
+    expect(parseDomains(undefined)).toEqual([]);
+  });
+
+  it('rejects a name that is not a DNS name', () => {
+    expect(() => parseDomains(['ok.test,../etc/passwd'])).toThrow(/Invalid domain name/);
+  });
+
+  it('names a wildcard certificate _wildcard.<domain>', () => {
+    expect(certificateFilePaths('out', '*.example.com')).toEqual({
+      certPath: join('out', '_wildcard.example.com.crt'),
+      keyPath: join('out', '_wildcard.example.com.key'),
+    });
   });
 });

@@ -61,11 +61,24 @@ describe('acme-love CLI', () => {
         './tmp-certs/account.json',
         '--profile',
         'shortlived',
+        '-d',
+        'www.example.com,*.example.com',
+        '--dns-hook',
+        './publish.sh',
+        '--cleanup-hook',
+        './remove.sh',
+        '--http-webroot',
+        '/srv/www',
+        '--yes',
       ]);
       expect(handleCert).toHaveBeenCalledTimes(1);
       const passed = handleCert.mock.calls[0][0];
       expect(passed).toMatchObject({
-        domain: 'example.com',
+        domain: ['example.com', 'www.example.com,*.example.com'],
+        dnsHook: './publish.sh',
+        cleanupHook: './remove.sh',
+        httpWebroot: '/srv/www',
+        yes: true,
         email: 'admin@example.com',
         staging: true,
         challenge: 'http-01',

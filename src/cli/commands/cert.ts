@@ -14,7 +14,8 @@ import {
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
 import { resolveDirectoryUrl } from '../utils/directories.js';
-import { certificateFilePaths } from '../utils/output.js';
+import { certificateFilePaths, parseDomains } from '../utils/output.js';
+import { hookEnv, removeWebrootFile, runHook, writeWebrootFile } from '../utils/hooks.js';
 import {
   accountKeyAlgorithm,
   loadAccountKey,
@@ -24,7 +25,8 @@ import {
 
 /** Flags and options accepted by the certificate issuance command. */
 export interface CertCommandOptions {
-  domain?: string;
+  /** One or more names; values may be comma-separated */
+  domain?: string | string[];
   email?: string;
   staging?: boolean;
   production?: boolean;
@@ -41,6 +43,22 @@ export interface CertCommandOptions {
   profile?: string;
   /** Set by interactive mode: ask for a profile when the CA offers any */
   interactive?: boolean;
+  /** Shell command that publishes the DNS-01 TXT record (env: ACME_RECORD_NAME, ...) */
+  dnsHook?: string;
+  /** Directory served at http://<domain>/; HTTP-01 files are written below it */
+  httpWebroot?: string;
+  /** Shell command that removes a published challenge (same env as the hooks) */
+  cleanupHook?: string;
+  /** Non-interactive: never prompt; missing required values are an error */
+  yes?: boolean;
+}
+
+/** Hook settings that replace the manual challenge prompts. */
+interface ChallengeHooks {
+  dnsHook?: string | undefined;
+  httpWebroot?: string | undefined;
+  cleanupHook?: string | undefined;
+  yes?: boolean | undefined;
 }
 
 /** Let the user pick one of the CA's certificate profiles; undefined = CA default. */
@@ -58,12 +76,31 @@ export async function askProfile(client: AcmeClient): Promise<string | undefined
   return choice || undefined;
 }
 
-/** Execute full certificate issuance flow for a single domain. */
+/** Prompt for a value, or fail in --yes mode where nothing may prompt. */
+async function required(value: string | undefined, flag: string, message: string, yes?: boolean) {
+  if (value) return value;
+  if (yes) throw new Error(`${flag} is required with --yes`);
+  return input({ message });
+}
+
+/** Execute full certificate issuance flow for one certificate (one or more names). */
 export async function handleCertCommand(options: CertCommandOptions) {
-  const domain = options.domain || (await input({ message: 'Domain name for certificate:' }));
-  // Validated before any ACME request: the name becomes the output file name.
+  const given = parseDomains(options.domain);
+  const domains =
+    given.length > 0
+      ? given
+      : parseDomains(
+          await required(undefined, '--domain', 'Domain name(s), comma-separated:', options.yes),
+        );
+  const domain = domains[0] as string;
+  // Validated before any ACME request: the first name becomes the output file name.
   const { certPath, keyPath } = certificateFilePaths(options.output || './certificates', domain);
-  const email = options.email || (await input({ message: 'Contact email for ACME account:' }));
+  const email = await required(
+    options.email,
+    '--email',
+    'Contact email for ACME account:',
+    options.yes,
+  );
 
   let challengeType = options.challenge;
   if (!challengeType) {
@@ -84,6 +121,9 @@ export async function handleCertCommand(options: CertCommandOptions) {
     accountAlgo = parseAlgorithm(options.accountAlgo || 'ec-p256');
     certAlgo = parseAlgorithm(options.certAlgo || 'ec-p256');
     separateAlgos = options.accountAlgo !== options.certAlgo;
+  } else if (options.yes) {
+    accountAlgo = certAlgo = parseAlgorithm('ec-p256');
+    separateAlgos = false;
   } else {
     const algoConfig = await selectAdvancedOptions();
     accountAlgo = algoConfig.accountAlgo;
@@ -102,7 +142,7 @@ export async function handleCertCommand(options: CertCommandOptions) {
   mkdirSync(dirname(accountKeyPath), { recursive: true });
 
   heading('Configuration');
-  kv('Domain', domain);
+  kv(domains.length > 1 ? 'Domains' : 'Domain', domains.join(', '));
   kv('Email', email);
   kv('Challenge', challengeType);
   if (separateAlgos) {
@@ -179,8 +219,8 @@ export async function handleCertCommand(options: CertCommandOptions) {
   let privateKey: string;
   try {
     ({ certificate, privateKey } = await acct.obtainCertificate({
-      identifiers: [domain],
-      challenge: challengeFor(challengeType as string, spin),
+      identifiers: domains,
+      challenge: challengeFor(challengeType as string, spin, options),
       key: certAlgo,
       ...(profile && { profile }),
     }));
@@ -191,7 +231,8 @@ export async function handleCertCommand(options: CertCommandOptions) {
   spin.succeed('Certificate issued');
 
   writeFileSync(certPath, certificate);
-  writeFileSync(keyPath, privateKey);
+  // 0600 from creation; chmod covers a key file that already existed
+  writeFileSync(keyPath, privateKey, { mode: 0o600 });
   chmodSync(keyPath, 0o600);
 
   heading('Success');
@@ -202,14 +243,31 @@ export async function handleCertCommand(options: CertCommandOptions) {
 type Spinner = ReturnType<typeof createSpinner>;
 
 /** Challenge callbacks for the chosen type. */
-function challengeFor(challengeType: string, spin: Spinner): ObtainCertificateChallenge {
-  if (challengeType === 'dns-01') return dnsChallenge(spin);
-  if (challengeType === 'http-01') return httpChallenge(spin);
-  throw new Error(`Unsupported challenge type: ${challengeType}`);
+function challengeFor(
+  challengeType: string,
+  spin: Spinner,
+  hooks: ChallengeHooks,
+): ObtainCertificateChallenge {
+  const base =
+    challengeType === 'dns-01'
+      ? dnsChallenge(spin, hooks)
+      : challengeType === 'http-01'
+        ? httpChallenge(spin, hooks)
+        : undefined;
+  if (!base) throw new Error(`Unsupported challenge type: ${challengeType}`);
+  const { httpWebroot, cleanupHook } = hooks;
+  if (!cleanupHook && !(challengeType === 'http-01' && httpWebroot)) return base;
+  return {
+    ...base,
+    cleanup: async (prep) => {
+      if (challengeType === 'http-01' && httpWebroot) await removeWebrootFile(httpWebroot, prep);
+      if (cleanupHook) await runHook(cleanupHook, hookEnv(prep));
+    },
+  };
 }
 
 /** Manual DNS-01: the user adds the TXT record; propagation is polled. */
-function dnsChallenge(spin: Spinner): ObtainCertificateChallenge {
+function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateChallenge {
   return {
     type: 'dns-01',
     waitFor: async (prep) => {
@@ -292,6 +350,11 @@ function dnsChallenge(spin: Spinner): ObtainCertificateChallenge {
       }
     },
     setDns: async (prep) => {
+      if (hooks.dnsHook) {
+        spin.start(`Publishing ${prep.target} via --dns-hook`);
+        await runHook(hooks.dnsHook, hookEnv(prep));
+        return;
+      }
       heading('Add DNS TXT Record');
       kv('Name', prep.target);
       kv('Value', prep.value);
@@ -303,6 +366,8 @@ function dnsChallenge(spin: Spinner): ObtainCertificateChallenge {
       }
       process.stdout.write('\n');
       const proceed = await (async () => {
+        // --yes: the record is published by other means; go straight to the DNS check
+        if (hooks.yes) return true;
         // Fallback for non-interactive environments (e.g. CI or piped execution)
         if (!process.stdin.isTTY || !process.stdout.isTTY) {
           console.log('Non-interactive terminal: auto-answering NO for propagation confirmation.');
@@ -323,15 +388,20 @@ function dnsChallenge(spin: Spinner): ObtainCertificateChallenge {
 }
 
 /** Manual HTTP-01: the user deploys the file; it is fetched until it matches. */
-function httpChallenge(spin: Spinner): ObtainCertificateChallenge {
+function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateChallenge {
   return {
     type: 'http-01',
     setHttp: async (prep) => {
+      if (hooks.httpWebroot) {
+        await writeWebrootFile(hooks.httpWebroot, prep);
+        return;
+      }
       console.log('\nHTTP Challenge:');
       console.log(`  URL: ${prep.target}`);
       console.log(`  Content: ${prep.value}`);
       spin.stop();
-      const proceed = await confirm({ message: 'HTTP challenge file deployed?', default: false });
+      const proceed =
+        hooks.yes || (await confirm({ message: 'HTTP challenge file deployed?', default: false }));
       if (!proceed) throw new Error('Cancelled by user');
     },
     waitFor: async (prep) => {

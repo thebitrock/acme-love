@@ -27,7 +27,11 @@ export function createCli(): Command {
   program
     .command('cert')
     .description('Obtain SSL certificate using ACME protocol')
-    .option('-d, --domain <domain>', 'Domain name for certificate')
+    .option(
+      '-d, --domain <name>',
+      'Domain name; repeat or comma-separate for several (e.g. -d example.com,*.example.com)',
+      (value: string, previous: string[] = []) => [...previous, value],
+    )
     .option('-e, --email <email>', 'Email for ACME account registration')
     .option('--staging', "Use Let's Encrypt staging environment")
     .option('--production', "Use Let's Encrypt production environment")
@@ -42,6 +46,10 @@ export function createCli(): Command {
     .option('--eab-kid <kid>', 'External Account Binding key identifier')
     .option('--eab-hmac-key <key>', 'External Account Binding HMAC key (base64url)')
     .option('--profile <name>', "Certificate profile from the CA's directory (e.g. shortlived)")
+    .option('--dns-hook <cmd>', 'Command that publishes the DNS-01 TXT record (no prompt)')
+    .option('--http-webroot <dir>', 'Write HTTP-01 files under <dir>/.well-known/acme-challenge/')
+    .option('--cleanup-hook <cmd>', 'Command that removes a challenge after validation')
+    .option('-y, --yes', 'Non-interactive: never prompt (for cron and CI)')
     .action(async (opts) => {
       try {
         await handleCertCommand({
@@ -59,6 +67,10 @@ export function createCli(): Command {
           eabKid: opts.eabKid,
           eabHmacKey: opts.eabHmacKey,
           profile: opts.profile,
+          dnsHook: opts.dnsHook,
+          httpWebroot: opts.httpWebroot,
+          cleanupHook: opts.cleanupHook,
+          yes: opts.yes,
         });
       } catch (e) {
         handleError(e);
