@@ -42,6 +42,28 @@ const ready = await account.solveTlsAlpn01(order, {
 
 `createTlsAlpn01Certificate(identifier, keyAuthorization)` builds the same certificate on its own.
 
+### DNS-PERSIST-01
+
+With dns-persist-01 you publish one TXT record that names the CA and your account. The record can stay in DNS: the CA accepts it again for later orders from the same account, so renewals need no DNS change. `solveDnsPersist01()` follows draft-ietf-acme-dns-persist-01, the version that [Google Trust Services serves in production](https://developers.google.com/public-key-infrastructure/updates/september2026-dns-persist-01) (since 2026-09-28) and Pebble serves for tests. Let's Encrypt does not offer dns-persist-01 yet.
+
+```ts
+const ready = await account.solveDnsPersist01(order, {
+  setDns: async ({ target, value }) => {
+    // target: _validation-persist.example.com
+    // value:  ca.example; accounturi=https://ca.example/acct/123; policy=wildcard
+    await dnsProvider.addTxt(target, value);
+  },
+  waitFor: async ({ target, value }) => waitForTxt(target, value),
+  policy: 'wildcard', // also cover *.example.com and subdomains
+  // persistUntil: new Date('2027-12-31'), // optional: the CA stops accepting the record after this
+});
+```
+
+- **Record contents.** The issuer name is the first entry of the challenge's `issuer-domain-names`. The account URL is always the account's own URL. A challenge whose `accounturi` names another account, or whose issuer name is not a plain host name, is rejected before anything is published.
+- **Wildcards.** `policy=wildcard` is added for a wildcard authorization even without the option. If an order has both `example.com` and `*.example.com`, pass `policy: 'wildcard'` so both authorizations publish the same value.
+- **Cleanup.** Leave `cleanup` out to keep the record for renewals.
+- **Draft-02 and later** use a hashed account URI and different challenge fields. No production CA serves them yet. When one does, they will need a separate method.
+
 ### Other challenge types
 
 `solveChallenge(order, { challengeType, prepareChallenge, setChallenge, waitFor })` runs the same flow for any type, including one this library does not support yet:
@@ -50,7 +72,7 @@ const ready = await account.solveTlsAlpn01(order, {
 2. It publishes what `prepareChallenge(authorization, keyAuthorization, challenge)` returns.
 3. It waits, responds to the challenge and polls the order.
 
-`dns-account-01` and `dns-persist-01` are still IETF drafts and are not built in. Let's Encrypt does not offer either in production yet. Until it does, you can use them through `solveChallenge()`.
+`dns-account-01` is still an IETF draft and is not built in. You can use it through `solveChallenge()`.
 
 <a id="external-account-binding-eab-support"></a>
 

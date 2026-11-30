@@ -43,20 +43,20 @@ A Node.js / TypeScript ACME client for certificate automation with Let's Encrypt
 
 ## Key Features
 
-| Feature                      | Description                                                                                     |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Powerful CLI**             | Interactive & non-interactive modes with polished prompts                                       |
-| **Multi-Environment**        | Staging, production & custom directory endpoints                                                |
-| **Challenge Support**        | DNS-01 (wildcard-friendly), HTTP-01, TLS-ALPN-01, and any other type through `solveChallenge()` |
-| **Crypto Algorithms**        | ECDSA P-256 / P-384 / P-521 and RSA 2048 / 3072 / 4096                                          |
-| **External Account Binding** | EAB support (ZeroSSL, Google Trust Services, etc.)                                              |
-| **Resilient Error Handling** | RFC 8555 problem+json mapping, retry & maintenance detection                                    |
-| **Optimized Core**           | Nonce pooling, FS read minimization, undici HTTP client                                         |
-| **Multiple CAs**             | Presets: Let's Encrypt, Google, ZeroSSL + custom URLs                                           |
-| **Typed API**                | Strong TypeScript types for orders, accounts, directory metadata                                |
-| **Diagnostics**              | Namespaced debug logging (`DEBUG=acme-love:*`)                                                  |
-| **Tested**                   | Unit tests and full ACME flows against Pebble in CI                                             |
-| **Developer Friendly**       | CSR helpers, validation utilities, composable modules                                           |
+| Feature                      | Description                                                                                                     |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Powerful CLI**             | Interactive & non-interactive modes with polished prompts                                                       |
+| **Multi-Environment**        | Staging, production & custom directory endpoints                                                                |
+| **Challenge Support**        | DNS-01 (wildcard-friendly), HTTP-01, TLS-ALPN-01, DNS-PERSIST-01, and any other type through `solveChallenge()` |
+| **Crypto Algorithms**        | ECDSA P-256 / P-384 / P-521 and RSA 2048 / 3072 / 4096                                                          |
+| **External Account Binding** | EAB support (ZeroSSL, Google Trust Services, etc.)                                                              |
+| **Resilient Error Handling** | RFC 8555 problem+json mapping, retry & maintenance detection                                                    |
+| **Optimized Core**           | Nonce pooling, FS read minimization, undici HTTP client                                                         |
+| **Multiple CAs**             | Presets: Let's Encrypt, Google, ZeroSSL + custom URLs                                                           |
+| **Typed API**                | Strong TypeScript types for orders, accounts, directory metadata                                                |
+| **Diagnostics**              | Namespaced debug logging (`DEBUG=acme-love:*`)                                                                  |
+| **Tested**                   | Unit tests and full ACME flows against Pebble in CI                                                             |
+| **Developer Friendly**       | CSR helpers, validation utilities, composable modules                                                           |
 
 <a id="quick-start"></a>
 

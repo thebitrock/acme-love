@@ -36,6 +36,7 @@ export {
   type SolveDns01Options,
   type SolveHttp01Options,
   type SolveTlsAlpn01Options,
+  type SolveDnsPersist01Options,
   type SolveCustomChallengeOptions,
 } from './core/acme-challenge-solver.js';
 

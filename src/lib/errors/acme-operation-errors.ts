@@ -95,6 +95,13 @@ export class ChallengeError extends AcmeOperationError {
     });
   }
 
+  public static malformed(challengeType: string, detail: string): ChallengeError {
+    return new ChallengeError(`Malformed ${challengeType} challenge: ${detail}`, {
+      challengeType,
+      status: 'malformed',
+    });
+  }
+
   public static invalidToken(token: string): ChallengeError {
     return new ChallengeError(
       `Challenge token contains invalid characters (expected base64url): "${token.slice(0, 40)}"`,
