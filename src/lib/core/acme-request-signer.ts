@@ -18,6 +18,7 @@ import type { ParsedResponseData } from '../transport/http-client.js';
 import { withRetry } from '../transport/retry.js';
 import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 import { RATE_LIMIT_MAX_RETRIES, RATE_LIMIT_MAX_WAIT_MS } from '../constants/defaults.js';
+import { AccountError } from '../errors/acme-operation-errors.js';
 
 /**
  * Keys bound to a single ACME account session
@@ -97,7 +98,7 @@ function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): str
       case 'P-521':
         return 'ES512';
       default:
-        throw new Error(`Unsupported EC curve: ${jwk.crv}`);
+        throw AccountError.unsupportedKey(`EC curve: ${jwk.crv}`);
     }
   }
 
@@ -111,7 +112,7 @@ function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): str
     return 'RS256';
   }
 
-  throw new Error(`Unsupported key type: ${jwk.kty}`);
+  throw AccountError.unsupportedKey(`key type: ${jwk.kty}`);
 }
 
 /**
@@ -196,6 +197,8 @@ export class AcmeRequestSigner {
    * @param url - Target ACME resource URL
    * @param payload - Request payload (object, string, Uint8Array, or null for POST-as-GET)
    * @param forceJwk - Force use of jwk header instead of kid (required for newAccount)
+   * @param signal - Aborts the request in flight and any rate-limit wait; rejects
+   *   with `signal.reason`
    *
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.2
    */
@@ -203,6 +206,7 @@ export class AcmeRequestSigner {
     url: string,
     payload: string | Record<string, unknown> | Uint8Array | null | undefined,
     forceJwk = false,
+    signal?: AbortSignal,
   ): Promise<ParsedResponseData> {
     const nonceManager = await this.ensureNonceManager();
     const namespace = new URL(this.client.directoryUrl).host;
@@ -233,9 +237,9 @@ export class AcmeRequestSigner {
           .setProtectedHeader(protectedHeader)
           .sign(this.keys.privateKey);
 
-        return this.client.getHttp().post(url, jws, {
-          'Content-Type': 'application/jose+json',
-        });
+        return this.client
+          .getHttp()
+          .post(url, jws, { 'Content-Type': 'application/jose+json' }, signal);
       });
 
     if (!this.retry?.rateLimited) {
@@ -260,6 +264,7 @@ export class AcmeRequestSigner {
           maxRetries: this.retry.maxRetries ?? RATE_LIMIT_MAX_RETRIES,
           maxDelayMs: maxWaitMs,
           shouldRetry: (error) => error instanceof RetryableResponse,
+          ...(signal !== undefined && { signal }),
         },
         `POST ${url}`,
       );
@@ -300,7 +305,7 @@ export class AcmeRequestSigner {
   ): Promise<jose.FlattenedJWS> {
     // Validate EAB HMAC key is valid base64url
     if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) {
-      throw new Error('EAB HMAC key must be a valid base64url-encoded string');
+      throw AccountError.invalidEabKey();
     }
 
     const publicKeyJwk = await this.publicJwk();
