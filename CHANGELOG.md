@@ -1,3 +1,9 @@
+## [3.8.0](https://github.com/thebitrock/acme-love/compare/v3.7.0...v3.8.0) (2026-11-30)
+
+### Features
+
+- **core:** account management: key rollover, deactivation, contact update, lookup by key ([570d68f](https://github.com/thebitrock/acme-love/commit/570d68f5e949962bcaf1e871994769fe5ba2706c)), closes [#37](https://github.com/thebitrock/acme-love/issues/37)
+
 ## [3.7.0](https://github.com/thebitrock/acme-love/compare/v3.6.0...v3.7.0) (2026-11-30)
 
 ### Features
