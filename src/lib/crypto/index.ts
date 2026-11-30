@@ -15,3 +15,4 @@ export {
   type AcmeAccountKeyPair,
   type CreateCsrResult,
 } from './csr.js';
+export { inspectCertificate, splitPemChain, type CertificateInfo } from './certificate.js';
