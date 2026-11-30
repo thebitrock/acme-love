@@ -57,6 +57,11 @@ export interface WaitOrderOptions {
 export interface CreateOrderOptions {
   /** ARI identifier of the certificate being renewed (RFC 9773 §5) */
   replaces?: string;
+  /**
+   * Certificate profile, one of the directory's `meta.profiles` names
+   * (draft-ietf-acme-profiles-03 §4). Omit it to let the CA choose.
+   */
+  profile?: string;
 }
 
 /**
@@ -73,8 +78,11 @@ export class AcmeOrderManager {
    * @param identifiers - Array of domain names for the certificate
    * @param options.replaces - ARI identifier (`certificateId()`) of the certificate
    *   this order renews; send it only to a CA whose directory has `renewalInfo`
+   * @param options.profile - Certificate profile; must be advertised in `meta.profiles`
+   * @throws {OrderError} The profile is not advertised by the CA
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
    * @see https://datatracker.ietf.org/doc/html/rfc9773#section-5
+   * @see https://datatracker.ietf.org/doc/draft-ietf-acme-profiles/ (draft -03 §4)
    */
   public async createOrder(
     identifiers: string[],
@@ -82,12 +90,21 @@ export class AcmeOrderManager {
   ): Promise<AcmeOrder> {
     const directory = await this.signer.getDirectory();
 
+    if (options.profile !== undefined) {
+      // The draft says clients SHOULD NOT request a profile the CA does not advertise
+      const available = Object.keys(directory.meta?.profiles ?? {});
+      if (!available.includes(options.profile)) {
+        throw OrderError.unknownProfile(options.profile, available);
+      }
+    }
+
     const payload = {
       identifiers: identifiers.map((domain) => ({
         type: 'dns',
         value: domain,
       })),
       ...(options.replaces !== undefined && { replaces: options.replaces }),
+      ...(options.profile !== undefined && { profile: options.profile }),
     };
 
     const response = expectStatus(await this.signer.signedPost(directory.newOrder, payload), [201]);

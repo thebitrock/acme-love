@@ -39,7 +39,7 @@ export async function handleInteractiveMode(options: InteractiveOptions = {}) {
   });
   switch (action) {
     case 'cert':
-      await handleCertCommand(options as CertCommandOptions);
+      await handleCertCommand({ ...(options as CertCommandOptions), interactive: true });
       break;
     case 'account-key':
       await handleCreateAccountKey({});

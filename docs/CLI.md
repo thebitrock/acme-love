@@ -119,20 +119,21 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 
 **Options:**
 
-| Parameter               | Description                                   | Example                               |
-| ----------------------- | --------------------------------------------- | ------------------------------------- |
-| `-d, --domain <domain>` | Domain name for certificate                   | `-d acme-love.com`                    |
-| `-e, --email <email>`   | Email for ACME account registration           | `-e admin@acme-love.com`              |
-| `--staging`             | Use Let's Encrypt staging                     | `--staging`                           |
-| `--production`          | Use Let's Encrypt production                  | `--production`                        |
-| `--directory <url>`     | Custom ACME directory                         | `--directory https://acme.ca.com/dir` |
-| `-o, --output <path>`   | Output directory for certificates             | `-o ./certs`                          |
-| `--account-key <path>`  | Path to account key                           | `--account-key ./account.json`        |
-| `--challenge <type>`    | Challenge type: `dns-01` or `http-01`         | `--challenge dns-01`                  |
-| `--account-algo <algo>` | Account key algorithm                         | `--account-algo ec-p256`              |
-| `--cert-algo <algo>`    | Certificate key algorithm                     | `--cert-algo ec-p384`                 |
-| `--eab-kid <kid>`       | External Account Binding key identifier       | `--eab-kid your-kid`                  |
-| `--eab-hmac-key <key>`  | External Account Binding HMAC key (base64url) | `--eab-hmac-key your-key`             |
+| Parameter               | Description                                                                   | Example                               |
+| ----------------------- | ----------------------------------------------------------------------------- | ------------------------------------- |
+| `-d, --domain <domain>` | Domain name for certificate                                                   | `-d acme-love.com`                    |
+| `-e, --email <email>`   | Email for ACME account registration                                           | `-e admin@acme-love.com`              |
+| `--staging`             | Use Let's Encrypt staging                                                     | `--staging`                           |
+| `--production`          | Use Let's Encrypt production                                                  | `--production`                        |
+| `--directory <url>`     | Custom ACME directory                                                         | `--directory https://acme.ca.com/dir` |
+| `-o, --output <path>`   | Output directory for certificates                                             | `-o ./certs`                          |
+| `--account-key <path>`  | Path to account key                                                           | `--account-key ./account.json`        |
+| `--challenge <type>`    | Challenge type: `dns-01` or `http-01`                                         | `--challenge dns-01`                  |
+| `--account-algo <algo>` | Account key algorithm                                                         | `--account-algo ec-p256`              |
+| `--cert-algo <algo>`    | Certificate key algorithm                                                     | `--cert-algo ec-p384`                 |
+| `--eab-kid <kid>`       | External Account Binding key identifier                                       | `--eab-kid your-kid`                  |
+| `--eab-hmac-key <key>`  | External Account Binding HMAC key (base64url)                                 | `--eab-hmac-key your-key`             |
+| `--profile <name>`      | Certificate profile from the CA's directory; interactive mode offers a choice | `--profile shortlived`                |
 
 ### 4. Interactive Mode
 
