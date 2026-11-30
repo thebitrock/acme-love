@@ -121,7 +121,6 @@ function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): str
  * with automatic nonce management, algorithm detection, and EAB support.
  */
 export class AcmeRequestSigner {
-  public readonly keys: AccountKeys;
   public kid: string;
 
   private readonly client: AcmeClient;
@@ -131,6 +130,7 @@ export class AcmeRequestSigner {
   private readonly retry: RateLimitRetryOptions | undefined;
   private jwk: Promise<jose.JWK> | undefined;
   private thumbprint: Promise<string> | undefined;
+  private accountKeys: AccountKeys;
 
   constructor(
     client: AcmeClient,
@@ -143,13 +143,47 @@ export class AcmeRequestSigner {
     },
   ) {
     this.client = client;
-    this.keys = keys;
+    this.accountKeys = keys;
     this.kid = opts.kid || '';
     this.nonceOptions = opts.nonce || {};
     this.retry = opts.retry;
     if (opts.nonceManager) {
       this.nonce = opts.nonceManager;
     }
+  }
+
+  /** Current account key pair; changes after {@link replaceKeys} */
+  public get keys(): AccountKeys {
+    return this.accountKeys;
+  }
+
+  /**
+   * Switch to a new account key after a successful key change. The order manager
+   * and challenge solver share this signer, so it is updated in place; the cached
+   * JWK, thumbprint and JWS algorithm belong to the old key and are dropped.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.5
+   */
+  public replaceKeys(keys: AccountKeys): void {
+    this.accountKeys = keys;
+    this.jwk = undefined;
+    this.thumbprint = undefined;
+    this.jwsAlgorithm = null;
+  }
+
+  /**
+   * Inner JWS of a key change: payload `{ account, oldKey }`, signed by the new
+   * key with a `jwk` header and no nonce or kid. The caller sends it as the
+   * payload of a normal kid-signed request to the same `url`.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.5
+   */
+  public async createKeyChangeJws(newKeys: AccountKeys, url: string): Promise<jose.FlattenedJWS> {
+    const newJwk = await jose.exportJWK(newKeys.publicKey);
+    const payload = { account: this.kid, oldKey: await this.publicJwk() };
+    return new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(payload)))
+      .setProtectedHeader({ alg: jwsAlgorithmFromJwk(newJwk, newKeys.publicKey), jwk: newJwk, url })
+      .sign(newKeys.privateKey);
   }
 
   public async getDirectory(): Promise<AcmeDirectory> {

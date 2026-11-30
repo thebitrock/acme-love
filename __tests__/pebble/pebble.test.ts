@@ -12,8 +12,10 @@ import {
   AcmeClient,
   AcmeAccount,
   AcmeError,
+  AccountDoesNotExistError,
   AlreadyRevokedError,
   RejectedIdentifierError,
+  UnauthorizedError,
   AlreadyReplacedError,
   certificateId,
   createAcmeCsr,
@@ -282,6 +284,55 @@ suite('Pebble integration', () => {
     const ready = await account.solveHttp01(await account.createOrder(names), http01);
     const pem = await issue(account, ready, names);
     await account.revokeCertificate(pem, 4);
+    await expect(account.revokeCertificate(pem)).rejects.toBeInstanceOf(AlreadyRevokedError);
+  });
+
+  it('rolls the account key over: the new key works, the old one finds no account', async () => {
+    const account = await newAccount();
+    const oldKeys = account.keys;
+    const kid = account.kid;
+    const newKeys = await generateKeyPair({ kind: 'ec', namedCurve: 'P-384', hash: 'SHA-384' });
+    await account.rolloverKey(newKeys);
+
+    // the account works with the new key, through a full order
+    const names = [name('rollover')];
+    const ready = await account.solveHttp01(await account.createOrder(names), http01);
+    expect(sans(await issue(account, ready, names))).toEqual(names);
+
+    // the new key finds the same account; the old key finds none
+    expect((await new AcmeAccount(newClient(), newKeys).findAccount()).accountUrl).toBe(kid);
+    await expect(new AcmeAccount(newClient(), oldKeys).findAccount()).rejects.toBeInstanceOf(
+      AccountDoesNotExistError,
+    );
+  });
+
+  it('updates the contact list, deactivates an authorization, then the account', async () => {
+    const account = await newAccount();
+    expect((await account.updateAccount({ contact: ['ops@example.com'] })).contact).toEqual([
+      'mailto:ops@example.com',
+    ]);
+
+    const order = await account.createOrder([name('deact')]);
+    const authz = await account.deactivateAuthorization(order.authorizations[0] as string);
+    expect(authz.status).toBe('deactivated');
+
+    expect((await account.deactivate()).status).toBe('deactivated');
+    await expect(account.createOrder([name('after-deact')])).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
+  });
+
+  it('revokes with the certificate key when the account key is not used', async () => {
+    const account = await newAccount();
+    const names = [name('revoke-key')];
+    const ready = await account.solveHttp01(await account.createOrder(names), http01);
+    const { derBase64Url, keys } = await createAcmeCsr(names, EC);
+    const valid = await account.waitOrder(await account.finalize(ready, derBase64Url), ['valid']);
+    const pem = await account.downloadCertificate(valid);
+
+    // a fresh object that never registered: only the certificate key signs
+    const stranger = new AcmeAccount(newClient(), await generateKeyPair(EC));
+    await stranger.revokeCertificateWithKey(pem, keys, 1);
     await expect(account.revokeCertificate(pem)).rejects.toBeInstanceOf(AlreadyRevokedError);
   });
 });

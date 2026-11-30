@@ -235,9 +235,9 @@ export class AccountError extends AcmeOperationError {
     });
   }
 
-  /** A generated certificate key pair has no private key (should not happen). */
+  /** A certificate key pair has no private key. */
   public static missingPrivateKey(): AccountError {
-    return new AccountError('Generated certificate key pair has no private key');
+    return new AccountError('Certificate key pair has no private key');
   }
 
   public static noAccountUrl(): AccountError {
