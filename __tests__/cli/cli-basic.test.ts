@@ -98,3 +98,18 @@ describe('acme-love CLI', () => {
     }),
   );
 });
+
+describe('removed options (#115)', () => {
+  test('cert --force is rejected as an unknown option', async () => {
+    process.env.ACME_CLI_TEST = '1';
+    const err = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      await expect(runCli(['cert', '--force'])).rejects.toMatchObject({
+        code: 'commander.unknownOption',
+      });
+    } finally {
+      err.mockRestore();
+      delete process.env.ACME_CLI_TEST;
+    }
+  });
+});

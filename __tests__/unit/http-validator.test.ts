@@ -107,25 +107,12 @@ describe('validateHttp01ChallengeByUrl', () => {
     expect(callOpts.headers['User-Agent']).toBe('custom/1.0');
   });
 
-  it('rejects private IPv6 addresses', async () => {
-    for (const ip of ['::1', 'fe80::1', 'fc00::1', 'fd00::1']) {
-      const result = await validateHttp01ChallengeByUrl(
-        `http://[${ip}]/.well-known/acme-challenge/token`,
-        'auth',
-      );
-      expect(result.ok).toBe(false);
-      expect(result.reasons!.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('rejects private IPv4 addresses', async () => {
-    for (const ip of ['127.0.0.1', '10.0.0.1', '169.254.1.1', '172.16.0.1', '192.168.1.1']) {
-      const result = await validateHttp01ChallengeByUrl(
-        `http://${ip}/.well-known/acme-challenge/token`,
-        'auth',
-      );
-      expect(result.ok).toBe(false);
-      expect(result.reasons![0]).toContain('SSRF');
+  it('checks private, loopback and local hosts since 4.0 (#152)', async () => {
+    mockRequest.mockResolvedValue(mockResponse(200, 'auth'));
+    for (const host of ['10.0.0.1', '127.0.0.1', '[::1]', '[fd00::1]', 'localhost', 'ca.local']) {
+      const url = `http://${host}/.well-known/acme-challenge/token`;
+      expect(await validateHttp01ChallengeByUrl(url, 'auth')).toMatchObject({ ok: true });
+      expect(mockRequest.mock.calls.at(-1)![0]).toBe(url);
     }
   });
 
@@ -135,33 +122,6 @@ describe('validateHttp01ChallengeByUrl', () => {
       'auth',
     );
     expect(result.ok).toBe(false);
-  });
-
-  it('rejects localhost domain', async () => {
-    const result = await validateHttp01ChallengeByUrl(
-      'http://localhost/.well-known/acme-challenge/token',
-      'auth',
-    );
-    expect(result.ok).toBe(false);
-    expect(result.reasons![0]).toContain('SSRF');
-  });
-
-  it('rejects .local domain', async () => {
-    const result = await validateHttp01ChallengeByUrl(
-      'http://foo.local/.well-known/acme-challenge/token',
-      'auth',
-    );
-    expect(result.ok).toBe(false);
-    expect(result.reasons![0]).toContain('SSRF');
-  });
-
-  it('rejects .localhost subdomain', async () => {
-    const result = await validateHttp01ChallengeByUrl(
-      'http://sub.localhost/.well-known/acme-challenge/token',
-      'auth',
-    );
-    expect(result.ok).toBe(false);
-    expect(result.reasons![0]).toContain('SSRF');
   });
 
   it('rejects ftp protocol', async () => {
@@ -210,10 +170,10 @@ describe('redirects and IPv6 (#133)', () => {
     expect(mockRequest).toHaveBeenCalledTimes(4);
 
     mockRequest.mockReset();
-    mockRequest.mockResolvedValue(mockResponse(301, '', { location: 'http://localhost/x' }));
+    mockRequest.mockResolvedValue(mockResponse(301, '', { location: 'ftp://example.com/x' }));
     const r = await validateHttp01ChallengeByUrl(URL0, 'ka');
     expect(r.ok).toBe(false);
-    expect(r.reasons![0]).toContain('SSRF blocked');
+    expect(r.reasons![0]).toContain('protocol');
   });
 
   it('accepts a bracketed public IPv6 URL', async () => {
@@ -223,5 +183,25 @@ describe('redirects and IPv6 (#133)', () => {
       'ka',
     );
     expect(r.ok).toBe(true);
+  });
+});
+
+describe('validateHttp01Challenge result contract (#184)', () => {
+  beforeEach(() => {
+    mockRequest.mockReset();
+  });
+
+  it('returns ok: false for an invalid domain instead of throwing', async () => {
+    const r = await validateHttp01Challenge('not valid!', 'token', 'ka');
+    expect(r).toEqual({ ok: false, reasons: ['Invalid domain name: "not valid!"'] });
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('puts an IPv6 identifier in brackets', async () => {
+    mockRequest.mockResolvedValue(mockResponse(200, 'ka'));
+    expect((await validateHttp01Challenge('2001:db8::1', 'tok', 'ka')).ok).toBe(true);
+    expect(mockRequest.mock.calls[0]![0]).toBe(
+      'http://[2001:db8::1]/.well-known/acme-challenge/tok',
+    );
   });
 });

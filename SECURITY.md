@@ -6,11 +6,12 @@ We actively support the following versions of acme-love:
 
 | Version | Supported          | Status                                                 |
 | ------- | ------------------ | ------------------------------------------------------ |
-| 3.x     | :white_check_mark: | Current (latest)                                       |
+| 4.x     | :white_check_mark: | Current (latest)                                       |
+| 3.x     | :warning:          | Security and critical fixes for 6 months after 4.0.0   |
 | 2.x     | :warning:          | Security and critical fixes until 2027-05-31 (Node 20) |
 | < 2.0   | :x:                | No longer supported                                    |
 
-Fixes are released for the latest 3.x minor. Upgrade to the latest version before reporting.
+Fixes are released for the latest 4.x minor; 3.x and 2.x fixes ship from the `3.x` and `2.x` branches (npm dist-tags `release-3.x`, `release-2.x`). Upgrade to the latest version before reporting.
 
 ## Reporting a Vulnerability
 

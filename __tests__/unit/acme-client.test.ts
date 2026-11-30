@@ -1,6 +1,7 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 // Updated to import from public entrypoint (AcmeClient, provider, AcmeHttpClient)
-import { AcmeClient, provider, AcmeHttpClient } from '../../src/index.js';
+import { AcmeClient, provider } from '../../src/index.js';
+import { AcmeHttpClient } from '../../src/lib/transport/http-client.js';
 
 // Helper to build a minimal ParsedResponseData compatible object
 function makeGetResponse(statusCode: number, body: unknown) {

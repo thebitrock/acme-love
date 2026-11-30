@@ -12,9 +12,10 @@ import * as jose from 'jose';
 
 import type { webcrypto } from 'crypto';
 import type { AcmeClient } from './acme-client.js';
-import { NonceManager, type NonceManagerOptions } from '../managers/nonce-manager.js';
+import type { AccountUrl } from '../types/branded.js';
+import { NonceManager, type NonceOptions } from '../managers/nonce-manager.js';
 import type { AcmeDirectory } from '../types/directory.js';
-import type { ParsedResponseData } from '../transport/http-client.js';
+import type { AcmeResponse, FlattenedJws } from '../types/response.js';
 import { withRetry } from '../transport/retry.js';
 import { retryAfterMsFromHeaders } from '../utils/retry-after.js';
 import { RATE_LIMIT_MAX_RETRIES, RATE_LIMIT_MAX_WAIT_MS } from '../constants/defaults.js';
@@ -61,13 +62,18 @@ export interface RateLimitRetryOptions {
 
 const RATE_LIMIT_STATUSES = new Set([429, 503]);
 
+/** The three members RFC 8555 sends; jose's type also allows `header` and an absent `protected`. */
+function flattened(jws: jose.FlattenedJWS): FlattenedJws {
+  return { protected: jws.protected ?? '', payload: jws.payload, signature: jws.signature };
+}
+
 /** Internal: a rate-limited response raised so that withRetry retries it */
 class RetryableResponse extends Error {
-  constructor(public readonly response: ParsedResponseData) {
+  constructor(public readonly response: AcmeResponse) {
     super(`HTTP ${response.statusCode}`);
   }
 
-  public get headers(): ParsedResponseData['headers'] {
+  public get headers(): AcmeResponse['headers'] {
     return this.response.headers;
   }
 }
@@ -121,12 +127,21 @@ function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): str
  * Low-level signing layer that produces JWS-authenticated POST requests
  * with automatic nonce management, algorithm detection, and EAB support.
  */
+/** Options of {@link AcmeRequestSigner.signedPost}. */
+export interface SignedPostOptions {
+  /** Sign with a `jwk` header instead of `kid` (newAccount, revocation with the certificate key) */
+  forceJwk?: boolean;
+  /** Aborts the request in flight and any rate-limit wait; rejects with `signal.reason` */
+  signal?: AbortSignal;
+}
+
 export class AcmeRequestSigner {
-  public kid: string;
+  /** Account URL used as the JWS `kid`; undefined until the account is known */
+  public kid: AccountUrl | undefined;
 
   private readonly client: AcmeClient;
   private nonce: NonceManager | null = null;
-  private readonly nonceOptions: Partial<NonceManagerOptions>;
+  private readonly nonceOptions: NonceOptions;
   private jwsAlgorithm: string | null = null;
   private readonly retry: RateLimitRetryOptions | undefined;
   private jwk: Promise<jose.JWK> | undefined;
@@ -137,15 +152,16 @@ export class AcmeRequestSigner {
     client: AcmeClient,
     keys: AccountKeys,
     opts: {
-      kid?: string;
-      nonce?: Partial<NonceManagerOptions>;
+      kid?: AccountUrl;
+      nonce?: NonceOptions;
+      /** @internal Test injection; not part of the public API. */
       nonceManager?: NonceManager;
       retry?: RateLimitRetryOptions;
     },
   ) {
     this.client = client;
     this.accountKeys = keys;
-    this.kid = opts.kid || '';
+    this.kid = opts.kid;
     this.nonceOptions = opts.nonce || {};
     this.retry = opts.retry;
     if (opts.nonceManager) {
@@ -179,12 +195,18 @@ export class AcmeRequestSigner {
    *
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.5
    */
-  public async createKeyChangeJws(newKeys: AccountKeys, url: string): Promise<jose.FlattenedJWS> {
+  public async createKeyChangeJws(newKeys: AccountKeys, url: string): Promise<FlattenedJws> {
     const newJwk = await jose.exportJWK(newKeys.publicKey);
     const payload = { account: this.kid, oldKey: await this.publicJwk() };
-    return new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(payload)))
-      .setProtectedHeader({ alg: jwsAlgorithmFromJwk(newJwk, newKeys.publicKey), jwk: newJwk, url })
-      .sign(newKeys.privateKey);
+    return flattened(
+      await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(payload)))
+        .setProtectedHeader({
+          alg: jwsAlgorithmFromJwk(newJwk, newKeys.publicKey),
+          jwk: newJwk,
+          url,
+        })
+        .sign(newKeys.privateKey),
+    );
   }
 
   public async getDirectory(): Promise<AcmeDirectory> {
@@ -196,23 +218,21 @@ export class AcmeRequestSigner {
    *
    * @param url - Target ACME resource URL
    * @param payload - Request payload (object, string, Uint8Array, or null for POST-as-GET)
-   * @param forceJwk - Force use of jwk header instead of kid (required for newAccount)
-   * @param signal - Aborts the request in flight and any rate-limit wait; rejects
-   *   with `signal.reason`
+   * @param options - `forceJwk` (newAccount) and `signal`
    *
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.2
    */
   public async signedPost(
     url: string,
     payload: string | Record<string, unknown> | Uint8Array | null | undefined,
-    forceJwk = false,
-    signal?: AbortSignal,
-  ): Promise<ParsedResponseData> {
+    options: SignedPostOptions = {},
+  ): Promise<AcmeResponse> {
+    const { forceJwk = false, signal } = options;
     const nonceManager = await this.ensureNonceManager();
     const namespace = new URL(this.client.directoryUrl).host;
     const alg = await this.getAlgorithm();
 
-    const send = (): Promise<ParsedResponseData> =>
+    const send = (): Promise<AcmeResponse> =>
       nonceManager.withNonceRetry(namespace, async (nonce) => {
         const protectedHeader: Record<string, unknown> = {
           alg,
@@ -302,7 +322,7 @@ export class AcmeRequestSigner {
   public async createExternalAccountBindingJws(
     eab: ExternalAccountBinding,
     url: string,
-  ): Promise<jose.FlattenedJWS> {
+  ): Promise<FlattenedJws> {
     // Validate EAB HMAC key is valid base64url
     if (!/^[A-Za-z0-9_-]+$/.test(eab.hmacKey)) {
       throw AccountError.invalidEabKey();
@@ -311,24 +331,11 @@ export class AcmeRequestSigner {
     const publicKeyJwk = await this.publicJwk();
     const hmacKey = jose.base64url.decode(eab.hmacKey);
 
-    return await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(publicKeyJwk)))
-      .setProtectedHeader({ alg: 'HS256', kid: eab.kid, url })
-      .sign(hmacKey);
-  }
-
-  /**
-   * Create the External Account Binding as a compact JWS string.
-   *
-   * @deprecated CAs reject this form: RFC 8555 §7.3.4 requires a flattened JWS
-   * object. Use {@link createExternalAccountBindingJws}. Kept for compatibility;
-   * removed in 4.0.
-   */
-  public async createExternalAccountBinding(
-    eab: ExternalAccountBinding,
-    url: string,
-  ): Promise<string> {
-    const jws = await this.createExternalAccountBindingJws(eab, url);
-    return `${jws.protected}.${jws.payload}.${jws.signature}`;
+    return flattened(
+      await new jose.FlattenedSign(new TextEncoder().encode(JSON.stringify(publicKeyJwk)))
+        .setProtectedHeader({ alg: 'HS256', kid: eab.kid, url })
+        .sign(hmacKey),
+    );
   }
 
   private async ensureNonceManager(): Promise<NonceManager> {

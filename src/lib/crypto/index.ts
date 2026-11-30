@@ -12,7 +12,6 @@ export {
   type AcmeRsaAlgorithm,
   type AcmeCertificateAlgorithm,
   type AcmeCryptoKeyPair,
-  type AcmeAccountKeyPair,
   type CreateCsrResult,
 } from './csr.js';
 export {

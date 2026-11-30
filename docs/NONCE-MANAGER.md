@@ -31,12 +31,17 @@ For N sequential operations this doubles network latency. Parallel operations fi
 ## Quick Start
 
 ```ts
-import { NonceManager } from 'acme-love';
-import { httpGet } from './http-wrapper.js'; // must return { status, headers, data }
+import { NonceManager, type FetchLike } from 'acme-love';
+
+// FetchLike returns an AcmeResponse: { statusCode, headers, body }
+const fetchNonce: FetchLike = async (url) => {
+  const res = await fetch(url, { method: 'HEAD' });
+  return { statusCode: res.status, headers: Object.fromEntries(res.headers), body: undefined };
+};
 
 const nm = new NonceManager({
   newNonceUrl: 'https://acme-v02.api.letsencrypt.org/acme/new-nonce',
-  fetch: httpGet,
+  fetch: fetchNonce,
   maxPool: 32,
   prefetchLowWater: 4,
   prefetchHighWater: 16,
@@ -53,7 +58,7 @@ const nonce = await nm.get('letsencrypt');
 ```ts
 const response = await nm.withNonceRetry(namespace, async (nonce) => {
   const jws = await sign(payload, nonce);
-  return httpPost(url, jws); // must return HttpResponse<T>
+  return httpPost(url, jws); // must return an AcmeResponse
 });
 ```
 
@@ -66,10 +71,10 @@ If the server answers with a problem document whose `type` ends with `:badNonce`
 | Option              | Type                  | Default | Description                                                |
 | ------------------- | --------------------- | ------- | ---------------------------------------------------------- |
 | `newNonceUrl`       | `string`              | —       | Absolute ACME newNonce endpoint                            |
-| `fetch`             | `FetchLike`           | —       | Function performing HEAD/GET returning `HttpResponse`      |
+| `fetch`             | `FetchLike`           | —       | HEAD/GET of the URL, resolving to an `AcmeResponse`        |
 | `maxAgeMs`          | `number`              | 120000  | Discard nonce older than this (avoid replay window issues) |
 | `maxPool`           | `number`              | 32      | Hard upper bound of stored nonces                          |
-| `prefetchLowWater`  | `number`              | 5       | When pool size below this, start prefetching (0 disables)  |
+| `prefetchLowWater`  | `number`              | 0       | When pool size below this, start prefetching (0 disables)  |
 | `prefetchHighWater` | `number`              | 10      | Target level to fill up to (<= maxPool)                    |
 | `log`               | `(msg,...args)=>void` | noop    | Diagnostic logger                                          |
 
@@ -112,7 +117,7 @@ Drops pooled nonces for all namespaces (or one). Requests still waiting in `get(
 
 | Scenario                        | Suggested Settings                                                  |
 | ------------------------------- | ------------------------------------------------------------------- |
-| Low traffic / sequential        | `prefetchLowWater: 0` (disabled)                                    |
+| Low traffic / sequential        | default (`prefetchLowWater: 0`, disabled)                           |
 | Moderate parallelism (5‑10 ops) | `prefetchLowWater: 4`, `prefetchHighWater: 12`, `maxPool: 32`       |
 | High burst                      | Increase `maxPool` (e.g. 64) and proportionally highWater (e.g. 32) |
 

@@ -5,12 +5,12 @@
  */
 
 import { createErrorFromProblem } from '../errors/factory.js';
-import type { ParsedResponseData } from '../transport/http-client.js';
+import type { AcmeResponse } from '../types/response.js';
 import { isRetryableError, withRetry } from '../transport/retry.js';
 
 /** The part of AcmeRequestSigner used here (no import: acme-client uses this module) */
 interface SignedPoster {
-  signedPost(url: string, payload: null): Promise<ParsedResponseData>;
+  signedPost(url: string, payload: null): Promise<AcmeResponse>;
 }
 
 export { abortableSleep } from '../transport/retry.js';
@@ -21,10 +21,7 @@ export { abortableSleep } from '../transport/retry.js';
  *
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.7
  */
-export function expectStatus(
-  response: ParsedResponseData,
-  ok: readonly number[] = [200],
-): ParsedResponseData {
+export function expectStatus(response: AcmeResponse, ok: readonly number[] = [200]): AcmeResponse {
   if (!ok.includes(response.statusCode)) {
     throw createErrorFromProblem(response.body, response.headers, response.statusCode);
   }
@@ -51,9 +48,9 @@ export async function postAsGet<T>(signer: SignedPoster, url: string): Promise<T
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.6
  */
 export async function retryIdempotent(
-  read: () => Promise<ParsedResponseData>,
+  read: () => Promise<AcmeResponse>,
   context: string,
-): Promise<ParsedResponseData> {
+): Promise<AcmeResponse> {
   return withRetry(
     async () => {
       const response = await read();
@@ -79,7 +76,7 @@ export async function retryIdempotent(
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
  */
 export function httpsLocation(
-  response: ParsedResponseData,
+  response: AcmeResponse,
   onInvalid: (url: string) => Error,
 ): string | undefined {
   const raw = response.headers.location;

@@ -11,6 +11,7 @@ import {
   validateHttp01ChallengeByUrl,
   type AcmeCertificateAlgorithm,
   type AccountKeys,
+  type AccountUrl,
   type ObtainCertificateChallenge,
 } from '../../index.js';
 import { createSpinner, heading, kv, paint, symbols, render } from '../logger.js';
@@ -47,7 +48,6 @@ export interface CertCommandOptions {
   certAlgo?: string;
   eabKid?: string;
   eabHmacKey?: string;
-  force?: boolean;
   /** Certificate profile from the CA's directory (`meta.profiles`) */
   profile?: string;
   /** Set by interactive mode: ask for a profile when the CA offers any */
@@ -198,10 +198,6 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
     separateAlgos = algoConfig.separateAlgos;
   }
 
-  if (options.force) {
-    console.log(symbols.warn + ' --force has no effect and will be removed in 4.0');
-  }
-
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
@@ -239,7 +235,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
 
   const client = new AcmeClient(directoryUrl, { nonce: { maxPool: 64 } });
   let accountKeys: AccountKeys;
-  let kid: string | undefined;
+  let kid: AccountUrl | undefined;
 
   if (existsSync(accountKeyPath)) {
     console.log(symbols.info + ' Using existing account key');
@@ -463,7 +459,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
       })();
       if (!proceed) {
         console.log('User indicated record not ready yet. Aborting.');
-        throw new Error('Cancelled by user');
+        throw new UsageError('Cancelled by user');
       }
       spin.start('Issuing certificate');
     },
@@ -485,7 +481,7 @@ function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateC
       spin.stop();
       const proceed =
         hooks.yes || (await confirm({ message: 'HTTP challenge file deployed?', default: false }));
-      if (!proceed) throw new Error('Cancelled by user');
+      if (!proceed) throw new UsageError('Cancelled by user');
     },
     waitFor: async (prep) => {
       const maxAttempts = 12;

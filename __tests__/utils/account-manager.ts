@@ -1,3 +1,4 @@
+import { asAccountUrl } from '../../src/lib/types/branded.js';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { exportPKCS8, exportSPKI, importPKCS8, importSPKI } from 'jose';
@@ -183,7 +184,7 @@ export class TestAccountManager {
     // Initialize directory first (required for NonceManager in new API)
     await client.getDirectory();
 
-    const sessionOptions = kid ? { kid } : {};
+    const sessionOptions = kid ? { kid: asAccountUrl(kid) } : {};
     const account = new AcmeAccount(client, accountKeys, sessionOptions);
 
     // Ensure account is registered and get/save kid

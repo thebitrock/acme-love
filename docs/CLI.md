@@ -89,7 +89,7 @@ acme-love <command> --help
 ### 2. Create Account Key
 
 ```bash
-# Create account key in account-key.json file
+# Create ./certificates/account-key.json, where cert, renew and revoke look by default
 acme-love create-account-key
 
 # Specify file path and algorithm
@@ -98,7 +98,7 @@ acme-love create-account-key -o ./my-account.json --algo ec-p384
 
 **Options:**
 
-- `-o, --output <path>` - Output path for account key (default: `./account-key.json`)
+- `-o, --output <path>` - Output path for account key (default: `./certificates/account-key.json`)
 - `--algo <algo>` - Key algorithm: `ec-p256`, `ec-p384`, `ec-p521`, `rsa-2048`, `rsa-3072`, `rsa-4096` (default: `ec-p256`)
 
 ### 3. Certificate Command
@@ -123,8 +123,8 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | ------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `-d, --domain <name>`     | Domain name; repeat or comma-separate for one certificate with several names          | `-d acme-love.com,*.acme-love.com`       |
 | `-e, --email <email>`     | Contact for a new account (optional; not needed once the account exists)              | `-e admin@acme-love.com`                 |
-| `--staging`               | Use Let's Encrypt staging                                                             | `--staging`                              |
-| `--production`            | Use Let's Encrypt production                                                          | `--production`                           |
+| `--staging`               | Staging of `--provider` (Let's Encrypt without it)                                    | `--staging`                              |
+| `--production`            | Production of `--provider` (Let's Encrypt without it)                                 | `--production`                           |
 | `--directory <url>`       | Custom ACME directory                                                                 | `--directory https://acme.ca.com/dir`    |
 | `--provider <name>`       | Preset CA: `letsencrypt`, `google`, `zerossl`                                         | `--provider google`                      |
 | `--env <env>`             | Preset environment: `staging` or `production` (default)                               | `--env staging`                          |
@@ -156,7 +156,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 - `ACME_DOMAIN`: the domain being validated.
 - `ACME_TOKEN`: the HTTP-01 token. It is empty for DNS-01.
 
-`--deploy-hook` runs once after `cert` or `renew` has written a new certificate and key, and never when `renew` finds nothing due. It gets `ACME_CERT_FILE`, `ACME_KEY_FILE` and `ACME_DOMAINS` (comma-separated). If it fails, the command exits with code 1; the new files stay in place.
+`--deploy-hook` runs once after `cert` or `renew` has written a new certificate and key, and never when `renew` finds nothing due. It gets `ACME_CERT_FILE`, `ACME_KEY_FILE` and `ACME_DOMAINS` (comma-separated). If it fails, the command exits with code 5; the new files stay in place.
 
 The values are passed only in the environment, never inserted into the command line. Hooks run in the system shell: `sh` on Linux and macOS (`$ACME_RECORD_NAME`), `cmd.exe` on Windows (`%ACME_RECORD_NAME%`). After the hook runs, the CLI checks the authoritative DNS servers (DNS-01) or fetches the URL (HTTP-01) until the record or file is visible, then answers the challenge. When `_acme-challenge.<domain>` is a CNAME (for example delegated to acme-dns), the check follows it to the target's servers, as the CA does. Use `--dns-timeout` for slow DNS providers, and `--no-precheck` when the client cannot see what the CA sees (split-horizon DNS, a private CA).
 
@@ -206,6 +206,8 @@ All four subcommands read the account key from `--account-key` (default `<output
 - **`rollover`** writes the new key to `<file>.next` before it sends the key change. When the CA confirms the change, `<file>.next` replaces the key file. If the CA refuses, the old file stays and `<file>.next` is deleted.
 - **`deactivate`** asks for confirmation unless you pass `--yes`.
 
+`--staging` and `--production` pick the environment of `--provider` (`--provider google --staging` is Google's staging directory); without `--provider` they mean Let's Encrypt. `--directory` cannot be combined with the other directory flags, and `--staging` with `--production` or a different `--env` is an error (exit 2).
+
 Without a directory flag (`--staging`, `--production`, `--directory`, `--provider`), every command shows a CA menu, but only in a terminal. Under `--yes`, `--json`, cron or CI (stdin is not a TTY) it exits with code 2 instead.
 
 If the account key is lost, revoke with the certificate key instead: `acme-love revoke --cert site.crt --key-file site.key --production`.
@@ -218,9 +220,10 @@ If the account key is lost, revoke with the certificate key instead: `acme-love 
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`       | Success, including `renew` when renewal is not due yet                                                                                                     |
 | `1`       | Unexpected error                                                                                                                                           |
-| `2`       | Invalid or missing command-line input                                                                                                                      |
+| `2`       | Invalid or missing command-line input (unknown option value such as `--cert-algo`), or a prompt answered with no                                           |
 | `3`       | A challenge or authorization failed (DNS, HTTP, CAA, TLS checks). Only `cert` and `renew` use this code; for other commands these CA errors exit with `4`. |
 | `4`       | The CA rejected a request (rate limit, bad CSR, account error)                                                                                             |
+| `5`       | `cert` or `renew` wrote the new certificate and key, but `--deploy-hook` failed                                                                            |
 
 ```bash
 acme-love status --cert ./certificates/example.com.crt --provider letsencrypt --json | jq .renewal.due

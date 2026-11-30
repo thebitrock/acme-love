@@ -8,13 +8,13 @@
  */
 
 import type { AcmeAccountObject } from '../types/account.js';
+import type { FlattenedJws } from '../types/response.js';
 import {
   asAccountUrl,
   type AccountUrl,
   type Base64UrlString,
   type PemString,
 } from '../types/branded.js';
-import type { FlattenedJWS } from 'jose';
 import type { AcmeClient } from './acme-client.js';
 import {
   AcmeRequestSigner,
@@ -42,7 +42,7 @@ import {
   type AcmeCertificateAlgorithm,
   type AcmeCryptoKeyPair,
 } from '../crypto/csr.js';
-import type { NonceManagerOptions } from '../managers/nonce-manager.js';
+import type { NonceOptions } from '../managers/nonce-manager.js';
 import type {
   AcmeIdentifier,
   AcmeOrder,
@@ -132,9 +132,9 @@ const DEFAULT_CERT_KEY: AcmeCertificateAlgorithm = {
  */
 export interface AcmeAccountOptions {
   /** Pre-existing account kid (if account already registered) */
-  kid?: string;
-  /** Per-account NonceManager overrides */
-  nonce?: Partial<NonceManagerOptions>;
+  kid?: AccountUrl;
+  /** Per-account nonce pool settings */
+  nonce?: NonceOptions;
   /** External account binding for CAs that require it */
   externalAccountBinding?: ExternalAccountBinding;
   /** Opt-in wait-and-retry for 429/503 responses (off by default) */
@@ -204,10 +204,10 @@ export class AcmeAccount {
 
   /** Account key identifier (set after registration) */
   public get kid(): AccountUrl | undefined {
-    return this.signer.kid ? asAccountUrl(this.signer.kid) : undefined;
+    return this.signer.kid;
   }
 
-  public set kid(value: string) {
+  public set kid(value: AccountUrl) {
     this.signer.kid = value;
   }
 
@@ -232,7 +232,7 @@ export class AcmeAccount {
     const payload: {
       contact?: string[];
       termsOfServiceAgreed: true;
-      externalAccountBinding?: FlattenedJWS;
+      externalAccountBinding?: FlattenedJws;
     } = {
       ...(contact !== undefined && { contact: contactUris(contact) }),
       termsOfServiceAgreed,
@@ -246,7 +246,7 @@ export class AcmeAccount {
     }
 
     const response = expectStatus(
-      await this.signer.signedPost(directory.newAccount, payload, true),
+      await this.signer.signedPost(directory.newAccount, payload, { forceJwk: true }),
       [200, 201],
     );
 
@@ -255,10 +255,10 @@ export class AcmeAccount {
       throw AccountError.noAccountUrl();
     }
 
-    this.signer.kid = accountUrl;
+    this.signer.kid = asAccountUrl(accountUrl);
 
     return {
-      accountUrl: asAccountUrl(accountUrl),
+      accountUrl: this.signer.kid,
       account: response.body as AcmeAccountObject,
     };
   }
@@ -273,15 +273,19 @@ export class AcmeAccount {
   public async findAccount(): Promise<{ accountUrl: AccountUrl; account: AcmeAccountObject }> {
     const directory = await this.getDirectory();
     const response = expectStatus(
-      await this.signer.signedPost(directory.newAccount, { onlyReturnExisting: true }, true),
+      await this.signer.signedPost(
+        directory.newAccount,
+        { onlyReturnExisting: true },
+        { forceJwk: true },
+      ),
       [200],
     );
     const accountUrl = httpsLocation(response, AccountError.invalidAccountUrl);
     if (!accountUrl) {
       throw AccountError.noAccountUrl();
     }
-    this.signer.kid = accountUrl;
-    return { accountUrl: asAccountUrl(accountUrl), account: response.body as AcmeAccountObject };
+    this.signer.kid = asAccountUrl(accountUrl);
+    return { accountUrl: this.signer.kid, account: response.body as AcmeAccountObject };
   }
 
   /**
@@ -322,6 +326,7 @@ export class AcmeAccount {
       throw AccountError.notRegistered();
     }
     const { keyChange } = await this.getDirectory();
+    if (!keyChange) throw AccountError.notSupported('keyChange');
     const inner = await this.signer.createKeyChangeJws(newKeys, keyChange);
     expectStatus(await this.signer.signedPost(keyChange, { ...inner }), [200]);
     this.signer.replaceKeys(newKeys);
@@ -497,9 +502,10 @@ export class AcmeAccount {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.6
    */
   public async revokeCertificate(certificatePem: string, reason?: number): Promise<void> {
-    const directory = await this.getDirectory();
+    const { revokeCert } = await this.getDirectory();
+    if (!revokeCert) throw AccountError.notSupported('revokeCert');
     expectStatus(
-      await this.signer.signedPost(directory.revokeCert, revocationPayload(certificatePem, reason)),
+      await this.signer.signedPost(revokeCert, revocationPayload(certificatePem, reason)),
     );
   }
 
@@ -522,7 +528,8 @@ export class AcmeAccount {
     if (!privateKey) {
       throw AccountError.missingPrivateKey();
     }
-    const directory = await this.getDirectory();
+    const { revokeCert } = await this.getDirectory();
+    if (!revokeCert) throw AccountError.notSupported('revokeCert');
     const signer = new AcmeRequestSigner(
       this.client,
       { privateKey, publicKey },
@@ -531,11 +538,9 @@ export class AcmeAccount {
       },
     );
     expectStatus(
-      await signer.signedPost(
-        directory.revokeCert,
-        revocationPayload(certificatePem, reason),
-        true,
-      ),
+      await signer.signedPost(revokeCert, revocationPayload(certificatePem, reason), {
+        forceJwk: true,
+      }),
     );
   }
 

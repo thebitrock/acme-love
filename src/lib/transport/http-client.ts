@@ -1,7 +1,7 @@
 import { getGlobalDispatcher, type Dispatcher } from 'undici';
 import { debugHttp } from '../utils/debug.js';
 import { buildUserAgent } from '../utils/user-agent.js';
-import { TransportError } from '../errors/acme-operation-errors.js';
+import { AcmeOperationError, TransportError } from '../errors/acme-operation-errors.js';
 
 // Extend ResponseData with parsed body
 export interface ParsedResponseData extends Omit<Dispatcher.ResponseData, 'body'> {
@@ -163,7 +163,9 @@ export class AcmeHttpClient {
       return { ...res, body: data };
     } catch (err) {
       debugHttp('%s %s error: %s', method, url, (err as Error).message);
-      throw err;
+      // An abort stays an abort (the caller asked for it); our own errors pass as they are
+      if (signal?.aborted || err instanceof AcmeOperationError) throw err;
+      throw TransportError.network(method, url, err);
     }
   }
 

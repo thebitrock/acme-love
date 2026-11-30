@@ -1,3 +1,4 @@
+import { asAccountUrl } from '../../src/lib/types/branded.js';
 import { describe, it, expect, jest } from '@jest/globals';
 import { createPrivateKey, webcrypto } from 'node:crypto';
 import {
@@ -26,7 +27,7 @@ async function accountWithSpies(kid?: string) {
   const account = new AcmeAccount(
     new AcmeClient('https://ca.test/dir'),
     await generateKeyPair(EC),
-    kid ? { kid } : {},
+    kid ? { kid: asAccountUrl(kid) } : {},
   );
   const calls: string[] = [];
   const spy = <K extends keyof AcmeAccount>(name: K, value: unknown) =>
