@@ -55,14 +55,37 @@ export function presetUrl(name: string, env = 'production'): string {
 }
 
 /**
+ * Directory from the flags, or undefined when none is given. `--staging` and
+ * `--production` are the environment of `--provider` (Let's Encrypt without it);
+ * contradicting combinations are a UsageError.
+ */
+export function directoryFromFlags(opts: DirectoryFlags): string | undefined {
+  if (opts.staging && opts.production) {
+    throw new UsageError('Use either --staging or --production, not both');
+  }
+  const envFlag = opts.staging ? 'staging' : opts.production ? 'production' : undefined;
+  if (envFlag && opts.env && opts.env !== envFlag) {
+    throw new UsageError(`--${envFlag} contradicts --env ${opts.env}`);
+  }
+  if (opts.directory) {
+    if (envFlag || opts.provider || opts.env) {
+      throw new UsageError(
+        '--directory cannot be combined with --provider, --env, --staging or --production',
+      );
+    }
+    return opts.directory;
+  }
+  if (!envFlag && !opts.provider && !opts.env) return undefined;
+  return presetUrl(opts.provider ?? 'letsencrypt', envFlag ?? opts.env);
+}
+
+/**
  * Resolve an ACME directory URL using flags or interactive selection.
  * @returns The chosen directory URL.
  */
 export async function resolveDirectoryUrl(opts: DirectoryFlags): Promise<string> {
-  if (opts.staging) return provider.letsencrypt.staging.directoryUrl;
-  if (opts.production) return provider.letsencrypt.production.directoryUrl;
-  if (opts.directory) return opts.directory;
-  if (opts.provider || opts.env) return presetUrl(opts.provider ?? 'letsencrypt', opts.env);
+  const flagged = directoryFromFlags(opts);
+  if (flagged) return flagged;
   // A menu under cron or CI would fail with an unhelpful prompt error (exit 1).
   if (opts.yes || opts.json || !process.stdin.isTTY) {
     const why = opts.json ? '--json' : opts.yes ? '--yes' : 'a non-interactive run';
