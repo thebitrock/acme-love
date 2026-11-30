@@ -104,22 +104,13 @@ export function createErrorFromProblem(
     return nonProblemError(problem, httpStatus);
   }
 
-  type Problem = {
-    type?: string;
-    detail?: string;
-    title?: string;
-    status?: number;
-    instance?: string;
-    algorithms?: string[] | undefined;
-    retryAfter?: string | number | undefined;
-    subproblems?: unknown[] | undefined;
-  };
+  // RFC 7807 fields come from the server: use them only when they have the expected type.
+  const p = problem as Record<string, unknown>;
+  const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
-  const p = problem as Problem;
-
-  const type: string = p.type ?? ACME_ERROR.serverInternal;
+  const type: string = str(p.type) ?? ACME_ERROR.serverInternal;
   let effectiveType = type;
-  const detail: string = p.detail ?? p.title ?? 'Unknown error';
+  const detail: string = str(p.detail) ?? str(p.title) ?? 'Unknown error';
   // Fallback mapping (A): some CAs return detail 'Errors during validation' with missing/incorrect type
   if (
     (!p.type || p.type === ACME_ERROR.serverInternal) &&
@@ -129,8 +120,11 @@ export function createErrorFromProblem(
   ) {
     effectiveType = ACME_ERROR.compound;
   }
-  const status: number | undefined = p.status ?? httpStatus;
-  const instance: string | undefined = p.instance;
+  const status: number | undefined = typeof p.status === 'number' ? p.status : httpStatus;
+  const instance: string | undefined = str(p.instance);
+  const algorithms = Array.isArray(p.algorithms)
+    ? p.algorithms.filter((a): a is string => typeof a === 'string')
+    : undefined;
 
   const ctor = FACTORY[effectiveType as AcmeErrorType] ?? AcmeError;
   let err: AcmeError;
@@ -142,14 +136,18 @@ export function createErrorFromProblem(
   ) {
     err = new ServerMaintenanceError(detail, status);
   } else if (ctor === BadSignatureAlgorithmError) {
-    err = new BadSignatureAlgorithmError(detail, status, p.algorithms);
+    err = new BadSignatureAlgorithmError(detail, status, algorithms);
   } else if (ctor === RateLimitedError) {
     const headerMs = retryAfterMsFromHeaders(headers);
+    const bodyDate =
+      typeof p.retryAfter === 'string' || typeof p.retryAfter === 'number'
+        ? new Date(p.retryAfter)
+        : undefined;
     const retryAfter =
       headerMs !== null
         ? new Date(Date.now() + headerMs)
-        : p.retryAfter
-          ? new Date(p.retryAfter)
+        : bodyDate && !Number.isNaN(bodyDate.getTime())
+          ? bodyDate
           : undefined;
 
     err = new RateLimitedError(detail, status ?? 429, retryAfter);
