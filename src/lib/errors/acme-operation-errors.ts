@@ -128,6 +128,11 @@ export class OrderError extends AcmeOperationError {
   public readonly code = 'ORDER_ERROR';
   public readonly type = 'order';
 
+  /** A CSR or order needs at least one identifier. */
+  public static noIdentifiers(): OrderError {
+    return new OrderError('dnsNames must contain at least one DNS name or IP address');
+  }
+
   public static noFinalizeUrl(): OrderError {
     return new OrderError('Order does not have finalize URL', { missing: 'finalize' });
   }
@@ -192,6 +197,14 @@ export class OrderError extends AcmeOperationError {
 export class NonceError extends AcmeOperationError {
   public readonly code = 'NONCE_ERROR';
   public readonly type = 'nonce';
+
+  /** No nonce arrived for a waiting request in time. */
+  public static timeout(namespace: string, timeoutMs: number): NonceError {
+    return new NonceError(
+      `Nonce request timeout after ${timeoutMs}ms for namespace: ${namespace}`,
+      { namespace, timeoutMs },
+    );
+  }
 
   /** A nonce request was still waiting when its pool was cleared. */
   public static cleared(namespace: string): NonceError {
@@ -276,6 +289,46 @@ export class AccountError extends AcmeOperationError {
       accountUrl,
     });
   }
+
+  /** The account key is not an EC P-256/384/521 or RSA key. */
+  public static unsupportedKey(detail: string): AccountError {
+    return new AccountError(`Unsupported ${detail}`, { action: 'unsupported_key' });
+  }
+
+  /** The EAB HMAC key is not base64url (RFC 8555 §7.3.4). */
+  public static invalidEabKey(): AccountError {
+    return new AccountError('EAB HMAC key must be a valid base64url-encoded string', {
+      action: 'invalid_eab_key',
+    });
+  }
+}
+
+/**
+ * Errors of the HTTP transport before or while a response is read
+ */
+export class TransportError extends AcmeOperationError {
+  public readonly code = 'TRANSPORT_ERROR';
+  public readonly type = 'transport';
+
+  /** ACME requests are HTTPS only (RFC 8555 §6.1). */
+  public static insecureUrl(url: string, protocol: string): TransportError {
+    return new TransportError(`ACME protocol requires HTTPS, got "${protocol}" for ${url}`, {
+      url,
+    });
+  }
+
+  public static invalidUrl(url: string, cause: unknown): TransportError {
+    const error = new TransportError(`Invalid URL: ${url}`, { url });
+    Object.defineProperty(error, 'cause', { value: cause, enumerable: false });
+    return error;
+  }
+
+  /** The response body is larger than the client accepts. */
+  public static bodyTooLarge(maxBytes: number): TransportError {
+    return new TransportError(`Response body exceeds maximum allowed size of ${maxBytes} bytes`, {
+      maxBytes,
+    });
+  }
 }
 
 /**
@@ -288,7 +341,8 @@ export type AcmeOperationErrorType =
   | AccountError
   | NonceError
   | DirectoryError
-  | RenewalInfoError;
+  | RenewalInfoError
+  | TransportError;
 
 /**
  * Type guards for error type checking
@@ -319,6 +373,10 @@ export function isNonceError(error: unknown): error is NonceError {
 
 export function isRenewalInfoError(error: unknown): error is RenewalInfoError {
   return error instanceof RenewalInfoError;
+}
+
+export function isTransportError(error: unknown): error is TransportError {
+  return error instanceof TransportError;
 }
 
 export function isAcmeOperationError(error: unknown): error is AcmeOperationErrorType {

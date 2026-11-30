@@ -19,6 +19,7 @@ import {
 import { asBase64Url, asPem, type Base64UrlString, type PemString } from '../types/branded.js';
 import { toAcmeIdentifier } from '../utils/identifiers.js';
 import { webcrypto } from 'crypto';
+import { OrderError } from '../errors/acme-operation-errors.js';
 
 // Node's built-in WebCrypto (always present on Node 22+)
 const provider = webcrypto;
@@ -124,7 +125,7 @@ export async function createAcmeCsr(
   keys?: AcmeCryptoKeyPair,
 ): Promise<CreateCsrResult> {
   if (!dnsNames?.length) {
-    throw new Error('dnsNames must contain at least one DNS name or IP address');
+    throw OrderError.noIdentifiers();
   }
   // Same normalisation as the order, so the CSR names match its identifiers
   const ids = dnsNames.map(toAcmeIdentifier);

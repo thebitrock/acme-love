@@ -47,12 +47,24 @@ function issuanceOptions(cmd: Command): Command {
     .option('--challenge <type>', 'Challenge type: dns-01 or http-01', 'dns-01')
     .option('--account-algo <algo>', 'Account key algorithm', 'ec-p256')
     .option('--cert-algo <algo>', 'Certificate key algorithm', 'ec-p256')
-    .option('--eab-kid <kid>', 'External Account Binding key identifier')
-    .option('--eab-hmac-key <key>', 'External Account Binding HMAC key (base64url)')
+    .option('--eab-kid <kid>', 'External Account Binding key identifier (or ACME_EAB_KID)')
+    .option(
+      '--eab-hmac-key <key>',
+      'External Account Binding HMAC key, base64url (or ACME_EAB_HMAC_KEY)',
+    )
     .option('--profile <name>', "Certificate profile from the CA's directory (e.g. shortlived)")
     .option('--dns-hook <cmd>', 'Command that publishes the DNS-01 TXT record (no prompt)')
     .option('--http-webroot <dir>', 'Write HTTP-01 files under <dir>/.well-known/acme-challenge/')
     .option('--cleanup-hook <cmd>', 'Command that removes a challenge after validation')
+    .option(
+      '--dns-timeout <seconds>',
+      'How long to wait for the TXT record to appear (default 120)',
+    )
+    .option('--no-precheck', 'Answer the challenge without checking the record or file locally')
+    .option(
+      '--deploy-hook <cmd>',
+      'Command run after a new certificate was written (ACME_CERT_FILE, ACME_KEY_FILE, ACME_DOMAINS)',
+    )
     .option('-y, --yes', 'Non-interactive: never prompt (for cron and CI)');
 }
 

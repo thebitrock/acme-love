@@ -85,6 +85,7 @@ export {
   NonceError,
   DirectoryError,
   RenewalInfoError,
+  TransportError,
   isAuthorizationError,
   isChallengeError,
   isOrderError,
@@ -92,6 +93,7 @@ export {
   isNonceError,
   isDirectoryError,
   isRenewalInfoError,
+  isTransportError,
   isAcmeOperationError,
   type AcmeOperationErrorType,
 } from './errors/acme-operation-errors.js';

@@ -52,10 +52,9 @@ export interface SolveChallengeOptions {
   /** Polling of the order after the challenges were answered */
   poll?: WaitOrderOptions;
   /**
-   * Cancel the solve: checked before each authorization and challenge
-   * response, and passed to the order poll. Rejects with `signal.reason`;
-   * `cleanup` still runs. A request already in flight finishes (bounded by
-   * `AcmeClientOptions.http.timeoutMs`).
+   * Cancel the solve: checked before each authorization, aborts the challenge
+   * response and order poll requests in flight, and the waits between polls
+   * and rate-limit retries. Rejects with `signal.reason`; `cleanup` still runs.
    */
   signal?: AbortSignal;
 }
@@ -398,7 +397,7 @@ export class AcmeChallengeSolver {
       }
       await opts.waitFor(preparation);
       opts.signal?.throwIfAborted();
-      await this.completeChallenge(challenge);
+      await this.completeChallenge(challenge, opts.signal);
     }
 
     for (const { preparation } of deferred) {
@@ -418,11 +417,11 @@ export class AcmeChallengeSolver {
   /**
    * Complete a specific challenge by notifying the ACME server
    */
-  private async completeChallenge(challenge: AcmeChallenge): Promise<void> {
+  private async completeChallenge(challenge: AcmeChallenge, signal?: AbortSignal): Promise<void> {
     if (challenge.status === CHALLENGE_STATUS.VALID) {
       return;
     }
 
-    expectStatus(await this.signer.signedPost(challenge.url, {}));
+    expectStatus(await this.signer.signedPost(challenge.url, {}, false, signal));
   }
 }
