@@ -7,6 +7,7 @@
 export {
   generateKeyPair,
   createAcmeCsr,
+  exportPrivateKeyPem,
   type AcmeEcAlgorithm,
   type AcmeRsaAlgorithm,
   type AcmeCertificateAlgorithm,

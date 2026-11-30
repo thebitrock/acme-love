@@ -1,3 +1,9 @@
+## [3.3.0](https://github.com/thebitrock/acme-love/compare/v3.2.0...v3.3.0) (2026-11-30)
+
+### Features
+
+- **core:** one-call obtainCertificate() API ([9e8070d](https://github.com/thebitrock/acme-love/commit/9e8070d2d4609ecedfea142daf71b32568552381)), closes [PKCS#8](https://github.com/thebitrock/PKCS/issues/8) [#38](https://github.com/thebitrock/acme-love/issues/38) [#40](https://github.com/thebitrock/acme-love/issues/40)
+
 ## [3.2.0](https://github.com/thebitrock/acme-love/compare/v3.1.0...v3.2.0) (2026-11-30)
 
 ### Features
