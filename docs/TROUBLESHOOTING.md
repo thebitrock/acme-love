@@ -38,16 +38,6 @@ DEBUG=acme-love:* node your-app.js
 
 Debug lines go to stderr. `DEBUG` entries are separated by commas or spaces; only `*`, `acme-love:*` and `acme-love:<namespace>` turn them on, so `DEBUG=express:*` in your app does not.
 
-```ts
-// Programmatic control for tests or specific environments
-import { disableDebug } from 'acme-love';
-
-// Ensure clean logs in production
-if (process.env.NODE_ENV === 'production') {
-  disableDebug();
-}
-```
-
 **DNS Challenge Validation Timeout**
 
 ```bash
