@@ -1,3 +1,4 @@
+import { chmodSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { UsageError } from './errors.js';
 
@@ -38,4 +39,26 @@ export function certificateFilePaths(
   if (!isDnsName(domain)) throw new UsageError(`Invalid domain name "${domain}"`);
   const base = domain.replace(/^\*\./, '_wildcard.');
   return { certPath: join(outputDir, `${base}.crt`), keyPath: join(outputDir, `${base}.key`) };
+}
+
+/**
+ * Write several files so that a crash, a full disk or a reload in between
+ * never leaves a mix of old and new content: each file goes to `<path>.tmp`
+ * (with its final mode) first, and only when all are written are they renamed
+ * over their targets.
+ */
+export function writeFilesAtomic(files: { path: string; data: string; mode?: number }[]): void {
+  const written: string[] = [];
+  try {
+    for (const { path, data, mode } of files) {
+      const tmp = `${path}.tmp`;
+      writeFileSync(tmp, data, mode === undefined ? {} : { mode });
+      written.push(tmp);
+      if (mode !== undefined) chmodSync(tmp, mode); // the umask may have narrowed it
+    }
+  } catch (error) {
+    for (const tmp of written) rmSync(tmp, { force: true });
+    throw error;
+  }
+  files.forEach(({ path }, i) => renameSync(written[i] as string, path));
 }
