@@ -35,6 +35,8 @@ export {
   type SolveChallengeOptions,
   type SolveDns01Options,
   type SolveHttp01Options,
+  type SolveTlsAlpn01Options,
+  type SolveCustomChallengeOptions,
 } from './core/acme-challenge-solver.js';
 
 // Error handling
@@ -154,6 +156,9 @@ export {
   generateKeyPair,
   createAcmeCsr,
   exportPrivateKeyPem,
+  createTlsAlpn01Certificate,
+  ACME_IDENTIFIER_OID,
+  type TlsAlpn01Certificate,
   inspectCertificate,
   splitPemChain,
   type CertificateInfo,

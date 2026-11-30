@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { X509Certificate, createPrivateKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:tls';
 import { Agent } from 'undici';
 import {
   AcmeClient,
@@ -288,6 +289,39 @@ suite('Pebble integration', () => {
     await account.revokeCertificate(pem, 4);
     await expect(account.revokeCertificate(pem)).rejects.toBeInstanceOf(AlreadyRevokedError);
   });
+
+  // Pebble connects to <identifier>:5001; the host is the Docker network's gateway.
+  // Opt-in (PEBBLE_TLS_ALPN=1): a firewall between containers and the host blocks it.
+  (process.env.PEBBLE_TLS_ALPN ? it : it.skip)(
+    'issues for an IP address over TLS-ALPN-01 with our validation certificate',
+    async () => {
+      const ip = process.env.PEBBLE_HOST_IP ?? '10.30.50.1';
+      let server: Server | undefined;
+      try {
+        const account = await newAccount();
+        const { certificate } = await account.obtainCertificate({
+          identifiers: [ip],
+          challenge: {
+            type: 'tls-alpn-01',
+            setTls: async (p) => {
+              const { certificate: cert, privateKey: key } = p.additional as Record<string, string>;
+              server = createServer({ cert, key, ALPNProtocols: ['acme-tls/1'] });
+              await new Promise<void>((resolve) => server?.listen(5001, '0.0.0.0', resolve));
+            },
+            waitFor: async () => {},
+            cleanup: async () => {
+              await new Promise((resolve) => server?.close(resolve));
+              server = undefined;
+            },
+          },
+          poll: { intervalMs: 500 },
+        });
+        expect(new X509Certificate(certificate).subjectAltName).toBe(`IP Address:${ip}`);
+      } finally {
+        server?.close();
+      }
+    },
+  );
 
   it('lists the alternate chain and picks it by its root issuer name', async () => {
     const account = await newAccount();

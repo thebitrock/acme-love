@@ -32,6 +32,8 @@ import {
   AcmeChallengeSolver,
   type SolveDns01Options,
   type SolveHttp01Options,
+  type SolveTlsAlpn01Options,
+  type SolveCustomChallengeOptions,
 } from './acme-challenge-solver.js';
 import {
   createAcmeCsr,
@@ -78,7 +80,8 @@ export interface AcmeAccountRegistrationPayload {
 /** Challenge for `obtainCertificate()`: the type plus that solver's callbacks */
 export type ObtainCertificateChallenge =
   | ({ type: 'dns-01' } & Omit<SolveDns01Options, 'signal'>)
-  | ({ type: 'http-01' } & Omit<SolveHttp01Options, 'signal'>);
+  | ({ type: 'http-01' } & Omit<SolveHttp01Options, 'signal'>)
+  | ({ type: 'tls-alpn-01' } & Omit<SolveTlsAlpn01Options, 'signal'>);
 
 /** Options for {@link AcmeAccount.obtainCertificate} */
 export interface ObtainCertificateOptions {
@@ -427,7 +430,9 @@ export class AcmeAccount {
     const ready =
       challenge.type === 'dns-01'
         ? await this.solveDns01(order, { ...challenge, ...solveOpts })
-        : await this.solveHttp01(order, { ...challenge, ...solveOpts });
+        : challenge.type === 'http-01'
+          ? await this.solveHttp01(order, { ...challenge, ...solveOpts })
+          : await this.solveTlsAlpn01(order, { ...challenge, ...solveOpts });
 
     signal?.throwIfAborted();
     const { derBase64Url, keys } = await createAcmeCsr(
@@ -549,6 +554,23 @@ export class AcmeAccount {
 
   public async solveDns01(order: AcmeOrder, opts: SolveDns01Options): Promise<AcmeOrder> {
     return this.challenges.solveDns01(order, opts);
+  }
+
+  /** @see https://datatracker.ietf.org/doc/html/rfc8737#section-3 */
+  public async solveTlsAlpn01(order: AcmeOrder, opts: SolveTlsAlpn01Options): Promise<AcmeOrder> {
+    return this.challenges.solveTlsAlpn01(order, opts);
+  }
+
+  /**
+   * Answer any challenge type, for example one this library does not know yet.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5.1
+   */
+  public async solveChallenge(
+    order: AcmeOrder,
+    opts: SolveCustomChallengeOptions,
+  ): Promise<AcmeOrder> {
+    return this.challenges.solveChallenge(order, opts);
   }
 
   public async solveHttp01(order: AcmeOrder, opts: SolveHttp01Options): Promise<AcmeOrder> {

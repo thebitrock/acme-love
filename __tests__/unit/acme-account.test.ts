@@ -53,6 +53,8 @@ function makeMockChallenges(): AcmeChallengeSolver {
     acceptChallenge: jest.fn<AnyFn>().mockResolvedValue({ type: 'dns-01', status: 'processing' }),
     solveDns01: jest.fn<AnyFn>().mockResolvedValue({ status: 'ready' }),
     solveHttp01: jest.fn<AnyFn>().mockResolvedValue({ status: 'ready' }),
+    solveTlsAlpn01: jest.fn<AnyFn>().mockResolvedValue({ status: 'ready' }),
+    solveChallenge: jest.fn<AnyFn>().mockResolvedValue({ status: 'ready' }),
   } as unknown as AcmeChallengeSolver;
 }
 
@@ -440,6 +442,21 @@ describe('AcmeAccount', () => {
         const opts = { setHttp: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() };
         await diAccount.solveHttp01(order, opts);
         expect(mockChallenges.solveHttp01).toHaveBeenCalledWith(order, opts);
+      });
+
+      test('solveTlsAlpn01 and solveChallenge delegate to challenges', async () => {
+        const order = { status: 'pending' } as any;
+        const tls = { setTls: jest.fn<AnyFn>(), waitFor: jest.fn<AnyFn>() };
+        await diAccount.solveTlsAlpn01(order, tls);
+        expect(mockChallenges.solveTlsAlpn01).toHaveBeenCalledWith(order, tls);
+        const custom = {
+          challengeType: 'x-01',
+          prepareChallenge: jest.fn<AnyFn>(),
+          setChallenge: jest.fn<AnyFn>(),
+          waitFor: jest.fn<AnyFn>(),
+        };
+        await diAccount.solveChallenge(order, custom);
+        expect(mockChallenges.solveChallenge).toHaveBeenCalledWith(order, custom);
       });
     });
 

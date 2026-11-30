@@ -9,12 +9,8 @@
  */
 
 import { isIP } from 'node:net';
-import type {
-  AcmeOrder,
-  AcmeAuthorization,
-  AcmeChallenge,
-  AcmeChallengeType,
-} from '../types/order.js';
+import type { AcmeOrder, AcmeAuthorization, AcmeChallenge } from '../types/order.js';
+import { createTlsAlpn01Certificate } from '../crypto/tls-alpn.js';
 import {
   ORDER_STATUS,
   AUTHORIZATION_STATUS,
@@ -74,6 +70,29 @@ export interface SolveDns01Options extends SolveChallengeOptions {
 export interface SolveHttp01Options extends SolveChallengeOptions {
   /** Serve `value` at the `target` URL (`/.well-known/acme-challenge/<token>`) */
   setHttp: (preparation: ChallengePreparation) => Promise<void>;
+}
+
+/** Options for {@link AcmeChallengeSolver.solveTlsAlpn01} */
+export interface SolveTlsAlpn01Options extends SolveChallengeOptions {
+  /**
+   * Serve `additional.certificate` / `additional.privateKey` (PEM) on port 443
+   * of `target` for TLS connections with ALPN `acme-tls/1`
+   */
+  setTls: (preparation: ChallengePreparation) => Promise<void>;
+}
+
+/** Options for {@link AcmeChallengeSolver.solveChallenge}: any challenge type */
+export interface SolveCustomChallengeOptions extends SolveChallengeOptions {
+  /** Challenge type to answer, for example a type this library does not know yet */
+  challengeType: string;
+  /** What to publish for one authorization, given its key authorization */
+  prepareChallenge: (
+    authorization: AcmeAuthorization,
+    keyAuthorization: string,
+    challenge: AcmeChallenge,
+  ) => Promise<ChallengePreparation>;
+  /** Publish the preparation */
+  setChallenge: (preparation: ChallengePreparation) => Promise<void>;
 }
 
 /**
@@ -211,19 +230,35 @@ export class AcmeChallengeSolver {
   }
 
   /**
-   * Generic challenge solving flow
+   * Solve TLS-ALPN-01 for all authorizations in an order. The only type that
+   * validates an IP identifier on port 443. The preparation's `additional`
+   * holds the validation `certificate` and `privateKey` (PEM).
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8737#section-3
    */
-  private async solveChallenge(
+  public async solveTlsAlpn01(order: AcmeOrder, opts: SolveTlsAlpn01Options): Promise<AcmeOrder> {
+    return this.solveChallenge(order, {
+      challengeType: CHALLENGE_TYPE.TLS_ALPN_01,
+      prepareChallenge: async (authorization, keyAuth) => {
+        const { identifier } = authorization;
+        const cert = await createTlsAlpn01Certificate(identifier, keyAuth);
+        return { target: identifier.value, value: keyAuth, additional: { ...cert } };
+      },
+      ...opts,
+      setChallenge: opts.setTls,
+    });
+  }
+
+  /**
+   * Answer any challenge type through the same flow as `solveDns01`: pick the
+   * challenge of `challengeType` in each authorization, publish what
+   * `prepareChallenge` returns, wait, respond, poll the order, clean up.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5.1
+   */
+  public async solveChallenge(
     order: AcmeOrder,
-    opts: SolveChallengeOptions & {
-      challengeType: AcmeChallengeType;
-      prepareChallenge: (
-        authorization: AcmeAuthorization,
-        keyAuth: string,
-        challenge: AcmeChallenge,
-      ) => Promise<ChallengePreparation>;
-      setChallenge: (preparation: ChallengePreparation) => Promise<void>;
-    },
+    opts: SolveCustomChallengeOptions,
   ): Promise<AcmeOrder> {
     const published: ChallengePreparation[] = [];
     try {
@@ -237,15 +272,7 @@ export class AcmeChallengeSolver {
 
   private async answerChallenges(
     order: AcmeOrder,
-    opts: SolveChallengeOptions & {
-      challengeType: AcmeChallengeType;
-      prepareChallenge: (
-        authorization: AcmeAuthorization,
-        keyAuth: string,
-        challenge: AcmeChallenge,
-      ) => Promise<ChallengePreparation>;
-      setChallenge: (preparation: ChallengePreparation) => Promise<void>;
-    },
+    opts: SolveCustomChallengeOptions,
     published: ChallengePreparation[],
   ): Promise<AcmeOrder> {
     const deferred: { challenge: AcmeChallenge; preparation: ChallengePreparation }[] = [];
