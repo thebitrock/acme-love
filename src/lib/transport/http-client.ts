@@ -1,6 +1,7 @@
 import { getGlobalDispatcher, type Dispatcher } from 'undici';
 import { debugHttp } from '../utils/debug.js';
 import { buildUserAgent } from '../utils/user-agent.js';
+import { TransportError } from '../errors/acme-operation-errors.js';
 
 // Extend ResponseData with parsed body
 export interface ParsedResponseData extends Omit<Dispatcher.ResponseData, 'body'> {
@@ -66,27 +67,31 @@ export class AcmeHttpClient {
   }
 
   private static ensureHttps(url: string): void {
+    let parsed: URL;
     try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'https:') {
-        throw new Error(`ACME protocol requires HTTPS, got "${parsed.protocol}" for ${url}`);
-      }
+      parsed = new URL(url);
     } catch (e) {
-      if (e instanceof Error && e.message.startsWith('ACME protocol')) throw e;
-      throw new Error(`Invalid URL: ${url}`, { cause: e });
+      throw TransportError.invalidUrl(url, e);
     }
+    if (parsed.protocol !== 'https:') throw TransportError.insecureUrl(url, parsed.protocol);
   }
 
-  public async get(url: string, headers: Record<string, string> = {}): Promise<ParsedResponseData> {
-    return this.request('GET', url, headers);
+  public async get(
+    url: string,
+    headers: Record<string, string> = {},
+    signal?: AbortSignal,
+  ): Promise<ParsedResponseData> {
+    return this.request('GET', url, headers, undefined, signal);
   }
 
+  /** @param signal - aborts the request in flight; it rejects with `signal.reason` */
   public async post<T>(
     url: string,
     body: unknown,
     headers: Record<string, string> = {},
+    signal?: AbortSignal,
   ): Promise<Omit<Dispatcher.ResponseData, 'body'> & { body: T }> {
-    const res = await this.request('POST', url, headers, AcmeHttpClient.serialize(body));
+    const res = await this.request('POST', url, headers, AcmeHttpClient.serialize(body), signal);
     return res as Omit<Dispatcher.ResponseData, 'body'> & { body: T };
   }
 
@@ -103,6 +108,7 @@ export class AcmeHttpClient {
     url: string,
     headers: Record<string, string>,
     body?: string | Uint8Array | null,
+    signal?: AbortSignal,
   ): Promise<ParsedResponseData> {
     AcmeHttpClient.ensureHttps(url);
     const finalHeaders = { ...headers };
@@ -133,6 +139,7 @@ export class AcmeHttpClient {
         method,
         headers: finalHeaders,
         ...(body !== undefined && { body }),
+        ...(signal !== undefined && { signal }),
         ...(timeoutMs !== undefined && { headersTimeout: timeoutMs, bodyTimeout: timeoutMs }),
       });
       debugHttp(
@@ -172,8 +179,6 @@ export class AcmeHttpClient {
     body: Dispatcher.ResponseData['body'],
     maxBytes: number,
   ): Promise<Buffer> {
-    const tooLarge = (): Error =>
-      new Error(`Response body exceeds maximum allowed size of ${maxBytes} bytes`);
     const chunks: Buffer[] = [];
     let total = 0;
     for await (const chunk of body) {
@@ -181,7 +186,7 @@ export class AcmeHttpClient {
       total += buf.length;
       if (total > maxBytes) {
         body.destroy();
-        throw tooLarge();
+        throw TransportError.bodyTooLarge(maxBytes);
       }
       chunks.push(buf);
     }

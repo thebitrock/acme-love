@@ -25,7 +25,7 @@ export class TestAccountManager {
   private accountsDir: string;
 
   constructor() {
-    this.accountsDir = path.join(process.cwd(), 'stress-test-accounts');
+    this.accountsDir = path.join(process.cwd(), 'e2e-test-accounts');
   }
 
   async ensureAccountsDir(): Promise<void> {
@@ -69,7 +69,7 @@ export class TestAccountManager {
     const privateKeyPem = await exportPKCS8(keyPair.privateKey!);
     const publicKeyPem = await exportSPKI(keyPair.publicKey);
 
-    const accountEmail = email || `stress-test-${id}-${Date.now()}@acme-love.com`;
+    const accountEmail = email || `e2e-test-${id}-${Date.now()}@acme-love.com`;
 
     const account: TestAccount = {
       id,
@@ -128,17 +128,6 @@ export class TestAccountManager {
     }
   }
 
-  /** Get crypto keys for multiple accounts for stress testing */
-  async getMultipleAccountKeys(baseId: string, count: number): Promise<AccountKeys[]> {
-    const keys: AccountKeys[] = [];
-    for (let i = 0; i < count; i++) {
-      const accountId = `${baseId}-${i + 1}`;
-      const accountKeys = await this.getOrCreateAccountKeys(accountId);
-      keys.push(accountKeys);
-    }
-    return keys;
-  }
-
   /** Create or load a complete ACME account with registration */
   async getOrCreateAccountSession(
     id: string,
@@ -172,7 +161,7 @@ export class TestAccountManager {
         publicKey: keyPair.publicKey,
       };
 
-      const accountEmail = email || `stress-test-${id}-${Date.now()}@acme-love.com`;
+      const accountEmail = email || `e2e-test-${id}-${Date.now()}@acme-love.com`;
 
       // Save basic account info (without kid yet)
       const account: TestAccount = {
@@ -200,7 +189,7 @@ export class TestAccountManager {
     // Ensure account is registered and get/save kid
     try {
       const registrationResult = await account.register({
-        contact: [`mailto:${existing?.email || `stress-test-${id}-${Date.now()}@acme-love.com`}`],
+        contact: [`mailto:${existing?.email || `e2e-test-${id}-${Date.now()}@acme-love.com`}`],
         termsOfServiceAgreed: true,
       });
       const registrationKid = registrationResult.accountUrl;
@@ -210,7 +199,7 @@ export class TestAccountManager {
         const updatedAccount: TestAccount = {
           ...(existing || {
             id,
-            email: `stress-test-${id}-${Date.now()}@acme-love.com`,
+            email: `e2e-test-${id}-${Date.now()}@acme-love.com`,
             keyPair: {
               privateKeyPem: await exportPKCS8(accountKeys.privateKey as any),
               publicKeyPem: await exportSPKI(accountKeys.publicKey as any),
