@@ -5,6 +5,12 @@ import { handleCertCommand } from './commands/cert.js';
 import { handleCreateAccountKey } from './commands/create-account-key.js';
 import { handleInteractiveMode } from './commands/interactive.js';
 import {
+  handleAccountDeactivate,
+  handleAccountRollover,
+  handleAccountShow,
+  handleAccountUpdate,
+} from './commands/account.js';
+import {
   handleRenewCommand,
   handleRevokeCommand,
   handleStatusCommand,
@@ -20,6 +26,9 @@ function directoryOptions(cmd: Command): Command {
     .option('--env <env>', 'Preset environment: staging or production (default production)');
 }
 
+/** Commander collector for a repeatable option. */
+const collect = (value: string, previous: string[] = []): string[] => [...previous, value];
+
 /** Issuance options, shared by `cert` and `renew`. */
 function issuanceOptions(cmd: Command): Command {
   return directoryOptions(
@@ -27,7 +36,7 @@ function issuanceOptions(cmd: Command): Command {
       .option(
         '-d, --domain <name>',
         'Domain name; repeat or comma-separate for several (e.g. -d example.com,*.example.com)',
-        (value: string, previous: string[] = []) => [...previous, value],
+        collect,
       )
       .option('-e, --email <email>', 'Email for ACME account registration'),
   )
@@ -53,7 +62,11 @@ const JSON_HELP = 'Print one JSON object on stdout (implies --yes; logs go to st
  * Run a command action: with --json, human output goes to stderr and the result
  * (or the error) is one JSON object on stdout. Exit codes come from exitCodeFor().
  */
-async function run(json: boolean | undefined, action: () => Promise<object>): Promise<void> {
+async function run(
+  json: boolean | undefined,
+  action: () => Promise<object>,
+  issuance = false,
+): Promise<void> {
   const log = console.log;
   if (json) console.log = console.error;
   try {
@@ -62,7 +75,7 @@ async function run(json: boolean | undefined, action: () => Promise<object>): Pr
     if (json) log(JSON.stringify({ ok: true, ...result }));
   } catch (e) {
     console.log = log;
-    const code = exitCodeFor(e);
+    const code = exitCodeFor(e, issuance);
     if (json) {
       const message = e instanceof Error ? e.message : String(e);
       log(JSON.stringify({ ok: false, error: message, exitCode: code }));
@@ -92,7 +105,7 @@ export function createCli(): Command {
     .addOption(new Option('--force').hideHelp())
     .option('--json', JSON_HELP)
     .action((opts) =>
-      run(opts.json, () => handleCertCommand({ ...opts, yes: opts.yes || opts.json })),
+      run(opts.json, () => handleCertCommand({ ...opts, yes: opts.yes || opts.json }), true),
     );
 
   issuanceOptions(
@@ -104,12 +117,15 @@ export function createCli(): Command {
   )
     .option('--json', JSON_HELP)
     .action((opts) =>
-      run(opts.json, () =>
-        handleRenewCommand({
-          ...opts,
-          daysBefore: Number(opts.daysBefore),
-          yes: opts.yes || opts.json,
-        }),
+      run(
+        opts.json,
+        () =>
+          handleRenewCommand({
+            ...opts,
+            daysBefore: Number(opts.daysBefore),
+            yes: opts.yes || opts.json,
+          }),
+        true,
       ),
     );
 
@@ -120,10 +136,34 @@ export function createCli(): Command {
       .requiredOption('--cert <file>', 'Certificate to revoke (PEM)')
       .option('--reason <code>', 'RFC 5280 reason: 0-5 or a name such as keyCompromise, superseded')
       .option('--account-key <path>', 'Account key file (default <output>/account-key.json)')
-      .option('-o, --output <path>', 'Directory of the default account key', './certificates'),
+      .option('-o, --output <path>', 'Directory of the default account key', './certificates')
+      .option('--key-file <path>', 'Sign with the certificate key instead (account key lost)'),
   )
     .option('--json', JSON_HELP)
     .action((opts) => run(opts.json, () => handleRevokeCommand(opts)));
+
+  const account = program
+    .command('account')
+    .description('Show, update, roll over or deactivate the ACME account');
+  const accountCommand = (name: string, description: string): Command =>
+    directoryOptions(account.command(name).description(description))
+      .option('--account-key <path>', 'Account key file (default <output>/account-key.json)')
+      .option('-o, --output <path>', 'Directory of the default account key', './certificates')
+      .option('--json', JSON_HELP);
+
+  accountCommand('show', 'Show the account (finds the account URL from the key if needed)').action(
+    (opts) => run(opts.json, () => handleAccountShow(opts)),
+  );
+  accountCommand('update', 'Replace the contact addresses')
+    .option('-e, --email <email>', 'Contact address; repeat or comma-separate', collect)
+    .option('--clear-contact', 'Remove every contact address')
+    .action((opts) => run(opts.json, () => handleAccountUpdate(opts)));
+  accountCommand('rollover', 'Replace the account key with a new one')
+    .option('--algo <algo>', 'Algorithm of the new key', 'ec-p256')
+    .action((opts) => run(opts.json, () => handleAccountRollover(opts)));
+  accountCommand('deactivate', 'Deactivate the account permanently')
+    .option('-y, --yes', 'Do not ask for confirmation')
+    .action((opts) => run(opts.json, () => handleAccountDeactivate(opts)));
 
   directoryOptions(
     program

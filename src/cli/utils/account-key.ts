@@ -1,4 +1,4 @@
-import type { webcrypto } from 'crypto';
+import { createPrivateKey, createPublicKey, type webcrypto } from 'crypto';
 import { chmodSync, readFileSync, writeFileSync } from 'fs';
 import type { AccountKeys, AcmeCertificateAlgorithm } from '../../index.js';
 
@@ -60,6 +60,20 @@ export async function saveAccountKey(path: string, keys: AccountKeys): Promise<v
   };
   writeFileSync(path, JSON.stringify(data, null, 2), { mode: 0o600 });
   chmodSync(path, 0o600);
+}
+
+/**
+ * Key pair from a PEM private key (PKCS#8, SEC1 or PKCS#1), for example a
+ * certificate key written by `cert`. The public key is derived from it.
+ */
+export async function importKeyPairPem(pem: string): Promise<AccountKeys> {
+  const key = createPrivateKey(pem);
+  const privateJwk = key.export({ format: 'jwk' }) as webcrypto.JsonWebKey;
+  const publicJwk = createPublicKey(key).export({ format: 'jwk' }) as webcrypto.JsonWebKey;
+  return {
+    privateKey: await importJwk(privateJwk, 'sign'),
+    publicKey: await importJwk(publicJwk, 'verify'),
+  };
 }
 
 /** Record the account URL in an existing account key file. */
