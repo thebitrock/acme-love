@@ -1,5 +1,6 @@
 import { confirm, input, select } from '@inquirer/prompts';
 import chalk from 'chalk';
+import { X509Certificate } from 'crypto';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import {
@@ -13,7 +14,8 @@ import {
 } from '../../index.js';
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
-import { resolveDirectoryUrl } from '../utils/directories.js';
+import { hasDirectoryFlag, resolveDirectoryUrl } from '../utils/directories.js';
+import { UsageError } from '../utils/errors.js';
 import { certificateFilePaths, parseDomains } from '../utils/output.js';
 import { hookEnv, removeWebrootFile, runHook, writeWebrootFile } from '../utils/hooks.js';
 import {
@@ -53,6 +55,22 @@ export interface CertCommandOptions {
   yes?: boolean;
   /** ARI identifier of the certificate being renewed (set by `renew`) */
   replaces?: string;
+  /** Preset directory: letsencrypt, google, zerossl (with `env`) */
+  provider?: string;
+  /** Preset environment: staging or production */
+  env?: string;
+  /** Write the certificate here instead of `<output>/<name>.crt` */
+  certFile?: string;
+  /** Write the private key here instead of `<output>/<name>.key` */
+  keyFile?: string;
+}
+
+/** Result of a successful issuance, printed by `--json`. */
+export interface CertResult {
+  domains: string[];
+  certificate: string;
+  privateKey: string;
+  notAfter: string;
 }
 
 /** Hook settings that replace the manual challenge prompts. */
@@ -81,12 +99,12 @@ export async function askProfile(client: AcmeClient): Promise<string | undefined
 /** Prompt for a value, or fail in --yes mode where nothing may prompt. */
 async function required(value: string | undefined, flag: string, message: string, yes?: boolean) {
   if (value) return value;
-  if (yes) throw new Error(`${flag} is required with --yes`);
+  if (yes) throw new UsageError(`${flag} is required with --yes`);
   return input({ message });
 }
 
 /** Execute full certificate issuance flow for one certificate (one or more names). */
-export async function handleCertCommand(options: CertCommandOptions) {
+export async function handleCertCommand(options: CertCommandOptions): Promise<CertResult> {
   const given = parseDomains(options.domain);
   const domains =
     given.length > 0
@@ -96,7 +114,9 @@ export async function handleCertCommand(options: CertCommandOptions) {
         );
   const domain = domains[0] as string;
   // Validated before any ACME request: the first name becomes the output file name.
-  const { certPath, keyPath } = certificateFilePaths(options.output || './certificates', domain);
+  const defaults = certificateFilePaths(options.output || './certificates', domain);
+  const certPath = options.certFile ?? defaults.certPath;
+  const keyPath = options.keyFile ?? defaults.keyPath;
   const email = await required(
     options.email,
     '--email',
@@ -137,13 +157,17 @@ export async function handleCertCommand(options: CertCommandOptions) {
     console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
   }
 
-  if (options.yes && !options.staging && !options.production && !options.directory) {
-    throw new Error('--staging, --production or --directory is required with --yes');
+  if (options.yes && !hasDirectoryFlag(options)) {
+    throw new UsageError(
+      '--staging, --production, --directory or --provider is required with --yes',
+    );
   }
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
   mkdirSync(outputDir, { recursive: true });
+  mkdirSync(dirname(certPath), { recursive: true });
+  mkdirSync(dirname(keyPath), { recursive: true });
   mkdirSync(dirname(accountKeyPath), { recursive: true });
 
   heading('Configuration');
@@ -244,6 +268,12 @@ export async function handleCertCommand(options: CertCommandOptions) {
   heading('Success');
   kv('Certificate', certPath);
   kv('Private Key', keyPath);
+  return {
+    domains,
+    certificate: certPath,
+    privateKey: keyPath,
+    notAfter: new Date(new X509Certificate(certificate).validTo).toISOString(),
+  };
 }
 
 type Spinner = ReturnType<typeof createSpinner>;
@@ -260,7 +290,7 @@ function challengeFor(
       : challengeType === 'http-01'
         ? httpChallenge(spin, hooks)
         : undefined;
-  if (!base) throw new Error(`Unsupported challenge type: ${challengeType}`);
+  if (!base) throw new UsageError(`Unsupported challenge type: ${challengeType}`);
   const { httpWebroot, cleanupHook } = hooks;
   if (!cleanupHook && !(challengeType === 'http-01' && httpWebroot)) return base;
   return {

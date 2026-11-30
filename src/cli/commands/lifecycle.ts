@@ -11,16 +11,15 @@ import {
 } from '../../index.js';
 import { heading, kv, symbols } from '../logger.js';
 import { loadAccountKey } from '../utils/account-key.js';
-import { resolveDirectoryUrl } from '../utils/directories.js';
-import { handleCertCommand, type CertCommandOptions } from './cert.js';
+import {
+  hasDirectoryFlag,
+  resolveDirectoryUrl,
+  type DirectoryFlags,
+} from '../utils/directories.js';
+import { UsageError } from '../utils/errors.js';
+import { handleCertCommand, type CertCommandOptions, type CertResult } from './cert.js';
 
 const DAY_MS = 86_400_000;
-
-interface DirectoryFlags {
-  staging?: boolean;
-  production?: boolean;
-  directory?: string;
-}
 
 /** DNS names, expiry and remaining days of the first certificate in a PEM file. */
 export function certificateInfo(pem: string, now: Date = new Date()) {
@@ -75,38 +74,56 @@ export async function renewalDecision(
   }
 }
 
+/** Result of `status`, printed by `--json`. */
+export interface StatusResult {
+  names: string[];
+  notAfter: string;
+  daysLeft: number;
+  renewal?: { due: boolean; reason: string; explanationURL?: string };
+}
+
 /** `status --cert <file>`: names, expiry and, with a directory, the ARI window. */
-export async function handleStatusCommand(opts: DirectoryFlags & { cert: string }): Promise<void> {
+export async function handleStatusCommand(
+  opts: DirectoryFlags & { cert: string },
+): Promise<StatusResult> {
   const pem = readFileSync(opts.cert, 'utf8');
   const { names, notAfter, daysLeft } = certificateInfo(pem);
   heading('Certificate');
   kv('Names', names.join(', '));
   kv('Expires', `${notAfter.toISOString()} (${daysLeft} day(s))`);
-  if (!opts.staging && !opts.production && !opts.directory) return;
+  const result: StatusResult = { names, notAfter: notAfter.toISOString(), daysLeft };
+  if (!hasDirectoryFlag(opts)) return result;
   const client = new AcmeClient(await resolveDirectoryUrl(opts));
-  const decision = await renewalDecision(client, pem, 30);
-  kv('Renewal', `${decision.due ? 'due' : 'not due'}: ${decision.reason}`);
-  if (decision.info?.explanationURL) kv('Explanation', decision.info.explanationURL);
+  const { due, reason, info } = await renewalDecision(client, pem, 30);
+  kv('Renewal', `${due ? 'due' : 'not due'}: ${reason}`);
+  if (info?.explanationURL) kv('Explanation', info.explanationURL);
+  result.renewal = {
+    due,
+    reason,
+    ...(info?.explanationURL && { explanationURL: info.explanationURL }),
+  };
+  return result;
 }
 
 /** `renew --cert <file>`: re-issue for the same names when renewal is due. */
 export async function handleRenewCommand(
   opts: CertCommandOptions & { cert: string; daysBefore?: number },
-): Promise<void> {
+): Promise<{ renewed: boolean; reason: string; result?: CertResult }> {
   const pem = readFileSync(opts.cert, 'utf8');
   const { names } = certificateInfo(pem);
   const client = new AcmeClient(await resolveDirectoryUrl(opts));
   const decision = await renewalDecision(client, pem, opts.daysBefore ?? 30);
   if (!decision.due) {
     console.log(`${symbols.info} Not due: ${decision.reason}`);
-    return;
+    return { renewed: false, reason: decision.reason };
   }
   console.log(`${symbols.info} Renewing: ${decision.reason}`);
-  await handleCertCommand({
+  const result = await handleCertCommand({
     ...opts,
     domain: opts.domain ?? names,
     ...(decision.replaces !== undefined && { replaces: decision.replaces }),
   });
+  return { renewed: true, reason: decision.reason, result };
 }
 
 /** Revocation reason from a number (0-5) or a REVOCATION_REASON name, any case. */
@@ -119,7 +136,7 @@ export function parseRevocationReason(value: string | undefined): number | undef
     .toUpperCase();
   const code = (REVOCATION_REASON as Record<string, number>)[key];
   if (code === undefined) {
-    throw new Error(
+    throw new UsageError(
       `Unknown revocation reason "${value}"; use 0-5 or ${Object.keys(REVOCATION_REASON).join(', ')}`,
     );
   }
@@ -129,7 +146,7 @@ export function parseRevocationReason(value: string | undefined): number | undef
 /** `revoke --cert <file> [--reason]`: revoke with the account that issued it. */
 export async function handleRevokeCommand(
   opts: DirectoryFlags & { cert: string; reason?: string; accountKey?: string; output?: string },
-): Promise<void> {
+): Promise<{ revoked: true }> {
   const pem = readFileSync(opts.cert, 'utf8');
   const reason = parseRevocationReason(opts.reason);
   const accountKeyPath =
@@ -139,4 +156,5 @@ export async function handleRevokeCommand(
   const client = new AcmeClient(await resolveDirectoryUrl(opts));
   await new AcmeAccount(client, keys, { kid }).revokeCertificate(pem, reason);
   console.log(`${symbols.success} Certificate revoked`);
+  return { revoked: true };
 }

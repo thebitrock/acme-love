@@ -126,7 +126,11 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | `--staging`             | Use Let's Encrypt staging                                                             | `--staging`                           |
 | `--production`          | Use Let's Encrypt production                                                          | `--production`                        |
 | `--directory <url>`     | Custom ACME directory                                                                 | `--directory https://acme.ca.com/dir` |
+| `--provider <name>`     | Preset CA: `letsencrypt`, `google`, `zerossl`                                         | `--provider google`                   |
+| `--env <env>`           | Preset environment: `staging` or `production` (default)                               | `--env staging`                       |
 | `-o, --output <path>`   | Output directory for certificates                                                     | `-o ./certs`                          |
+| `--cert-file <path>`    | Certificate file instead of `<output>/<domain>.crt`                                   | `--cert-file /etc/ssl/site.pem`       |
+| `--key-file <path>`     | Private key file instead of `<output>/<domain>.key`                                   | `--key-file /etc/ssl/site.key`        |
 | `--account-key <path>`  | Path to account key                                                                   | `--account-key ./account.json`        |
 | `--challenge <type>`    | Challenge type: `dns-01` or `http-01`                                                 | `--challenge dns-01`                  |
 | `--account-algo <algo>` | Account key algorithm                                                                 | `--account-algo ec-p256`              |
@@ -138,6 +142,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | `--http-webroot <dir>`  | Write HTTP-01 files to `<dir>/.well-known/acme-challenge/` and remove them afterwards | `--http-webroot /var/www/html`        |
 | `--cleanup-hook <cmd>`  | Command that removes a challenge after validation                                     | `--cleanup-hook ./dns-del.sh`         |
 | `-y, --yes`             | Never prompt. A missing `--domain` or `--email` is an error.                          | `--yes`                               |
+| `--json`                | Print one JSON object on stdout; implies `--yes`, logs go to stderr                   | `--json`                              |
 
 **Output files.** The files are named after the first domain: `<name>.crt` and `<name>.key`. A wildcard name `*.example.com` gives `_wildcard.example.com.crt`. The key file is created with mode `0600`.
 
@@ -178,6 +183,22 @@ acme-love status --cert ./certificates/example.com.crt --production
 - **`renew`** takes the same options as `cert`. By default it renews all the names of the existing certificate; pass `-d` to change them. When the CA supports ARI, the new order has `replaces` set, and Let's Encrypt does not count such renewals against several rate limits. When renewal is not due yet, `renew` prints the reason and exits with code 0, so you can run it daily from cron.
 - **`revoke`** reads the account key from `--account-key` (default: `<output>/account-key.json`). That key must be the account that issued the certificate. `--reason` accepts `0`–`5` or a name: `unspecified`, `keyCompromise`, `caCompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation`.
 - **`status`** works offline. With `--staging`, `--production` or `--directory`, it also shows the CA's renewal window and whether renewal is due.
+
+### Scripting: JSON Output and Exit Codes
+
+`cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
+
+| Exit code | Meaning                                                          |
+| --------- | ---------------------------------------------------------------- |
+| `0`       | Success, including `renew` when renewal is not due yet           |
+| `1`       | Unexpected error                                                 |
+| `2`       | Invalid or missing command-line input                            |
+| `3`       | A challenge or authorization failed (DNS, HTTP, CAA, TLS checks) |
+| `4`       | The CA rejected a request (rate limit, bad CSR, account error)   |
+
+```bash
+acme-love status --cert ./certificates/example.com.crt --provider letsencrypt --json | jq .renewal.due
+```
 
 ### 5. Interactive Mode
 
