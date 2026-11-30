@@ -21,15 +21,10 @@ export function hookEnv(prep: ChallengePreparation): Record<string, string> {
 }
 
 /**
- * Run `command` in a shell with `env` added; rejects with a `ChallengeError`
- * (exit code 3) when it exits non-zero. Its stdout goes to stderr, so `--json`
- * output stays one JSON object.
+ * Run `command` in a shell with `env` added. Its stdout goes to stderr, so
+ * `--json` output stays one JSON object. Resolves with why it failed, if it did.
  */
-export function runHook(
-  command: string,
-  env: Record<string, string>,
-  challengeType: string,
-): Promise<void> {
+function execHook(command: string, env: Record<string, string>): Promise<string | undefined> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, {
       shell: true,
@@ -38,13 +33,37 @@ export function runHook(
     });
     child.on('error', reject);
     child.on('exit', (code, signal) => {
-      if (code === 0) resolve();
-      else {
-        const why = `hook "${command}" failed (${signal ?? `exit code ${code}`})`;
-        reject(ChallengeError.preparationFailed(challengeType, why));
-      }
+      resolve(
+        code === 0 ? undefined : `hook "${command}" failed (${signal ?? `exit code ${code}`})`,
+      );
     });
   });
+}
+
+/** A challenge hook; a non-zero exit rejects with a `ChallengeError` (exit code 3). */
+export async function runHook(
+  command: string,
+  env: Record<string, string>,
+  challengeType: string,
+): Promise<void> {
+  const why = await execHook(command, env);
+  if (why) throw ChallengeError.preparationFailed(challengeType, why);
+}
+
+/**
+ * --deploy-hook: runs once after a new certificate and key were written, with
+ * ACME_CERT_FILE, ACME_KEY_FILE and ACME_DOMAINS (comma-separated) set.
+ */
+export async function runDeployHook(
+  command: string,
+  files: { certFile: string; keyFile: string; domains: string[] },
+): Promise<void> {
+  const why = await execHook(command, {
+    ACME_CERT_FILE: files.certFile,
+    ACME_KEY_FILE: files.keyFile,
+    ACME_DOMAINS: files.domains.join(','),
+  });
+  if (why) throw new Error(`The certificate was written, but the deploy ${why}`);
 }
 
 /** `<webroot>/.well-known/acme-challenge/<token>`; the token is checked to be base64url. */
