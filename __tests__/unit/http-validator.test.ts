@@ -8,11 +8,11 @@ jest.unstable_mockModule('undici', () => ({ request: mockRequest }));
 const { validateHttp01Challenge, validateHttp01ChallengeByUrl } =
   await import('../../src/lib/challenges/http-validator.js');
 
-function mockResponse(statusCode: number, body: string) {
+function mockResponse(statusCode: number, body: string, headers: Record<string, string> = {}) {
   return {
     statusCode,
-    headers: { 'content-type': 'text/plain' },
-    body: { text: async () => body },
+    headers: { 'content-type': 'text/plain', ...headers },
+    body: { text: async () => body, dump: async () => {} },
   };
 }
 
@@ -180,5 +180,48 @@ describe('validateHttp01ChallengeByUrl', () => {
       'key-auth',
     );
     expect(result.ok).toBe(true);
+  });
+});
+
+describe('redirects and IPv6 (#133)', () => {
+  const URL0 = 'http://example.com/.well-known/acme-challenge/t';
+  beforeEach(() => {
+    mockRequest.mockReset();
+  });
+
+  it('follows a redirect to the key authorization', async () => {
+    mockRequest
+      .mockResolvedValueOnce(mockResponse(301, '', { location: 'https://www.example.com/k' }))
+      .mockResolvedValueOnce(mockResponse(200, 'ka'));
+    expect((await validateHttp01ChallengeByUrl(URL0, 'ka')).ok).toBe(true);
+    expect(mockRequest.mock.calls[1]![0]).toBe('https://www.example.com/k');
+  });
+
+  it('does not follow with followRedirects: false', async () => {
+    mockRequest.mockResolvedValue(mockResponse(301, '', { location: '/k' }));
+    const r = await validateHttp01ChallengeByUrl(URL0, 'ka', { followRedirects: false });
+    expect(r).toMatchObject({ ok: false, statusCode: 301 });
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops after 3 hops and checks every hop', async () => {
+    mockRequest.mockResolvedValue(mockResponse(302, '', { location: '/again' }));
+    expect((await validateHttp01ChallengeByUrl(URL0, 'ka')).statusCode).toBe(302);
+    expect(mockRequest).toHaveBeenCalledTimes(4);
+
+    mockRequest.mockReset();
+    mockRequest.mockResolvedValue(mockResponse(301, '', { location: 'http://localhost/x' }));
+    const r = await validateHttp01ChallengeByUrl(URL0, 'ka');
+    expect(r.ok).toBe(false);
+    expect(r.reasons![0]).toContain('SSRF blocked');
+  });
+
+  it('accepts a bracketed public IPv6 URL', async () => {
+    mockRequest.mockResolvedValue(mockResponse(200, 'ka'));
+    const r = await validateHttp01ChallengeByUrl(
+      'http://[2001:db8::1]/.well-known/acme-challenge/t',
+      'ka',
+    );
+    expect(r.ok).toBe(true);
   });
 });
