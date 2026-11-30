@@ -1,3 +1,9 @@
+## [3.12.6](https://github.com/thebitrock/acme-love/compare/v3.12.5...v3.12.6) (2026-11-30)
+
+### Bug Fixes
+
+- **challenges:** HTTP-01 pre-check follows redirects and accepts IPv6 URLs ([70a3ccb](https://github.com/thebitrock/acme-love/commit/70a3ccb6e0faa1f433469e637f6f88b02e3c0456)), closes [#133](https://github.com/thebitrock/acme-love/issues/133)
+
 ## [3.12.5](https://github.com/thebitrock/acme-love/compare/v3.12.4...v3.12.5) (2026-11-30)
 
 ### Bug Fixes
