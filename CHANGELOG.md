@@ -1,3 +1,9 @@
+## [3.17.1](https://github.com/thebitrock/acme-love/compare/v3.17.0...v3.17.1) (2026-11-30)
+
+### Performance Improvements
+
+- **cli:** drop ora and chalk; progress lines and node:util styleText ([2111f5b](https://github.com/thebitrock/acme-love/commit/2111f5b7d5728710d9b639e08a9f54170f83b6b2)), closes [#148](https://github.com/thebitrock/acme-love/issues/148)
+
 ## [3.17.0](https://github.com/thebitrock/acme-love/compare/v3.16.0...v3.17.0) (2026-11-30)
 
 ### Features
