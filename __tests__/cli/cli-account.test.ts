@@ -25,10 +25,10 @@ const EC = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const;
 async function keyFile(kid?: string): Promise<string> {
   const path = join(mkdtempSync(join(tmpdir(), 'acme-acct-')), 'account-key.json');
   await saveAccountKey(path, (await generateKeyPair(EC)) as any);
-  if (kid) saveAccountKid(path, kid);
+  if (kid) saveAccountKid(path, kid, DIR);
   return path;
 }
-const fileKid = (path: string) => JSON.parse(readFileSync(path, 'utf8')).kid;
+const fileKid = (path: string) => JSON.parse(readFileSync(path, 'utf8')).accounts?.[DIR];
 
 beforeEach(() => {
   jest.spyOn(console, 'log').mockImplementation(() => {});

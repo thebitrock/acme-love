@@ -180,7 +180,7 @@ acme-love revoke --cert ./certificates/example.com.crt --production --reason key
 acme-love status --cert ./certificates/example.com.crt --production
 ```
 
-- **`renew`** takes the same options as `cert`. By default it renews all the names of the existing certificate; pass `-d` to change them. When the CA supports ARI, the new order has `replaces` set, and Let's Encrypt does not count such renewals against several rate limits. When renewal is not due yet, `renew` prints the reason and exits with code 0, so you can run it daily from cron.
+- **`renew`** takes the same options as `cert`. By default it renews all the names (DNS and IP) of the existing certificate; pass `-d` to change them. The new certificate and key replace the `--cert` file and the `.key` file next to it (`site.crt` → `site.key`); `--cert-file` and `--key-file` override that. When the CA supports ARI, the new order has `replaces` set, and Let's Encrypt does not count such renewals against several rate limits. When renewal is not due yet, `renew` prints the reason and exits with code 0, so you can run it daily from cron.
 - **`revoke`** reads the account key from `--account-key` (default: `<output>/account-key.json`). That key must be the account that issued the certificate. `--reason` accepts `0`–`5` or a name: `unspecified`, `keyCompromise`, `caCompromise`, `affiliationChanged`, `superseded`, `cessationOfOperation`.
 - **`status`** shows the names, the issuer and the expiry date. It works offline. With `--staging`, `--production` or `--directory`, it also shows the CA's renewal window and whether renewal is due.
 
@@ -196,7 +196,8 @@ acme-love account deactivate --production --yes      # permanent
 
 All four subcommands read the account key from `--account-key` (default `<output>/account-key.json`) and accept `--json`.
 
-- **Missing account URL.** If the key file has no account URL, it is recovered from the key and saved into the file. If no account uses the key, the command exits with code 4.
+- **One key, several CAs.** The key file stores the account URL for each directory it was used with, so the same `account-key.json` works with `--staging` and `--production`. `cert` and `renew` register an account at a CA the file has no URL for; the other commands and `revoke` look it up there.
+- **Missing account URL.** If the key file has no account URL for this CA, it is recovered from the key and saved into the file. If no account uses the key, the command exits with code 4.
 - **`rollover`** writes the new key to `<file>.next` before it sends the key change. When the CA confirms the change, `<file>.next` replaces the key file. If the CA refuses, the old file stays and `<file>.next` is deleted.
 - **`deactivate`** asks for confirmation unless you pass `--yes`.
 
