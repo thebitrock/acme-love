@@ -89,7 +89,7 @@ acme-love <command> --help
 ### 2. Create Account Key
 
 ```bash
-# Create account key in account-key.json file
+# Create ./certificates/account-key.json, where cert, renew and revoke look by default
 acme-love create-account-key
 
 # Specify file path and algorithm

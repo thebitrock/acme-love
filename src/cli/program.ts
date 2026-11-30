@@ -187,7 +187,10 @@ export function createCli(): Command {
   program
     .command('create-account-key')
     .description('Create new ACME account private key')
-    .option('-o, --output <path>', 'Output path for account key', './account-key.json')
+    .option(
+      '-o, --output <path>',
+      'Account key file (default ./certificates/account-key.json, where cert looks)',
+    )
     .option('--algo <algo>', 'Key algorithm', 'ec-p256')
     .action((opts) =>
       run(false, async () => {
