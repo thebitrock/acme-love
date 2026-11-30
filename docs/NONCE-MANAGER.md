@@ -69,7 +69,7 @@ If the server answers with a problem document whose `type` ends with `:badNonce`
 | `fetch`             | `FetchLike`           | —       | Function performing HEAD/GET returning `HttpResponse`      |
 | `maxAgeMs`          | `number`              | 120000  | Discard nonce older than this (avoid replay window issues) |
 | `maxPool`           | `number`              | 32      | Hard upper bound of stored nonces                          |
-| `prefetchLowWater`  | `number`              | 5       | When pool size below this, start prefetching (0 disables)  |
+| `prefetchLowWater`  | `number`              | 0       | When pool size below this, start prefetching (0 disables)  |
 | `prefetchHighWater` | `number`              | 10      | Target level to fill up to (<= maxPool)                    |
 | `log`               | `(msg,...args)=>void` | noop    | Diagnostic logger                                          |
 
@@ -112,7 +112,7 @@ Drops pooled nonces for all namespaces (or one). Requests still waiting in `get(
 
 | Scenario                        | Suggested Settings                                                  |
 | ------------------------------- | ------------------------------------------------------------------- |
-| Low traffic / sequential        | `prefetchLowWater: 0` (disabled)                                    |
+| Low traffic / sequential        | default (`prefetchLowWater: 0`, disabled)                           |
 | Moderate parallelism (5‑10 ops) | `prefetchLowWater: 4`, `prefetchHighWater: 12`, `maxPool: 32`       |
 | High burst                      | Increase `maxPool` (e.g. 64) and proportionally highWater (e.g. 32) |
 
