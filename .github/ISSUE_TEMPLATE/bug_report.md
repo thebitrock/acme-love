@@ -29,7 +29,7 @@ A clear and concise description of what actually happened.
 ## Environment
 
 - **acme-love version**: [e.g. 1.5.0]
-- **Node.js version**: [e.g. 20.18.1]
+- **Node.js version**: [e.g. 22.12.0]
 - **npm version**: [e.g. 10.0.0]
 - **Operating System**: [e.g. Ubuntu 22.04, macOS 14, Windows 11]
 - **Architecture**: [e.g. x64, arm64]

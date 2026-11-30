@@ -37,7 +37,6 @@ describe('AcmeClient', () => {
     const core = new AcmeClient('https://example.test/directory');
     const dir = await core.getDirectory();
     expect(dir).toEqual(directoryBody);
-    expect(core.getDefaultNonce()).toBeDefined();
     expect(spy).toHaveBeenCalledTimes(1);
     // Second call should use cache
     const dir2 = await core.getDirectory();
@@ -67,10 +66,5 @@ describe('AcmeClient', () => {
 
     const core = new AcmeClient('https://example.test/directory');
     await expect(core.getDirectory()).rejects.toThrow(/internal oops/);
-  });
-
-  it('getDefaultNonce throws before getDirectory()', () => {
-    const core = new AcmeClient('https://example.test/directory');
-    expect(() => core.getDefaultNonce()).toThrow(/NonceManager not initialized/);
   });
 });

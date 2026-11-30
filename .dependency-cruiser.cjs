@@ -63,10 +63,7 @@ module.exports = {
       severity: 'warn',
       from: {
         path: '^src/',
-        pathNot: [
-          '\\.d\\.ts$',
-          '(compat-test|demo|example)\\.ts$', // excluded helper files
-        ],
+        pathNot: ['\\.d\\.ts$'],
         orphan: true,
       },
       to: {},

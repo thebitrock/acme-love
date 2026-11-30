@@ -12,6 +12,7 @@ export {
   type AcmeAccountRegistrationPayload,
   type AccountKeys,
   type ExternalAccountBinding,
+  type RateLimitRetryOptions,
   type ChallengePreparation,
 } from './core/acme-account.js';
 
@@ -79,10 +80,10 @@ export {
 
 // Types
 export type { AcmeDirectory, AcmeDirectoryMeta } from './types/directory.js';
+export type { AcmeAccountObject } from './types/account.js';
 export type {
   AcmeProblem,
   AcmeOrder,
-  ACMEOrder,
   AcmeOrderStatus,
   AcmeChallenge,
   AcmeChallengeStatus,
@@ -98,7 +99,6 @@ export {
   type NonceManagerOptions,
   type FetchLike,
 } from './managers/nonce-manager.js';
-export { RateLimiter, type RateLimiterOptions, RateLimitError } from './managers/rate-limiter.js';
 
 // Challenge validators
 export {
@@ -133,19 +133,6 @@ export {
   DEFAULT_RETRY_CONFIG,
   type RetryConfig,
 } from './transport/retry.js';
-export {
-  MiddlewarePipeline,
-  createDefaultPipeline,
-  timingMiddleware,
-  loggingMiddleware,
-  statusValidationMiddleware,
-  userAgentMiddleware,
-  rateLimitMiddleware,
-  acmeMiddleware,
-  type Middleware,
-  type RequestContext,
-  type ResponseContext,
-} from './transport/middleware.js';
 
 // Cryptographic operations
 export {
@@ -157,8 +144,6 @@ export {
   type AcmeCryptoKeyPair,
   type AcmeAccountKeyPair,
   type CreateCsrResult,
-  type AcmeSigner,
-  JoseAcmeSigner,
 } from './crypto/index.js';
 
 // Constants

@@ -1,54 +1,15 @@
 /**
- * RFC 8555 ACME Account Types
+ * ACME account object as returned by newAccount and account POST-as-GET.
  *
- * Type definitions for ACME account management according to RFC 8555
- */
-
-/**
- * ACME Account Status
- */
-export type AcmeAccountStatus = 'valid' | 'deactivated' | 'revoked';
-
-/**
- * ACME Account object according to RFC 8555 Section 7.3
+ * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.1.2
  */
 export interface AcmeAccountObject {
-  /** Account status */
-  status: AcmeAccountStatus;
-  /** Contact information */
+  status: 'valid' | 'deactivated' | 'revoked';
+  /** `mailto:` URLs */
   contact?: string[];
-  /** Terms of service agreement */
   termsOfServiceAgreed?: boolean;
-  /** External account binding */
-  externalAccountBinding?: Record<string, unknown>;
-  /** Account creation date */
-  createdAt?: string;
-  /** Account orders URL */
+  /** The JWS sent at registration, echoed by some servers */
+  externalAccountBinding?: unknown;
+  /** URL of the account's orders list (RFC 8555 §7.1.2.1) */
   orders?: string;
-}
-
-/**
- * ACME Account registration response
- */
-export interface AcmeAccountResponse {
-  /** Account URL */
-  accountUrl: string;
-  /** Account object */
-  account: AcmeAccountObject;
-}
-
-/**
- * ACME Problem Details according to RFC 7807
- */
-export interface AcmeProblemDetails {
-  /** Problem type URI */
-  type: string;
-  /** Human-readable problem description */
-  detail: string;
-  /** HTTP status code */
-  status?: number;
-  /** Problem instance URI */
-  instance?: string;
-  /** Additional problem-specific data */
-  [key: string]: unknown;
 }

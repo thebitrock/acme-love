@@ -17,9 +17,11 @@ import {
   NONCE_WAITER_TIMEOUT_MS,
 } from '../constants/defaults.js';
 import { debugNonce } from '../utils/debug.js';
+import type { Nonce } from '../types/branded.js';
+import { withRetry, type RetryConfig } from '../transport/retry.js';
 
 /** RFC 8555 §6.5.1: a nonce is base64url; the length cap keeps the pool sane */
-function isValidNonce(nonce: string): boolean {
+function isValidNonce(nonce: string): nonce is Nonce {
   return nonce.length <= 256 && /^[A-Za-z0-9_-]+$/.test(nonce);
 }
 
@@ -35,7 +37,6 @@ async function isBadNonceResponse(res: ParsedResponseData): Promise<boolean> {
   }
   return createErrorFromProblem(await safeReadBody(res)) instanceof BadNonceError;
 }
-import { RateLimiter } from './rate-limiter.js';
 
 /**
  * Minimal fetch-like function signature returning a ParsedResponseData
@@ -62,13 +63,16 @@ export interface NonceManagerOptions {
   prefetchLowWater?: number;
   /** Target fill level for prefetch (must be >= lowWater). Optional. */
   prefetchHighWater?: number;
-  /** Rate limiter for handling Let's Encrypt API limits. If not provided, creates default one. */
-  rateLimiter?: RateLimiter;
+  /**
+   * Retry policy for newNonce fetches. Network errors and HTTP 408/429/5xx are
+   * retried with backoff, honouring Retry-After. Defaults to `DEFAULT_RETRY_CONFIG`.
+   */
+  retry?: Partial<RetryConfig>;
 }
 
 /** Outstanding nonce requests waiting for a nonce */
 interface PendingWaiter {
-  resolve: (value: string) => void;
+  resolve: (value: Nonce) => void;
   reject: (error: unknown) => void;
   timeout?: NodeJS.Timeout;
 }
@@ -78,7 +82,7 @@ interface PendingWaiter {
  */
 export interface NonceEntry {
   /** The nonce value from the ACME server */
-  value: string;
+  value: Nonce;
   /** When this nonce was fetched (for staleness detection) */
   timestamp: number;
 }
@@ -87,11 +91,10 @@ export interface NonceEntry {
  * RFC 8555 ACME Nonce Manager
  *
  * Manages anti-replay nonces for ACME protocol operations according to RFC 8555 Section 6.5.
- * Provides nonce pooling, prefetching, rate limiting, and automatic staleness management.
+ * Provides nonce pooling, prefetching, newNonce retries, and automatic staleness management.
  */
 export class NonceManager {
   private readonly opts: Required<NonceManagerOptions>;
-  private readonly rateLimiter: RateLimiter;
   private readonly pool = new Map<string, NonceEntry[]>();
   private readonly pending = new Map<string, PendingWaiter[]>();
   private readonly refilling = new Set<string>();
@@ -102,10 +105,9 @@ export class NonceManager {
       maxPool: NONCE_MAX_POOL_SIZE,
       prefetchLowWater: NONCE_PREFETCH_LOW_WATER,
       prefetchHighWater: NONCE_PREFETCH_HIGH_WATER,
-      rateLimiter: new RateLimiter(),
+      retry: {},
       ...opts,
     };
-    this.rateLimiter = this.opts.rateLimiter;
   }
 
   /**
@@ -114,9 +116,8 @@ export class NonceManager {
    * @param namespace - Optional namespace for nonce isolation (default: 'default')
    * @returns Promise resolving to a fresh nonce value
    * @throws {BadNonceError} When nonce fetch fails
-   * @throws {RateLimitError} When rate limited
    */
-  public async get(namespace = 'default'): Promise<string> {
+  public async get(namespace = 'default'): Promise<Nonce> {
     debugNonce('NonceManager.get() namespace=%s', namespace);
 
     // Clean stale nonces first
@@ -150,7 +151,7 @@ export class NonceManager {
 
     // No nonces available, queue waiter and start refill
     debugNonce('No cached nonce available, queueing request: namespace=%s', namespace);
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<Nonce>((resolve, reject) => {
       const waiter: PendingWaiter = {
         resolve: (value) => {
           if (waiter.timeout) clearTimeout(waiter.timeout);
@@ -313,41 +314,42 @@ export class NonceManager {
   /**
    * Fetch a new nonce and add it to the pool
    */
-  private async fetchNewNonce(namespace: string): Promise<string> {
+  private async fetchNewNonce(namespace: string): Promise<Nonce> {
     debugNonce('Fetching new nonce: namespace=%s', namespace);
 
-    return this.rateLimiter.executeWithRetry(async () => {
-      const response = await this.opts.fetch(this.opts.newNonceUrl);
+    return withRetry(
+      async () => {
+        const response = await this.opts.fetch(this.opts.newNonceUrl);
 
-      if (response.statusCode !== 200 && response.statusCode !== 204) {
-        // For 503/429 errors, make sure the error has the proper structure for rate limiter
-        if (response.statusCode === 503 || response.statusCode === 429) {
-          const error = new Error(`newNonce failed: HTTP ${response.statusCode}`) as Error & {
-            status: number;
-            headers: Record<string, string | string[] | undefined>;
-          };
-          error.status = response.statusCode;
-          error.headers = response.headers;
-          throw error;
+        if (response.statusCode !== 200 && response.statusCode !== 204) {
+          // 503/429 carry statusCode and headers so withRetry retries after Retry-After
+          if (response.statusCode === 503 || response.statusCode === 429) {
+            throw Object.assign(new Error(`newNonce failed: HTTP ${response.statusCode}`), {
+              statusCode: response.statusCode,
+              headers: response.headers,
+            });
+          }
+
+          const problem = await safeReadBody(response);
+          throw createErrorFromProblem(problem, response.headers, response.statusCode);
         }
 
-        const problem = await safeReadBody(response);
-        throw createErrorFromProblem(problem, response.headers, response.statusCode);
-      }
+        const nonceHeader = response.headers['replay-nonce'];
+        if (!nonceHeader || typeof nonceHeader !== 'string') {
+          throw new BadNonceError('No replay-nonce header in response');
+        }
+        // RFC 8555: nonce must be base64url, enforce reasonable length
+        if (!isValidNonce(nonceHeader)) {
+          throw new BadNonceError(`Invalid nonce format or length (${nonceHeader.length} chars)`);
+        }
 
-      const nonceHeader = response.headers['replay-nonce'];
-      if (!nonceHeader || typeof nonceHeader !== 'string') {
-        throw new BadNonceError('No replay-nonce header in response');
-      }
-      // RFC 8555: nonce must be base64url, enforce reasonable length
-      if (!isValidNonce(nonceHeader)) {
-        throw new BadNonceError(`Invalid nonce format or length (${nonceHeader.length} chars)`);
-      }
-
-      debugNonce('Fetched new nonce: namespace=%s', namespace);
-      this.putNonce(namespace, nonceHeader);
-      return nonceHeader;
-    }, 'new-nonce');
+        debugNonce('Fetched new nonce: namespace=%s', namespace);
+        this.putNonce(namespace, nonceHeader);
+        return nonceHeader;
+      },
+      this.opts.retry,
+      'new-nonce',
+    );
   }
 
   /**
@@ -437,7 +439,7 @@ export class NonceManager {
    */
   public async withNonceRetry(
     namespace: string,
-    fn: (nonce: string) => Promise<ParsedResponseData>,
+    fn: (nonce: Nonce) => Promise<ParsedResponseData>,
     maxAttempts = 3,
   ): Promise<ParsedResponseData> {
     for (let attempt = 1; ; attempt++) {
@@ -492,7 +494,7 @@ export class NonceManager {
   /**
    * Add a nonce to the pool for a namespace
    */
-  private putNonce(namespace: string, nonce: string): void {
+  private putNonce(namespace: string, nonce: Nonce): void {
     const pool = this.pool.get(namespace) || [];
 
     // Deduplicate - don't add if already exists

@@ -133,6 +133,12 @@ export class OrderError extends AcmeOperationError {
     return new OrderError('Order does not have certificate URL', { missing: 'certificate' });
   }
 
+  public static invalidCertificate(certificateUrl: string): OrderError {
+    return new OrderError('Certificate download did not return a PEM certificate chain', {
+      certificateUrl,
+    });
+  }
+
   public static timeout(
     targetStatuses: string[],
     currentStatus: string,

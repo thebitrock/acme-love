@@ -2,7 +2,6 @@ import { describe, it, expect, jest } from '@jest/globals';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { NonceManager } from '../../src/lib/managers/nonce-manager.js';
-import { RateLimiter } from '../../src/lib/managers/rate-limiter.js';
 import type { ParsedResponseData } from '../../src/lib/transport/http-client.js';
 
 const FRESH = 'fresh-nonce-from-new-nonce-endpoint';
@@ -30,7 +29,6 @@ function manager() {
     fetch,
     prefetchLowWater: 0,
     prefetchHighWater: 0,
-    rateLimiter: new RateLimiter({ minIntervalMs: 0 } as never),
   });
   return { nm, fetch };
 }

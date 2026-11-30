@@ -224,8 +224,6 @@ provider.google.production.directoryUrl;
 provider.zerossl.production.directoryUrl;
 ```
 
-`provider.buypass` is deprecated: Buypass ended its ACME service in October 2025 and its directory URLs return 404. The preset will be removed in 3.0.
-
 **EAB Requirements by Provider:**
 
 | Provider              | EAB Required | Notes                                   |
@@ -269,13 +267,14 @@ const ready = await account.solveDns01(order, solver);
 | [Rate limits](./docs/RATE-LIMIT-GUIDE.md)    | CA rate limits and retry behaviour                                   |
 | [Troubleshooting](./docs/TROUBLESHOOTING.md) | Common errors and fixes                                              |
 | [Testing](./docs/TESTING.md)                 | Unit, Pebble, e2e and stress tests                                   |
+| [Migrating to 3.0](./docs/MIGRATION-3.0.md)  | Breaking changes from 2.x and what to change                         |
 | [Examples](./examples/)                      | Runnable code                                                        |
 
 <a id="requirements"></a>
 
 ## Requirements
 
-- **Node.js ≥ 20.18.1** (see `engines` in package.json)
+- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Upgrading from 2.x: [docs/MIGRATION-3.0.md](./docs/MIGRATION-3.0.md). Node 20 users: stay on acme-love 2.x, which gets security and critical fixes until 2027-05-31.
 - **TypeScript ≥ 5** (for development)
 
 <a id="license"></a>

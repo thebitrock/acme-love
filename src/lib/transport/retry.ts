@@ -17,6 +17,8 @@ export interface RetryConfig {
   jitterPercent: number;
   /** Respect Retry-After header (default: true) */
   respectRetryAfter: boolean;
+  /** Decide whether an error is retried (default: {@link isRetryableError}) */
+  shouldRetry?: (error: unknown) => boolean;
 }
 
 /**
@@ -154,7 +156,7 @@ export async function withRetry<T>(
       }
 
       // Check if error is retryable
-      if (!isRetryableError(error)) {
+      if (!(finalConfig.shouldRetry ?? isRetryableError)(error)) {
         debugHttp(
           'Retry %s: non-retryable error on attempt %d: %s',
           context || 'operation',

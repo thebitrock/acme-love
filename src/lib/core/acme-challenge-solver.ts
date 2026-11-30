@@ -120,19 +120,10 @@ async function cleanupAll(
  * validation methods.
  */
 export class AcmeChallengeSolver {
-  /**
-   * Pluggable authorization resolver. Defaults to direct signedPost.
-   * The facade sets this to a late-bound reference so subclass overrides
-   * of getAuthorization are respected in the internal solve loop.
-   */
-  public resolveAuthorization: (authzUrl: string) => Promise<AcmeAuthorization>;
-
   constructor(
     private readonly signer: AcmeRequestSigner,
     private readonly orderManager: AcmeOrderManager,
-  ) {
-    this.resolveAuthorization = (url) => this.defaultGetAuthorization(url);
-  }
+  ) {}
 
   /**
    * Get authorization details for a domain
@@ -141,10 +132,6 @@ export class AcmeChallengeSolver {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5
    */
   public async getAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
-    return this.resolveAuthorization(authzUrl);
-  }
-
-  private async defaultGetAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
     return postAsGet<AcmeAuthorization>(this.signer, authzUrl);
   }
 
@@ -259,7 +246,7 @@ export class AcmeChallengeSolver {
 
     for (const authzUrl of order.authorizations || []) {
       opts.signal?.throwIfAborted();
-      const authorization = await this.resolveAuthorization(authzUrl);
+      const authorization = await this.getAuthorization(authzUrl);
 
       throwIfChallengeErrors(authorization);
 

@@ -1,5 +1,4 @@
 import { NonceManager, type NonceManagerOptions } from '../../src/lib/managers/nonce-manager.js';
-import { RateLimiter } from '../../src/lib/managers/rate-limiter.js';
 import type { ParsedResponseData } from '../../src/lib/transport/http-client.js';
 
 // Helper to create complete ParsedResponseData mock objects
@@ -97,30 +96,15 @@ describe('NonceManager', () => {
       ),
     );
 
-    // Get first nonce - should fetch directly
+    // The first get fetches directly and, with the pool below lowWater, starts a prefetch
     const n1 = await nm.get(ns);
     expect(n1).toBe('nonce-1');
-    expect(fetchCallCount.count).toBe(1);
 
-    // Pool should be empty after first get
-    expect(nm.getStats(ns).poolSize).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
-    // Manually trigger prefetch by adding one nonce and then taking it
-    // to test if prefetch gets triggered properly
-    const pool = (nm as any).pool.get(ns) || [];
-    pool.push({ value: 'manual-nonce', timestamp: Date.now() });
-    (nm as any).pool.set(ns, pool);
-
-    // Now get the manual nonce - this should trigger prefetch since after this get,
-    // pool will be empty (< lowWater=1)
-    const n2 = await nm.get(ns);
-    expect(n2).toBe('manual-nonce');
-
-    // Give prefetch some time
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    // Check if prefetch worked - there should be more fetches and possibly some pool
     expect(fetchCallCount.count).toBeGreaterThan(1);
+    expect(nm.getStats(ns).poolSize).toBeGreaterThan(0);
+    expect(nm.getStats(ns).poolSize).toBeLessThanOrEqual(5);
   });
 
   it('handles errors from fetch gracefully', async () => {
@@ -266,8 +250,8 @@ describe('NonceManager', () => {
   });
 
   it('rejects waiter when new-nonce fails with 5xx beyond retries', async () => {
-    // Configure rate limiter to give up quickly: maxRetries=1 → total 2 attempts.
-    const rateLimiter = new RateLimiter({ maxRetries: 1, baseDelayMs: 1, maxDelayMs: 5 });
+    // Give up quickly: maxRetries=1 → total 2 attempts.
+    const retry = { maxRetries: 1, baseDelayMs: 1, maxDelayMs: 5 };
 
     const nm = new NonceManager(
       makeOptions(
@@ -283,11 +267,11 @@ describe('NonceManager', () => {
             body: undefined,
           }),
         ]),
-        { rateLimiter },
+        { retry },
       ),
     );
 
-    await expect(nm.get(ns)).rejects.toThrow(/503|Rate limit exceeded|No more mock responses/);
+    await expect(nm.get(ns)).rejects.toThrow(/newNonce failed: HTTP 503/);
   });
 
   it('rejects nonce with invalid format', async () => {

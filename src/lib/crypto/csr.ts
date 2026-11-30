@@ -10,14 +10,14 @@
  * - Cross-platform compatibility
  */
 
-import { Crypto, CryptoKey } from '@peculiar/webcrypto';
 import {
   cryptoProvider,
   Pkcs10CertificateRequestGenerator,
   SubjectAlternativeNameExtension,
   type Pkcs10CertificateRequestCreateParamsName,
 } from '@peculiar/x509';
-import type { webcrypto } from 'crypto';
+import { asBase64Url, type Base64UrlString } from '../types/branded.js';
+import { webcrypto } from 'crypto';
 
 /**
  * ACME Account Cryptographic Keys (RFC 8555)
@@ -32,9 +32,8 @@ export interface AcmeAccountKeyPair {
   keyId?: string;
 }
 
-// Use Node's global WebCrypto if available, otherwise fall back to @peculiar/webcrypto
-const provider: Crypto =
-  globalThis.crypto && 'subtle' in globalThis.crypto ? (globalThis.crypto as Crypto) : new Crypto();
+// Node's built-in WebCrypto (always present on Node 22+)
+const provider = webcrypto;
 
 /**
  * ECDSA algorithm configuration for ACME certificates
@@ -67,8 +66,8 @@ export type AcmeCertificateAlgorithm = AcmeEcAlgorithm | AcmeRsaAlgorithm;
  * Crypto key pair interface for ACME operations
  */
 export interface AcmeCryptoKeyPair {
-  publicKey: CryptoKey;
-  privateKey?: CryptoKey | undefined;
+  publicKey: webcrypto.CryptoKey;
+  privateKey?: webcrypto.CryptoKey | undefined;
 }
 
 export interface CreateCsrResult {
@@ -77,7 +76,7 @@ export interface CreateCsrResult {
   /** PEM-encoded CSR, for logging/debugging */
   pem: string;
   /** Convenience: base64url-encoded DER, if you prefer to send string immediately */
-  derBase64Url: string;
+  derBase64Url: Base64UrlString;
   /** The keyPair used (keep the private key safe; it matches the issued cert) */
   keys: AcmeCryptoKeyPair;
 }
@@ -90,7 +89,7 @@ export interface CreateCsrResult {
  */
 export async function generateKeyPair(
   algo: AcmeCertificateAlgorithm,
-): Promise<AcmeCryptoKeyPair & { privateKey: CryptoKey }> {
+): Promise<AcmeCryptoKeyPair & { privateKey: webcrypto.CryptoKey }> {
   if (algo.kind === 'ec') {
     return provider.subtle.generateKey(
       {
@@ -167,7 +166,7 @@ export async function createAcmeCsr(
   // Export formats
   const der = Buffer.from(csr.rawData); // DER bytes
   const pem = csr.toString('pem'); // PEM text
-  const derBase64Url = der.toString('base64url'); // for ACME finalize
+  const derBase64Url = asBase64Url(der.toString('base64url')); // for ACME finalize
 
   return { der, pem, derBase64Url, keys: keyPair };
 }

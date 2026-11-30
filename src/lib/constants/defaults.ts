@@ -21,8 +21,6 @@ export const ORDER_POLL_TIMEOUT_MS = ORDER_POLL_MAX_ATTEMPTS * ORDER_POLL_INTERV
 export const ORDER_POLL_RETRY_AFTER_MIN_MS = 1_000;
 export const ORDER_POLL_RETRY_AFTER_MAX_MS = 60_000;
 
-// Rate limiter defaults
-export const RATE_LIMIT_MIN_INTERVAL_MS = 100;
+// Opt-in rate-limit retry defaults (AcmeAccountOptions.retry)
 export const RATE_LIMIT_MAX_RETRIES = 3;
-export const RATE_LIMIT_BASE_DELAY_MS = 1_000;
-export const RATE_LIMIT_MAX_DELAY_MS = 5 * 60 * 1_000; // 5 minutes
+export const RATE_LIMIT_MAX_WAIT_MS = 60_000; // 1 minute

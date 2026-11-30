@@ -30,9 +30,6 @@ export default {
     '!src/**/*.d.ts',
     '!src/**/*.test.ts',
     '!src/**/*.spec.ts',
-    '!src/lib/compat-test.ts',
-    '!src/lib/demo.ts',
-    '!src/lib/example.ts',
     '!src/cli.ts',
     '!src/cli/logger.ts',
     '!src/cli/program.ts',
@@ -46,7 +43,8 @@ export default {
 
   // Current level (#30): coverage may not drop silently. Raise it when it goes up.
   coverageThreshold: {
-    global: { statements: 95, branches: 86, functions: 96, lines: 95 },
+    // next: current level (RateLimiter and its tests are gone)
+    global: { statements: 94, branches: 86, functions: 96, lines: 95 },
   },
 
   // Extensions to treat as ESM
