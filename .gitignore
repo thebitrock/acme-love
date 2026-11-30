@@ -94,5 +94,6 @@ certificates/
 # Test accounts and keys (should not be committed)
 test-accounts/
 stress-test-accounts/
+e2e-test-accounts/
 /account-key.json
 .pebble/

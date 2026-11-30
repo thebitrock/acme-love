@@ -118,9 +118,9 @@ export function siblingKeyPath(certPath: string): string {
 export async function handleRenewCommand(
   opts: CertCommandOptions & { cert: string; daysBefore?: number },
 ): Promise<{ renewed: boolean; reason: string; result?: CertResult }> {
+  const client = new AcmeClient(await resolveDirectoryUrl(opts));
   const pem = readFileSync(opts.cert, 'utf8');
   const { names } = certificateInfo(pem);
-  const client = new AcmeClient(await resolveDirectoryUrl(opts));
   const decision = await renewalDecision(client, pem, opts.daysBefore ?? 30);
   if (!decision.due) {
     console.log(`${symbols.info} Not due: ${decision.reason}`);
