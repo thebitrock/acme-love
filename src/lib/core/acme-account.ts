@@ -36,6 +36,7 @@ import {
   createAcmeCsr,
   exportPrivateKeyPem,
   type AcmeCertificateAlgorithm,
+  type AcmeCryptoKeyPair,
 } from '../crypto/csr.js';
 import type { NonceManagerOptions } from '../managers/nonce-manager.js';
 import type {
@@ -64,8 +65,11 @@ export type { ChallengePreparation } from './acme-challenge-solver.js';
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3
  */
 export interface AcmeAccountRegistrationPayload {
-  /** One or more contact email addresses (may include or omit mailto:) */
-  contact: string[] | string;
+  /**
+   * Contact email addresses (with or without `mailto:`). Optional: Let's Encrypt
+   * no longer stores them, and an empty list or no field is valid (RFC 8555 §7.3).
+   */
+  contact?: string[] | string;
   /** Explicit ToS agreement (must be true) */
   termsOfServiceAgreed: true;
 }
@@ -152,7 +156,23 @@ export interface AcmeAccountOptions {
  *
  * @see https://datatracker.ietf.org/doc/html/rfc8555
  */
+/** `mailto:` URIs for contact addresses (RFC 8555 §7.3). */
+function contactUris(contact: string[] | string): string[] {
+  return (Array.isArray(contact) ? contact : [contact]).map((email) =>
+    email.startsWith('mailto:') ? email : `mailto:${email}`,
+  );
+}
+
+/** Body of a revocation request (RFC 8555 §7.6). */
+function revocationPayload(certificatePem: string, reason?: number): Record<string, unknown> {
+  return {
+    certificate: pemToBase64Url(certificatePem),
+    ...(reason !== undefined && { reason }),
+  };
+}
+
 export class AcmeAccount {
+  private readonly client: AcmeClient;
   private readonly signer: AcmeRequestSigner;
   private readonly orders: AcmeOrderManager;
   private readonly challenges: AcmeChallengeSolver;
@@ -160,6 +180,7 @@ export class AcmeAccount {
 
   constructor(client: AcmeClient, keys: AccountKeys, opts: AcmeAccountOptions = {}) {
     this.opts = opts;
+    this.client = client;
     this.signer = new AcmeRequestSigner(client, keys, {
       ...(opts.kid !== undefined && { kid: opts.kid }),
       ...(opts.nonce !== undefined && { nonce: opts.nonce }),
@@ -201,15 +222,12 @@ export class AcmeAccount {
     account: AcmeAccountObject;
   }> {
     const directory = await this.getDirectory();
-    const contactsArray = Array.isArray(contact) ? contact : [contact];
     const payload: {
-      contact: string[];
+      contact?: string[];
       termsOfServiceAgreed: true;
       externalAccountBinding?: FlattenedJWS;
     } = {
-      contact: contactsArray.map((email) =>
-        email.startsWith('mailto:') ? email : `mailto:${email}`,
-      ),
+      ...(contact !== undefined && { contact: contactUris(contact) }),
       termsOfServiceAgreed,
     };
 
@@ -236,6 +254,91 @@ export class AcmeAccount {
       accountUrl: asAccountUrl(accountUrl),
       account: response.body as AcmeAccountObject,
     };
+  }
+
+  /**
+   * Find the existing account for this key without creating one: `newAccount`
+   * with `onlyReturnExisting`. Sets {@link kid} on success.
+   *
+   * @throws {AccountDoesNotExistError} No account uses this key
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.1
+   */
+  public async findAccount(): Promise<{ accountUrl: AccountUrl; account: AcmeAccountObject }> {
+    const directory = await this.getDirectory();
+    const response = expectStatus(
+      await this.signer.signedPost(directory.newAccount, { onlyReturnExisting: true }, true),
+      [200],
+    );
+    const accountUrl = httpsLocation(response, AccountError.invalidAccountUrl);
+    if (!accountUrl) {
+      throw AccountError.noAccountUrl();
+    }
+    this.signer.kid = accountUrl;
+    return { accountUrl: asAccountUrl(accountUrl), account: response.body as AcmeAccountObject };
+  }
+
+  /**
+   * Replace the account's contact addresses; an empty list removes them all.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.2
+   */
+  public async updateAccount({
+    contact,
+  }: {
+    contact: string[] | string;
+  }): Promise<AcmeAccountObject> {
+    return this.postToAccount({ contact: contactUris(contact) });
+  }
+
+  /**
+   * Deactivate the account. This cannot be undone: the CA rejects every later
+   * request signed with this key.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.6
+   */
+  public async deactivate(): Promise<AcmeAccountObject> {
+    return this.postToAccount({ status: 'deactivated' });
+  }
+
+  /**
+   * Change the account key. After the server accepts the change, every request,
+   * including key authorizations, uses `newKeys`.
+   *
+   * Store `newKeys` durably before calling: the CA switches at once, and a
+   * caller that loses the new key after a successful change keeps only an old
+   * key the CA no longer accepts.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.3.5
+   */
+  public async rolloverKey(newKeys: AccountKeys): Promise<void> {
+    if (!this.signer.kid) {
+      throw AccountError.notRegistered();
+    }
+    const { keyChange } = await this.getDirectory();
+    const inner = await this.signer.createKeyChangeJws(newKeys, keyChange);
+    expectStatus(await this.signer.signedPost(keyChange, { ...inner }), [200]);
+    this.signer.replaceKeys(newKeys);
+  }
+
+  /**
+   * Deactivate an authorization, for example one for a name you no longer control.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.5.2
+   */
+  public async deactivateAuthorization(authzUrl: string): Promise<AcmeAuthorization> {
+    const response = expectStatus(
+      await this.signer.signedPost(authzUrl, { status: 'deactivated' }),
+      [200],
+    );
+    return response.body as AcmeAuthorization;
+  }
+
+  private async postToAccount(payload: Record<string, unknown>): Promise<AcmeAccountObject> {
+    if (!this.signer.kid) {
+      throw AccountError.notRegistered();
+    }
+    const response = expectStatus(await this.signer.signedPost(this.signer.kid, payload), [200]);
+    return response.body as AcmeAccountObject;
   }
 
   /**
@@ -365,14 +468,45 @@ export class AcmeAccount {
    */
   public async revokeCertificate(certificatePem: string, reason?: number): Promise<void> {
     const directory = await this.getDirectory();
-    const derBase64Url = pemToBase64Url(certificatePem);
+    expectStatus(
+      await this.signer.signedPost(directory.revokeCert, revocationPayload(certificatePem, reason)),
+    );
+  }
 
-    const payload: Record<string, unknown> = { certificate: derBase64Url };
-    if (reason !== undefined) {
-      payload.reason = reason;
+  /**
+   * Revoke a certificate with its own key pair instead of the account key, for
+   * when the account key is lost. The request carries the certificate's public
+   * key as `jwk` and is signed with its private key.
+   *
+   * @param certificateKeys - The key pair the certificate was issued for, such as
+   *   the `keys` returned by `createAcmeCsr()`
+   * @throws {AccountError} The key pair has no private key
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.6
+   */
+  public async revokeCertificateWithKey(
+    certificatePem: string,
+    certificateKeys: AccountKeys | AcmeCryptoKeyPair,
+    reason?: number,
+  ): Promise<void> {
+    const { privateKey, publicKey } = certificateKeys;
+    if (!privateKey) {
+      throw AccountError.missingPrivateKey();
     }
-
-    expectStatus(await this.signer.signedPost(directory.revokeCert, payload));
+    const directory = await this.getDirectory();
+    const signer = new AcmeRequestSigner(
+      this.client,
+      { privateKey, publicKey },
+      {
+        ...(this.opts.nonce !== undefined && { nonce: this.opts.nonce }),
+      },
+    );
+    expectStatus(
+      await signer.signedPost(
+        directory.revokeCert,
+        revocationPayload(certificatePem, reason),
+        true,
+      ),
+    );
   }
 
   // --- Challenge solving (delegated to AcmeChallengeSolver) ---

@@ -191,6 +191,36 @@ const account = new AcmeAccount(client, accountKeys, {
 const order = await account.createOrder(['acme-love.com']);
 ```
 
+If you have the key but not the account URL, `findAccount()` recovers the URL and does not create an account (RFC 8555 §7.3.1). If no account uses the key, it throws `AccountDoesNotExistError`.
+
+```ts
+const account = new AcmeAccount(client, accountKeys);
+const { accountUrl } = await account.findAccount(); // also sets account.kid
+```
+
+## Account Management
+
+| Method                                                    | What it does                                                                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `register({ termsOfServiceAgreed, contact? })`            | `contact` is optional. Let's Encrypt no longer stores contact addresses.                                                   |
+| `findAccount()`                                           | Recovers the account URL for this key (§7.3.1).                                                                            |
+| `updateAccount({ contact })`                              | Replaces the contact addresses. `[]` removes them all (§7.3.2).                                                            |
+| `rolloverKey(newKeys)`                                    | Changes the account key (§7.3.5). After the server accepts the change, every request and key authorization uses `newKeys`. |
+| `deactivate()`                                            | Deactivates the account permanently (§7.3.6). The CA rejects all later requests signed with this key.                      |
+| `deactivateAuthorization(url)`                            | Deactivates an authorization, for example for a name you no longer control (§7.5.2).                                       |
+| `revokeCertificateWithKey(pem, certificateKeys, reason?)` | Revokes a certificate with the certificate's own key instead of the account key (§7.6), for when the account key is lost.  |
+
+**Key rollover.** Save the new key **before** you call `rolloverKey()`. The CA switches to the new key at once. If you lose the new key after the change succeeds, the old key no longer works and the account is lost.
+
+```ts
+const newKeys = await generateKeyPair({ kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' });
+await saveKeys('account-key.next.json', newKeys); // your storage
+await account.rolloverKey(newKeys);
+await rename('account-key.next.json', 'account-key.json');
+```
+
+**Revocation with the certificate key.** The certificate key pair is, for example, the `keys` returned by `createAcmeCsr()`. The account object does not have to be registered.
+
 ## obtainCertificate
 
 `account.obtainCertificate(options)` runs the whole flow in one call: register, create the order, solve the challenges, create a key and CSR, finalize, wait for `valid`, download.
