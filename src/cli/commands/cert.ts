@@ -15,7 +15,7 @@ import {
 } from '../../index.js';
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
-import { hasDirectoryFlag, resolveDirectoryUrl } from '../utils/directories.js';
+import { resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
 import { certificateFilePaths, parseDomains } from '../utils/output.js';
 import { hookEnv, removeWebrootFile, runHook, writeWebrootFile } from '../utils/hooks.js';
@@ -158,11 +158,6 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
     console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
   }
 
-  if (options.yes && !hasDirectoryFlag(options)) {
-    throw new UsageError(
-      '--staging, --production, --directory or --provider is required with --yes',
-    );
-  }
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
