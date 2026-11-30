@@ -156,7 +156,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 - `ACME_DOMAIN`: the domain being validated.
 - `ACME_TOKEN`: the HTTP-01 token. It is empty for DNS-01.
 
-`--deploy-hook` runs once after `cert` or `renew` has written a new certificate and key, and never when `renew` finds nothing due. It gets `ACME_CERT_FILE`, `ACME_KEY_FILE` and `ACME_DOMAINS` (comma-separated). If it fails, the command exits with code 1; the new files stay in place.
+`--deploy-hook` runs once after `cert` or `renew` has written a new certificate and key, and never when `renew` finds nothing due. It gets `ACME_CERT_FILE`, `ACME_KEY_FILE` and `ACME_DOMAINS` (comma-separated). If it fails, the command exits with code 5; the new files stay in place.
 
 The values are passed only in the environment, never inserted into the command line. Hooks run in the system shell: `sh` on Linux and macOS (`$ACME_RECORD_NAME`), `cmd.exe` on Windows (`%ACME_RECORD_NAME%`). After the hook runs, the CLI checks the authoritative DNS servers (DNS-01) or fetches the URL (HTTP-01) until the record or file is visible, then answers the challenge. When `_acme-challenge.<domain>` is a CNAME (for example delegated to acme-dns), the check follows it to the target's servers, as the CA does. Use `--dns-timeout` for slow DNS providers, and `--no-precheck` when the client cannot see what the CA sees (split-horizon DNS, a private CA).
 
@@ -220,9 +220,10 @@ If the account key is lost, revoke with the certificate key instead: `acme-love 
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`       | Success, including `renew` when renewal is not due yet                                                                                                     |
 | `1`       | Unexpected error                                                                                                                                           |
-| `2`       | Invalid or missing command-line input                                                                                                                      |
+| `2`       | Invalid or missing command-line input (unknown option value such as `--cert-algo`), or a prompt answered with no                                           |
 | `3`       | A challenge or authorization failed (DNS, HTTP, CAA, TLS checks). Only `cert` and `renew` use this code; for other commands these CA errors exit with `4`. |
 | `4`       | The CA rejected a request (rate limit, bad CSR, account error)                                                                                             |
+| `5`       | `cert` or `renew` wrote the new certificate and key, but `--deploy-hook` failed                                                                            |
 
 ```bash
 acme-love status --cert ./certificates/example.com.crt --provider letsencrypt --json | jq .renewal.due

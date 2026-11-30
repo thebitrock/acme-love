@@ -111,3 +111,26 @@ describe('runDeployHook (#141)', () => {
     );
   });
 });
+
+describe('exit codes follow the documented table (#187)', () => {
+  it('deploy hook failure after writing the files exits 5', async () => {
+    const err = await runDeployHook('exit 1', {
+      certFile: 'c',
+      keyFile: 'k',
+      domains: ['a'],
+    }).catch((e: unknown) => e);
+    expect(exitCodeFor(err)).toBe(EXIT.deploy);
+    expect(EXIT.deploy).toBe(5);
+  });
+
+  it('an unknown algorithm is a usage error (2)', async () => {
+    const { parseAlgorithm } = await import('../../src/cli/utils/algorithms.js');
+    let err: unknown;
+    try {
+      parseAlgorithm('ec-p999');
+    } catch (e) {
+      err = e;
+    }
+    expect(exitCodeFor(err)).toBe(EXIT.usage);
+  });
+});

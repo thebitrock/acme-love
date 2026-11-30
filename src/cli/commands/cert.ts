@@ -459,7 +459,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
       })();
       if (!proceed) {
         console.log('User indicated record not ready yet. Aborting.');
-        throw new Error('Cancelled by user');
+        throw new UsageError('Cancelled by user');
       }
       spin.start('Issuing certificate');
     },
@@ -481,7 +481,7 @@ function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateC
       spin.stop();
       const proceed =
         hooks.yes || (await confirm({ message: 'HTTP challenge file deployed?', default: false }));
-      if (!proceed) throw new Error('Cancelled by user');
+      if (!proceed) throw new UsageError('Cancelled by user');
     },
     waitFor: async (prep) => {
       const maxAttempts = 12;

@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import { mkdir, rm, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { ChallengeError, type ChallengePreparation } from '../../index.js';
+import { DeployHookError } from './errors.js';
 
 /**
  * Environment for --dns-hook / --cleanup-hook. Values go through the
@@ -63,7 +64,7 @@ export async function runDeployHook(
     ACME_KEY_FILE: files.keyFile,
     ACME_DOMAINS: files.domains.join(','),
   });
-  if (why) throw new Error(`The certificate was written, but the deploy ${why}`);
+  if (why) throw new DeployHookError(`The certificate was written, but the deploy ${why}`);
 }
 
 /** `<webroot>/.well-known/acme-challenge/<token>`; the token is checked to be base64url. */
