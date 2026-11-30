@@ -98,7 +98,7 @@ acme-love create-account-key -o ./my-account.json --algo ec-p384
 
 **Options:**
 
-- `-o, --output <path>` - Output path for account key (default: `./account-key.json`)
+- `-o, --output <path>` - Output path for account key (default: `./certificates/account-key.json`)
 - `--algo <algo>` - Key algorithm: `ec-p256`, `ec-p384`, `ec-p521`, `rsa-2048`, `rsa-3072`, `rsa-4096` (default: `ec-p256`)
 
 ### 3. Certificate Command

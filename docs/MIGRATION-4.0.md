@@ -30,8 +30,9 @@ Node.js: 4.0 needs the same Node.js as 3.x (≥ 22.19). From 4.0 on, support for
 - `AcmeDirectory.revokeCert` and `keyChange` are optional (RFC 8555 §7.1.1 does not require them). `rolloverKey()`, `revokeCertificate()` and `revokeCertificateWithKey()` throw `AccountError` when the CA's directory lacks the URL, instead of failing with `Invalid URL: undefined`.
 - The `AcmeAccount.kid` setter takes an `AccountUrl`. Brand a stored string with `asAccountUrl()`:
 
-````ts
+```ts
 account.kid = asAccountUrl(savedKid);
+```
 
 ## Removed exports
 
@@ -57,7 +58,7 @@ In 3.x, `prefetchLowWater` defaulted to 5 and `prefetchHighWater` to 10, so the 
 const account = new AcmeAccount(client, keys, {
   nonce: { prefetchLowWater: 5, prefetchHighWater: 10 },
 });
-````
+```
 
 ## Internal classes are no longer public
 

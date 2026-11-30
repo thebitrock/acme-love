@@ -178,7 +178,7 @@ const client = new AcmeClient(provider.letsencrypt.staging, {
 // });
 
 // 2. Generate account keys (P-256 ECDSA recommended)
-const algo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const algo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const;
 const keyPair = await generateKeyPair(algo);
 const accountKeys = {
   privateKey: keyPair.privateKey,
