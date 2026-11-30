@@ -1,4 +1,5 @@
 import { join } from 'path';
+import { UsageError } from './errors.js';
 
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i;
 
@@ -21,7 +22,7 @@ export function parseDomains(values: string | string[] | undefined): string[] {
     .map((v) => v.trim().toLowerCase())
     .filter(Boolean);
   for (const name of list) {
-    if (!isDnsName(name)) throw new Error(`Invalid domain name "${name}"`);
+    if (!isDnsName(name)) throw new UsageError(`Invalid domain name "${name}"`);
   }
   return [...new Set(list)];
 }
@@ -34,7 +35,7 @@ export function certificateFilePaths(
   outputDir: string,
   domain: string,
 ): { certPath: string; keyPath: string } {
-  if (!isDnsName(domain)) throw new Error(`Invalid domain name "${domain}"`);
+  if (!isDnsName(domain)) throw new UsageError(`Invalid domain name "${domain}"`);
   const base = domain.replace(/^\*\./, '_wildcard.');
   return { certPath: join(outputDir, `${base}.crt`), keyPath: join(outputDir, `${base}.key`) };
 }
