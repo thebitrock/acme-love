@@ -135,8 +135,8 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | `--challenge <type>`    | Challenge type: `dns-01` or `http-01`                                                 | `--challenge dns-01`                  |
 | `--account-algo <algo>` | Account key algorithm                                                                 | `--account-algo ec-p256`              |
 | `--cert-algo <algo>`    | Certificate key algorithm                                                             | `--cert-algo ec-p384`                 |
-| `--eab-kid <kid>`       | External Account Binding key identifier                                               | `--eab-kid your-kid`                  |
-| `--eab-hmac-key <key>`  | External Account Binding HMAC key (base64url)                                         | `--eab-hmac-key your-key`             |
+| `--eab-kid <kid>`       | External Account Binding key identifier (default `$ACME_EAB_KID`)                     | `--eab-kid your-kid`                  |
+| `--eab-hmac-key <key>`  | EAB HMAC key, base64url (default `$ACME_EAB_HMAC_KEY`; keeps it out of `ps`)          | `--eab-hmac-key your-key`             |
 | `--profile <name>`      | Certificate profile from the CA's directory; interactive mode offers a choice         | `--profile shortlived`                |
 | `--dns-hook <cmd>`      | Command that publishes the DNS-01 TXT record instead of prompting                     | `--dns-hook ./dns-add.sh`             |
 | `--http-webroot <dir>`  | Write HTTP-01 files to `<dir>/.well-known/acme-challenge/` and remove them afterwards | `--http-webroot /var/www/html`        |
