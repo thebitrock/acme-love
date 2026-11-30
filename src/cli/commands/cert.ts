@@ -6,6 +6,7 @@ import { dirname, join } from 'path';
 import {
   AcmeClient,
   AcmeAccount,
+  ChallengeError,
   generateKeyPair,
   resolveAndValidateAcmeTxtAuthoritative,
   type AcmeCertificateAlgorithm,
@@ -297,7 +298,7 @@ function challengeFor(
     ...base,
     cleanup: async (prep) => {
       if (challengeType === 'http-01' && httpWebroot) await removeWebrootFile(httpWebroot, prep);
-      if (cleanupHook) await runHook(cleanupHook, hookEnv(prep));
+      if (cleanupHook) await runHook(cleanupHook, hookEnv(prep), challengeType);
     },
   };
 }
@@ -382,13 +383,13 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
             render.dim(`(+) ${lastReasons.length - 10} more reasons suppressed`);
           }
         }
-        throw new Error('DNS record not verified');
+        throw ChallengeError.preparationFailed('dns-01', `TXT record ${prep.target} not visible`);
       }
     },
     setDns: async (prep) => {
       if (hooks.dnsHook) {
         spin.start(`Publishing ${prep.target} via --dns-hook`);
-        await runHook(hooks.dnsHook, hookEnv(prep));
+        await runHook(hooks.dnsHook, hookEnv(prep), 'dns-01');
         return;
       }
       heading('Add DNS TXT Record');
@@ -466,7 +467,10 @@ function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateC
       }
       if (!ok) {
         spin.fail('HTTP verification failed');
-        throw new Error('HTTP challenge not verified');
+        throw ChallengeError.preparationFailed(
+          'http-01',
+          `${prep.target} did not serve the key authorization`,
+        );
       }
     },
   };
