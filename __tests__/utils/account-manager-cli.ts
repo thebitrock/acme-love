@@ -54,28 +54,6 @@ async function main() {
       break;
     }
 
-    case 'prepare-stress': {
-      console.log('🚀 Preparing accounts for stress tests...');
-
-      // Prepare accounts for different stress tests
-      const stressTests = [
-        { name: 'light-stress', count: 2 },
-        { name: 'quick-stress', count: 1 },
-        { name: 'demo-stress', count: 2 },
-        { name: 'heavy-stress', count: 4 },
-        { name: 'deadlock-detection', count: 3 },
-      ];
-
-      for (const test of stressTests) {
-        console.log(`   Preparing ${test.count} accounts for ${test.name}...`);
-        const keys = await testAccountManager.getMultipleAccountKeys(test.name, test.count);
-        console.log(`   ✅ ${test.name}: ${keys.length} accounts ready`);
-      }
-
-      console.log('🎉 All stress test accounts prepared!');
-      break;
-    }
-
     default:
       console.log('🔧 Test Account Manager');
       console.log('');
@@ -86,12 +64,10 @@ async function main() {
       console.log(
         '  npm run accounts cleanup [hours]        - Delete old accounts (default: 168h)',
       );
-      console.log('  npm run accounts prepare-stress         - Prepare all stress test accounts');
       console.log('');
       console.log('Examples:');
       console.log('  npm run accounts create my-test-account');
       console.log('  npm run accounts cleanup 24');
-      console.log('  npm run accounts prepare-stress');
       break;
   }
 }

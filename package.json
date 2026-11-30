@@ -1,6 +1,6 @@
 {
   "name": "acme-love",
-  "version": "3.12.9",
+  "version": "3.15.0",
   "description": "ACME v2 client (RFC 8555) for Let's Encrypt — TypeScript, Node.js, CLI",
   "main": "dist/index.js",
   "type": "module",
@@ -35,10 +35,6 @@
     "test:pebble": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand __tests__/pebble/ --testTimeout=120000",
     "test:e2e": "cross-env NODE_OPTIONS=--experimental-vm-modules jest __tests__/e2e/",
     "test:e2e:ci": "cross-env ACME_E2E_ENABLED=1 NODE_OPTIONS=--experimental-vm-modules jest __tests__/e2e/",
-    "test:deadlock": "cross-env NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/deadlock-detection.test.ts --testTimeout=120000 --forceExit",
-    "test:quick": "cross-env DEBUG=acme-love:* NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/quick-stress.test.ts --testTimeout=30000",
-    "test:standard": "cross-env DEBUG=acme-love:* ACME_LIGHT_STRESS_ENABLED=1 NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/standard-stress.test.ts --testTimeout=45000",
-    "test:heavy": "cross-env ACME_HEAVY_STRESS_ENABLED=1 NODE_OPTIONS=--experimental-vm-modules jest __tests__/stress/heavy-stress.test.ts --testTimeout=60000",
     "test:unit": "cross-env NODE_OPTIONS=--experimental-vm-modules jest __tests__/unit/",
     "accounts": "tsx __tests__/utils/account-manager-cli.ts",
     "clean": "node -e \"try{require('fs').rmSync('dist',{recursive:true,force:true})}catch(e){}\"",
@@ -54,7 +50,7 @@
     "seo:check": "node scripts/check-seo.mjs",
     "toc": "node scripts/generate-toc.mjs",
     "toc:check": "node scripts/generate-toc.mjs --check",
-    "links:check": "node scripts/check-links.mjs",
+    "links:check": "node scripts/check-links.mjs && node scripts/check-doc-imports.mjs",
     "pack:dry": "npm run clean && npm run build:prod && npm pack --dry-run",
     "cli": "tsx src/cli.ts"
   },
@@ -122,10 +118,8 @@
   "dependencies": {
     "@inquirer/prompts": "~8.7.5",
     "@peculiar/x509": "^1.14.3",
-    "chalk": "^6.0.1",
     "commander": "^15.1.0",
     "jose": "^6.1.0",
-    "ora": "^10.0.0",
     "undici": "^8.14.0"
   },
   "devDependencies": {

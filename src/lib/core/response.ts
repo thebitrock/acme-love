@@ -13,6 +13,8 @@ interface SignedPoster {
   signedPost(url: string, payload: null): Promise<ParsedResponseData>;
 }
 
+export { abortableSleep } from '../transport/retry.js';
+
 /**
  * Return the response when its status is one of `ok`; otherwise throw the
  * server's problem document as a typed error.
@@ -66,27 +68,6 @@ export async function retryIdempotent(
     {},
     context,
   );
-}
-
-/**
- * Resolve after `ms`, or reject with `signal.reason` as soon as it aborts.
- */
-export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
 }
 
 /**
