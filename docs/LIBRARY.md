@@ -6,12 +6,12 @@ The [README](../README.md) shows a minimal issuance flow. This page covers the r
 
 `solveDns01()` and `solveHttp01()` take these options besides `setDns` / `setHttp` and `waitFor` (types `SolveDns01Options`, `SolveHttp01Options`):
 
-| Option        | Default     | Effect                                                                                                                                                                                                                                                                    |
-| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.                                   |
-| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record.                              |
-| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                                             |
-| `signal`      | none        | `AbortSignal` to cancel the solve. It is checked before each authorization and each challenge response, and passed to the order poll. The solve rejects with `signal.reason` and `cleanup` still runs. A request already in flight finishes, bounded by `http.timeoutMs`. |
+| Option        | Default     | Effect                                                                                                                                                                                                                                                                 |
+| ------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.                                |
+| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record.                           |
+| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                                          |
+| `signal`      | none        | `AbortSignal` to cancel the solve. It is checked before each authorization, aborts the challenge response and order poll requests in flight, and ends the waits between polls and rate-limit retries. The solve rejects with `signal.reason` and `cleanup` still runs. |
 
 `waitOrder(order, statuses, { intervalMs, timeoutMs, signal })` takes the same polling options. Between polls the client uses the server's `Retry-After` (clamped to 1–60 s) when it sends one. A timeout throws `OrderError`.
 
@@ -699,7 +699,7 @@ const ready = await acct.solveHttp01(order, {
   },
   waitFor: async (preparation) => {
     // Built-in HTTP validator
-    const { validateHttp01ChallengeByUrl } = await import('acme-love/validator');
+    const { validateHttp01ChallengeByUrl } = await import('acme-love');
     const result = await validateHttp01ChallengeByUrl(preparation.target, preparation.value);
     if (!result.ok) throw new Error('HTTP validation failed');
   },
@@ -728,16 +728,14 @@ An RSA **account** key should use `hash: 'SHA-256'`. Requests are signed with th
 
 **Debug Logging for Library Usage**
 
-```ts
-import { enableDebug, debugNonce, debugHttp } from 'acme-love';
+Debug output is controlled only by the `DEBUG` environment variable and goes to stderr:
 
-// Enable debug for development
-enableDebug();
-
-// Use specific debug loggers in your code
-debugNonce('Custom nonce debug message');
-debugHttp('HTTP operation debug info');
+```bash
+DEBUG=acme-love:* node app.js            # everything
+DEBUG=acme-love:nonce,acme-love:http node app.js
 ```
+
+Namespaces: `nonce`, `http`, `challenge`, `client`, `validator`, `main`.
 
 <a id="client-initialization"></a>
 
@@ -863,7 +861,7 @@ import {
   resolveAndValidateAcmeTxt,
   resolveNsToIPs,
   findZoneWithNs,
-} from 'acme-love/validator';
+} from 'acme-love';
 
 // Authoritative DNS validation (queries actual NS servers)
 const result = await resolveAndValidateAcmeTxtAuthoritative(
@@ -889,7 +887,7 @@ const quickResult = await resolveAndValidateAcmeTxt(
 ### HTTP Validation Functions
 
 ```ts
-import { validateHttp01ChallengeByUrl, validateHttp01Challenge } from 'acme-love/validator';
+import { validateHttp01ChallengeByUrl, validateHttp01Challenge } from 'acme-love';
 
 // Direct URL validation
 const result = await validateHttp01ChallengeByUrl(

@@ -135,13 +135,13 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | `--challenge <type>`    | Challenge type: `dns-01` or `http-01`                                                 | `--challenge dns-01`                  |
 | `--account-algo <algo>` | Account key algorithm                                                                 | `--account-algo ec-p256`              |
 | `--cert-algo <algo>`    | Certificate key algorithm                                                             | `--cert-algo ec-p384`                 |
-| `--eab-kid <kid>`       | External Account Binding key identifier                                               | `--eab-kid your-kid`                  |
-| `--eab-hmac-key <key>`  | External Account Binding HMAC key (base64url)                                         | `--eab-hmac-key your-key`             |
+| `--eab-kid <kid>`       | External Account Binding key identifier (default `$ACME_EAB_KID`)                     | `--eab-kid your-kid`                  |
+| `--eab-hmac-key <key>`  | EAB HMAC key, base64url (default `$ACME_EAB_HMAC_KEY`; keeps it out of `ps`)          | `--eab-hmac-key your-key`             |
 | `--profile <name>`      | Certificate profile from the CA's directory; interactive mode offers a choice         | `--profile shortlived`                |
 | `--dns-hook <cmd>`      | Command that publishes the DNS-01 TXT record instead of prompting                     | `--dns-hook ./dns-add.sh`             |
 | `--http-webroot <dir>`  | Write HTTP-01 files to `<dir>/.well-known/acme-challenge/` and remove them afterwards | `--http-webroot /var/www/html`        |
 | `--cleanup-hook <cmd>`  | Command that removes a challenge after validation                                     | `--cleanup-hook ./dns-del.sh`         |
-| `-y, --yes`             | Never prompt. A missing `--domain` or `--email` is an error.                          | `--yes`                               |
+| `-y, --yes`             | Never prompt. A missing `--domain`, `--email` or directory flag is an error (exit 2). | `--yes`                               |
 | `--json`                | Print one JSON object on stdout; implies `--yes`, logs go to stderr                   | `--json`                              |
 
 **Output files.** The files are named after the first domain: `<name>.crt` and `<name>.key`. A wildcard name `*.example.com` gives `_wildcard.example.com.crt`. The key file is created with mode `0600`.
@@ -153,7 +153,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 - `ACME_DOMAIN`: the domain being validated.
 - `ACME_TOKEN`: the HTTP-01 token. It is empty for DNS-01.
 
-The values are passed only in the environment, never inserted into the command line. Hooks run in the system shell: `sh` on Linux and macOS (`$ACME_RECORD_NAME`), `cmd.exe` on Windows (`%ACME_RECORD_NAME%`). After the hook runs, the CLI checks the authoritative DNS servers (DNS-01) or fetches the URL (HTTP-01) until the record or file is visible, then answers the challenge.
+The values are passed only in the environment, never inserted into the command line. Hooks run in the system shell: `sh` on Linux and macOS (`$ACME_RECORD_NAME`), `cmd.exe` on Windows (`%ACME_RECORD_NAME%`). After the hook runs, the CLI checks the authoritative DNS servers (DNS-01) or fetches the URL (HTTP-01) until the record or file is visible, then answers the challenge. When `_acme-challenge.<domain>` is a CNAME (for example delegated to acme-dns), the check follows it to the target's servers, as the CA does.
 
 ```bash
 acme-love cert --yes --production -e admin@example.com \
@@ -201,11 +201,13 @@ All four subcommands read the account key from `--account-key` (default `<output
 - **`rollover`** writes the new key to `<file>.next` before it sends the key change. When the CA confirms the change, `<file>.next` replaces the key file. If the CA refuses, the old file stays and `<file>.next` is deleted.
 - **`deactivate`** asks for confirmation unless you pass `--yes`.
 
+Without a directory flag (`--staging`, `--production`, `--directory`, `--provider`), every command shows a CA menu, but only in a terminal. Under `--yes`, `--json`, cron or CI (stdin is not a TTY) it exits with code 2 instead.
+
 If the account key is lost, revoke with the certificate key instead: `acme-love revoke --cert site.crt --key-file site.key --production`.
 
 ### Scripting: JSON Output and Exit Codes
 
-`cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
+`cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr, including what hooks print. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
 
 | Exit code | Meaning                                                                                                                                                    |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -380,7 +382,7 @@ acme-love cert \
 5. **Verification**: ACME server will verify the challenge
 6. **Generate CSR**: CLI will create Certificate Signing Request
 7. **Get certificate**: CA will issue the certificate
-8. **Save**: Certificate, key and CSR are saved to specified directory
+8. **Save**: Certificate and private key are saved to the output directory
 
 ## File Structure
 
@@ -390,7 +392,6 @@ After successful certificate obtaining, these files are created:
 certificates/
  acme-love.com.crt # SSL certificate
  acme-love.com.key # Private key
- acme-love.com.csr # Certificate Signing Request
  account-key.json # ACME account key (if created automatically)
 ```
 
@@ -421,32 +422,20 @@ curl -I http://acme-love.com/.well-known/acme-challenge/test-file
 
 ### Script for Automatic Renewal
 
+Run `renew` daily from cron or a systemd timer. It exits 0 and does nothing until the CA's renewal window (ARI) or `--days-before` says the certificate is due, and it writes the new certificate over `--cert`.
+
 ```bash
-#!/bin/bash
-# renew-cert.sh
-
-DOMAIN="acme-love.com"
-EMAIL="admin@acme-love.com"
-CERT_DIR="./certificates"
-ACCOUNT_KEY="./account-key.json"
-
-# Get/renew certificate
-acme-love cert \
- -d "$DOMAIN" \
- -e "$EMAIL" \
- --production \
- --account-key "$ACCOUNT_KEY" \
- -o "$CERT_DIR"
-
-# Restart web server (example for nginx)
-if [ $? -eq 0 ]; then
- sudo systemctl reload nginx
- echo "Certificate renewed and nginx reloaded"
-else
- echo "Certificate renewal failed"
- exit 1
-fi
+#!/bin/sh
+# /etc/cron.daily/acme-love
+set -e
+acme-love renew --cert /etc/ssl/acme/example.com.crt --production --yes \
+  --account-key /etc/ssl/acme/account-key.json \
+  --challenge dns-01 --dns-hook /etc/ssl/acme/dns-add.sh --cleanup-hook /etc/ssl/acme/dns-del.sh \
+  --json > /var/log/acme-love.json
+systemctl reload nginx
 ```
+
+With `--json`, `renewed` in the output tells whether a new certificate was written.
 
 ### CI/CD Integration
 
@@ -455,37 +444,28 @@ fi
 name: Renew SSL Certificate
 
 on:
- schedule:
- - cron: '0 0 1 * *' # Monthly
- workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *' # daily; renew decides whether anything is due
+  workflow_dispatch:
 
 jobs:
- renew:
- runs-on: ubuntu-latest
- steps:
- - uses: actions/checkout@v3
+  renew:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
- - name: Setup Node.js
- uses: actions/setup-node@v3
- with:
- node-version: '20'
-
- - name: Install ACME Love
- run: npm install -g acme-love
-
- - name: Renew Certificate
- run: |
- echo "${{ secrets.ACCOUNT_KEY }}" > account-key.json
- acme-love cert \
- -d ${{ secrets.DOMAIN }} \
- -e ${{ secrets.EMAIL }} \
- --production \
- --account-key ./account-key.json
- env:
- # Add these secrets in GitHub
- DOMAIN: acme-love.com
- EMAIL: admin@acme-love.com
- ACCOUNT_KEY: ${{ secrets.ACME_ACCOUNT_KEY }}
+      - name: Renew certificate
+        run: |
+          echo "$ACCOUNT_KEY" > account-key.json
+          echo "$CERT" > site.crt
+          npx acme-love renew --cert site.crt --production --yes \
+            --account-key account-key.json \
+            --challenge dns-01 --dns-hook ./dns-add.sh --json
+        env:
+          ACCOUNT_KEY: ${{ secrets.ACME_ACCOUNT_KEY }}
+          CERT: ${{ secrets.SITE_CERT }}
 ```
 
 ## Debugging

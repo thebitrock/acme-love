@@ -51,10 +51,9 @@ npm run cli -- interactive --staging # Interactive staging mode
 
 We have comprehensive test coverage:
 
-- **Unit tests**: Core functionality
-- **Integration tests**: ACME protocol compliance
-- **E2E tests**: Real certificate issuance (staging)
-- **Stress tests**: Performance and reliability
+- **Unit tests**: Core functionality (offline)
+- **Integration tests**: ACME protocol flows against Pebble
+- **E2E tests**: Real certificate issuance (Let's Encrypt staging, manual)
 
 ### Running Tests
 

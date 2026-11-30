@@ -197,6 +197,8 @@ export class AcmeRequestSigner {
    * @param url - Target ACME resource URL
    * @param payload - Request payload (object, string, Uint8Array, or null for POST-as-GET)
    * @param forceJwk - Force use of jwk header instead of kid (required for newAccount)
+   * @param signal - Aborts the request in flight and any rate-limit wait; rejects
+   *   with `signal.reason`
    *
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.2
    */
@@ -204,6 +206,7 @@ export class AcmeRequestSigner {
     url: string,
     payload: string | Record<string, unknown> | Uint8Array | null | undefined,
     forceJwk = false,
+    signal?: AbortSignal,
   ): Promise<ParsedResponseData> {
     const nonceManager = await this.ensureNonceManager();
     const namespace = new URL(this.client.directoryUrl).host;
@@ -234,9 +237,9 @@ export class AcmeRequestSigner {
           .setProtectedHeader(protectedHeader)
           .sign(this.keys.privateKey);
 
-        return this.client.getHttp().post(url, jws, {
-          'Content-Type': 'application/jose+json',
-        });
+        return this.client
+          .getHttp()
+          .post(url, jws, { 'Content-Type': 'application/jose+json' }, signal);
       });
 
     if (!this.retry?.rateLimited) {
@@ -261,6 +264,7 @@ export class AcmeRequestSigner {
           maxRetries: this.retry.maxRetries ?? RATE_LIMIT_MAX_RETRIES,
           maxDelayMs: maxWaitMs,
           shouldRetry: (error) => error instanceof RetryableResponse,
+          ...(signal !== undefined && { signal }),
         },
         `POST ${url}`,
       );
@@ -317,7 +321,7 @@ export class AcmeRequestSigner {
    *
    * @deprecated CAs reject this form: RFC 8555 §7.3.4 requires a flattened JWS
    * object. Use {@link createExternalAccountBindingJws}. Kept for compatibility;
-   * removed in 3.0.
+   * removed in 4.0.
    */
   public async createExternalAccountBinding(
     eab: ExternalAccountBinding,

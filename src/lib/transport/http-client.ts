@@ -76,16 +76,22 @@ export class AcmeHttpClient {
     if (parsed.protocol !== 'https:') throw TransportError.insecureUrl(url, parsed.protocol);
   }
 
-  public async get(url: string, headers: Record<string, string> = {}): Promise<ParsedResponseData> {
-    return this.request('GET', url, headers);
+  public async get(
+    url: string,
+    headers: Record<string, string> = {},
+    signal?: AbortSignal,
+  ): Promise<ParsedResponseData> {
+    return this.request('GET', url, headers, undefined, signal);
   }
 
+  /** @param signal - aborts the request in flight; it rejects with `signal.reason` */
   public async post<T>(
     url: string,
     body: unknown,
     headers: Record<string, string> = {},
+    signal?: AbortSignal,
   ): Promise<Omit<Dispatcher.ResponseData, 'body'> & { body: T }> {
-    const res = await this.request('POST', url, headers, AcmeHttpClient.serialize(body));
+    const res = await this.request('POST', url, headers, AcmeHttpClient.serialize(body), signal);
     return res as Omit<Dispatcher.ResponseData, 'body'> & { body: T };
   }
 
@@ -102,6 +108,7 @@ export class AcmeHttpClient {
     url: string,
     headers: Record<string, string>,
     body?: string | Uint8Array | null,
+    signal?: AbortSignal,
   ): Promise<ParsedResponseData> {
     AcmeHttpClient.ensureHttps(url);
     const finalHeaders = { ...headers };
@@ -132,6 +139,7 @@ export class AcmeHttpClient {
         method,
         headers: finalHeaders,
         ...(body !== undefined && { body }),
+        ...(signal !== undefined && { signal }),
         ...(timeoutMs !== undefined && { headersTimeout: timeoutMs, bodyTimeout: timeoutMs }),
       });
       debugHttp(
