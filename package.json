@@ -1,6 +1,6 @@
 {
   "name": "acme-love",
-  "version": "3.12.3",
+  "version": "3.12.11",
   "description": "ACME v2 client (RFC 8555) for Let's Encrypt — TypeScript, Node.js, CLI",
   "main": "dist/index.js",
   "type": "module",
@@ -50,7 +50,7 @@
     "seo:check": "node scripts/check-seo.mjs",
     "toc": "node scripts/generate-toc.mjs",
     "toc:check": "node scripts/generate-toc.mjs --check",
-    "links:check": "node scripts/check-links.mjs",
+    "links:check": "node scripts/check-links.mjs && node scripts/check-doc-imports.mjs",
     "pack:dry": "npm run clean && npm run build:prod && npm pack --dry-run",
     "cli": "tsx src/cli.ts"
   },

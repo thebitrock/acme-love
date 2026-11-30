@@ -62,8 +62,12 @@ function validateChallengeUrl(url: string): void {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`Invalid protocol in challenge URL: ${parsed.protocol}`);
   }
-  validateDomain(parsed.hostname);
+  // URL keeps the brackets of an IPv6 literal ("[2001:db8::1]"); isIP() does not accept them
+  validateDomain(parsed.hostname.replace(/^\[(.*)\]$/, '$1'));
 }
+
+/** Redirect hops followed, as the CA does (RFC 8555 §8.3); Let's Encrypt allows up to 10. */
+const MAX_REDIRECTS = 3;
 
 /**
  * Result of HTTP-01 challenge validation
@@ -128,16 +132,24 @@ export async function validateHttp01ChallengeByUrl(
 
   try {
     validateChallengeUrl(challengeUrl);
-    const response = await request(challengeUrl, {
-      method: 'GET',
-      headers: {
-        'User-Agent': userAgent,
-        Accept: 'text/plain',
-      },
-      bodyTimeout: timeoutMs,
-      headersTimeout: timeoutMs,
-      ...(followRedirects ? {} : { maxRedirections: 0 }),
-    });
+    const signal = AbortSignal.timeout(timeoutMs);
+    let url = challengeUrl;
+    let response: Awaited<ReturnType<typeof request>>;
+    for (let hop = 0; ; hop++) {
+      response = await request(url, {
+        method: 'GET',
+        headers: { 'User-Agent': userAgent, Accept: 'text/plain' },
+        bodyTimeout: timeoutMs,
+        headersTimeout: timeoutMs,
+        signal,
+      });
+      const location = response.headers.location;
+      const isRedirect = response.statusCode >= 300 && response.statusCode < 400 && location;
+      if (!followRedirects || !isRedirect || hop >= MAX_REDIRECTS) break;
+      await response.body.dump();
+      url = new URL(String(location), url).toString();
+      validateChallengeUrl(url); // every hop gets the same checks as the first URL
+    }
 
     const statusCode = response.statusCode;
     const content = await response.body.text();

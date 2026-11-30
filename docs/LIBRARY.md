@@ -697,7 +697,7 @@ const ready = await acct.solveHttp01(order, {
   },
   waitFor: async (preparation) => {
     // Built-in HTTP validator
-    const { validateHttp01ChallengeByUrl } = await import('acme-love/validator');
+    const { validateHttp01ChallengeByUrl } = await import('acme-love');
     const result = await validateHttp01ChallengeByUrl(preparation.target, preparation.value);
     if (!result.ok) throw new Error('HTTP validation failed');
   },
@@ -726,16 +726,14 @@ An RSA **account** key should use `hash: 'SHA-256'`. Requests are signed with th
 
 **Debug Logging for Library Usage**
 
-```ts
-import { enableDebug, debugNonce, debugHttp } from 'acme-love';
+Debug output is controlled only by the `DEBUG` environment variable and goes to stderr:
 
-// Enable debug for development
-enableDebug();
-
-// Use specific debug loggers in your code
-debugNonce('Custom nonce debug message');
-debugHttp('HTTP operation debug info');
+```bash
+DEBUG=acme-love:* node app.js            # everything
+DEBUG=acme-love:nonce,acme-love:http node app.js
 ```
+
+Namespaces: `nonce`, `http`, `challenge`, `client`, `validator`, `main`.
 
 <a id="client-initialization"></a>
 
@@ -861,7 +859,7 @@ import {
   resolveAndValidateAcmeTxt,
   resolveNsToIPs,
   findZoneWithNs,
-} from 'acme-love/validator';
+} from 'acme-love';
 
 // Authoritative DNS validation (queries actual NS servers)
 const result = await resolveAndValidateAcmeTxtAuthoritative(
@@ -887,7 +885,7 @@ const quickResult = await resolveAndValidateAcmeTxt(
 ### HTTP Validation Functions
 
 ```ts
-import { validateHttp01ChallengeByUrl, validateHttp01Challenge } from 'acme-love/validator';
+import { validateHttp01ChallengeByUrl, validateHttp01Challenge } from 'acme-love';
 
 // Direct URL validation
 const result = await validateHttp01ChallengeByUrl(

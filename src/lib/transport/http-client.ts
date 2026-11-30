@@ -196,8 +196,15 @@ export class AcmeHttpClient {
     const ct = (Array.isArray(rawCt) ? rawCt[0] : rawCt)?.toLowerCase() ?? '';
 
     if (ct.includes('application/json') || ct.includes('application/problem+json')) {
-      const buf = await this.readLimited(body, AcmeHttpClient.MAX_JSON_SIZE);
-      return JSON.parse(buf.toString('utf8'));
+      const text = (await this.readLimited(body, AcmeHttpClient.MAX_JSON_SIZE)).toString('utf8');
+      if (text.trim() === '') return undefined;
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        // Untrusted body (a proxy's HTML page, a truncated reply): keep the text so the
+        // error reports it with the HTTP status instead of a bare SyntaxError.
+        return text;
+      }
     }
     if (ct.startsWith('text/') || ct.includes('application/pem-certificate-chain')) {
       return (await this.readLimited(body, AcmeHttpClient.MAX_TEXT_SIZE)).toString('utf8');
