@@ -7,6 +7,7 @@
 - [ ] `acme-love cert --force` is gone
 - [ ] `AcmeChallenge.token`, `AcmeDirectory.revokeCert` and `keyChange` are optional; `account.kid = ...` takes an `AccountUrl`
 - [ ] Internal classes and helpers are no longer exported (`AcmeHttpClient`, `AcmeOrderManager`, `AcmeChallengeSolver`, ...); `nonce` options no longer take `newNonceUrl`/`fetch`; the `kid` option takes an `AccountUrl`
+- [ ] Network failures reject with `TransportError` (code in `context.code`, original error in `cause`)
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -68,3 +69,19 @@ The `nonce` option of `AcmeClient` and `AcmeAccount` now has type `NonceOptions`
 ```ts
 new AcmeAccount(client, keys, { kid: asAccountUrl(savedKid) });
 ```
+
+## Network errors are `TransportError`
+
+In 3.x a refused connection, DNS failure, TLS error or timeout rejected with undici's own error (`code: 'ECONNREFUSED'`, `UND_ERR_HEADERS_TIMEOUT`, ...). In 4.0 they reject with `TransportError`. The original error is `cause`, and its code is `context.code`:
+
+```ts
+try {
+  await account.createOrder(['example.com']);
+} catch (e) {
+  if (e instanceof TransportError && e.context?.code === 'ECONNREFUSED') {
+    // the CA is unreachable
+  }
+}
+```
+
+`TransportError.code` is `'TRANSPORT_ERROR'`, as for every `TransportError`. An aborted request (`signal`) still rejects with the abort error.

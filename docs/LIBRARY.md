@@ -551,7 +551,7 @@ To have the library wait for `Retry-After` and retry 429/503 responses, pass `re
 
 ### Error Handling Patterns
 
-Server problems throw `AcmeError` subclasses (`RateLimitedError`, `BadNonceError`, ...). Client-side failures throw `AcmeOperationError` subclasses: `AccountError`, `OrderError`, `AuthorizationError`, `ChallengeError`, `NonceError`, `DirectoryError`, `RenewalInfoError`, and `TransportError` for a non-HTTPS or invalid URL and an oversized response body. Each has an `is...Error()` guard.
+Server problems throw `AcmeError` subclasses (`RateLimitedError`, `BadNonceError`, ...). Client-side failures throw `AcmeOperationError` subclasses: `AccountError`, `OrderError`, `AuthorizationError`, `ChallengeError`, `NonceError`, `DirectoryError`, `RenewalInfoError`, and `TransportError` for a non-HTTPS or invalid URL, an oversized response body, and network failures (connection refused or reset, DNS, TLS, timeouts; the original error is `cause`, its code such as `ECONNREFUSED` is `context.code`). An aborted request rejects with the abort error, not `TransportError`. Each has an `is...Error()` guard.
 
 **Pattern 1: Graceful Degradation**
 
