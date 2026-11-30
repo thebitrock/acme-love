@@ -1,6 +1,6 @@
 import { confirm, input, select } from '@inquirer/prompts';
 import { X509Certificate } from 'crypto';
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
 import {
   AcmeClient,
@@ -14,10 +14,16 @@ import {
 } from '../../index.js';
 import { createSpinner, heading, kv, paint, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
-import { hasDirectoryFlag, resolveDirectoryUrl } from '../utils/directories.js';
+import { resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
-import { certificateFilePaths, parseDomains } from '../utils/output.js';
-import { hookEnv, removeWebrootFile, runHook, writeWebrootFile } from '../utils/hooks.js';
+import { certificateFilePaths, parseDomains, writeFilesAtomic } from '../utils/output.js';
+import {
+  hookEnv,
+  removeWebrootFile,
+  runDeployHook,
+  runHook,
+  writeWebrootFile,
+} from '../utils/hooks.js';
 import {
   accountKeyAlgorithm,
   loadAccountKey,
@@ -51,8 +57,14 @@ export interface CertCommandOptions {
   httpWebroot?: string;
   /** Shell command that removes a published challenge (same env as the hooks) */
   cleanupHook?: string;
+  /** Command run once after a new certificate was written (reload a server) */
+  deployHook?: string;
   /** Non-interactive: never prompt; missing required values are an error */
   yes?: boolean;
+  /** --dns-timeout: seconds to wait for the TXT record (default 120) */
+  dnsTimeout?: string;
+  /** false with --no-precheck: answer without the local DNS/HTTP check */
+  precheck?: boolean;
   /** ARI identifier of the certificate being renewed (set by `renew`) */
   replaces?: string;
   /** Preset directory: letsencrypt, google, zerossl (with `env`) */
@@ -79,6 +91,22 @@ interface ChallengeHooks {
   httpWebroot?: string | undefined;
   cleanupHook?: string | undefined;
   yes?: boolean | undefined;
+  /** Seconds to wait for the TXT record on the authoritative servers (default 120) */
+  dnsTimeout?: string | number | undefined;
+  /** false (--no-precheck): answer the challenge without checking the record or file */
+  precheck?: boolean | undefined;
+}
+
+/** Seconds between local DNS/HTTP checks. */
+const CHECK_INTERVAL_MS = 5_000;
+
+/** Number of DNS checks for --dns-timeout (seconds, default 120). */
+export function dnsCheckAttempts(dnsTimeout: string | number | undefined): number {
+  const seconds = dnsTimeout === undefined ? 120 : Number(dnsTimeout);
+  if (!Number.isInteger(seconds) || seconds < 1) {
+    throw new UsageError(`--dns-timeout must be a whole number of seconds, got "${dnsTimeout}"`);
+  }
+  return Math.max(1, Math.ceil((seconds * 1000) / CHECK_INTERVAL_MS));
 }
 
 /** Let the user pick one of the CA's certificate profiles; undefined = CA default. */
@@ -103,6 +131,26 @@ async function required(value: string | undefined, flag: string, message: string
   return input({ message });
 }
 
+/**
+ * EAB credentials from --eab-kid/--eab-hmac-key, else from ACME_EAB_KID and
+ * ACME_EAB_HMAC_KEY, which keep the HMAC key out of `ps` and shell history.
+ * Half a pair is a usage error rather than being ignored.
+ */
+export function externalAccountBinding(
+  options: Pick<CertCommandOptions, 'eabKid' | 'eabHmacKey'>,
+  env: NodeJS.ProcessEnv = process.env,
+): { kid: string; hmacKey: string } | undefined {
+  const kid = options.eabKid || env.ACME_EAB_KID;
+  const hmacKey = options.eabHmacKey || env.ACME_EAB_HMAC_KEY;
+  if (!kid && !hmacKey) return undefined;
+  if (!kid || !hmacKey) {
+    throw new UsageError(
+      'External Account Binding needs both --eab-kid and --eab-hmac-key (or ACME_EAB_KID and ACME_EAB_HMAC_KEY)',
+    );
+  }
+  return { kid, hmacKey };
+}
+
 /** Execute full certificate issuance flow for one certificate (one or more names). */
 export async function handleCertCommand(options: CertCommandOptions): Promise<CertResult> {
   const given = parseDomains(options.domain);
@@ -113,6 +161,8 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
           await required(undefined, '--domain', 'Domain name(s), comma-separated:', options.yes),
         );
   const domain = domains[0] as string;
+  dnsCheckAttempts(options.dnsTimeout); // a bad value fails before any request
+  const eab = externalAccountBinding(options);
   // Validated before any ACME request: the first name becomes the output file name.
   const defaults = certificateFilePaths(options.output || './certificates', domain);
   const certPath = options.certFile ?? defaults.certPath;
@@ -154,14 +204,9 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
 
   if (options.force) {
-    console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
+    console.log(symbols.warn + ' --force has no effect and will be removed in 4.0');
   }
 
-  if (options.yes && !hasDirectoryFlag(options)) {
-    throw new UsageError(
-      '--staging, --production, --directory or --provider is required with --yes',
-    );
-  }
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
@@ -215,17 +260,10 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   const acct = new AcmeAccount(client, accountKeys, {
     ...(kid && { kid }),
     nonce: { maxPool: 64 },
-    ...(options.eabKid &&
-      options.eabHmacKey && {
-        externalAccountBinding: {
-          kid: options.eabKid,
-          hmacKey: options.eabHmacKey,
-        },
-      }),
+    ...(eab && { externalAccountBinding: eab }),
   });
 
-  // Handle External Account Binding if needed
-  if (options.eabKid && options.eabHmacKey) {
+  if (eab) {
     console.log(symbols.info + ' Using External Account Binding');
   }
   // Register account if needed
@@ -260,14 +298,18 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
   spin.succeed('Certificate issued');
 
-  writeFileSync(certPath, certificate);
-  // 0600 from creation; chmod covers a key file that already existed
-  writeFileSync(keyPath, privateKey, { mode: 0o600 });
-  chmodSync(keyPath, 0o600);
+  // Both or neither: a renewal never leaves a certificate that does not match its key
+  writeFilesAtomic([
+    { path: keyPath, data: privateKey, mode: 0o600 },
+    { path: certPath, data: certificate },
+  ]);
 
   heading('Success');
   kv('Certificate', certPath);
   kv('Private Key', keyPath);
+  if (options.deployHook) {
+    await runDeployHook(options.deployHook, { certFile: certPath, keyFile: keyPath, domains });
+  }
   return {
     domains,
     certificate: certPath,
@@ -279,7 +321,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
 type Spinner = ReturnType<typeof createSpinner>;
 
 /** Challenge callbacks for the chosen type. */
-function challengeFor(
+export function challengeFor(
   challengeType: string,
   spin: Spinner,
   hooks: ChallengeHooks,
@@ -292,9 +334,11 @@ function challengeFor(
         : undefined;
   if (!base) throw new UsageError(`Unsupported challenge type: ${challengeType}`);
   const { httpWebroot, cleanupHook } = hooks;
-  if (!cleanupHook && !(challengeType === 'http-01' && httpWebroot)) return base;
+  // --no-precheck: split-horizon DNS or a private CA cannot be checked from here
+  const checked = hooks.precheck === false ? { ...base, waitFor: async () => {} } : base;
+  if (!cleanupHook && !(challengeType === 'http-01' && httpWebroot)) return checked;
   return {
-    ...base,
+    ...checked,
     cleanup: async (prep) => {
       if (challengeType === 'http-01' && httpWebroot) await removeWebrootFile(httpWebroot, prep);
       if (cleanupHook) await runHook(cleanupHook, hookEnv(prep), challengeType);
@@ -310,8 +354,8 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
       heading('DNS TXT Record');
       kv('Name', prep.target);
       kv('Value (expected)', prep.value);
-      const maxAttempts = 24;
-      const delayMs = 5_000;
+      const maxAttempts = dnsCheckAttempts(hooks.dnsTimeout);
+      const delayMs = CHECK_INTERVAL_MS;
       const started = Date.now();
       let ok = false;
       let firstMetaPrinted = false;
@@ -444,7 +488,7 @@ function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateC
       const { validateHttp01ChallengeByUrl } =
         await import('../../lib/challenges/http-validator.js');
       const maxAttempts = 12;
-      const delayMs = 5000;
+      const delayMs = CHECK_INTERVAL_MS;
       let ok = false;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         console.log(`Checking HTTP (${attempt}/${maxAttempts})...`);

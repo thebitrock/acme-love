@@ -306,7 +306,7 @@ const ready = await account.solveDns01(order, solver);
 | [Nonce manager](./docs/NONCE-MANAGER.md)     | Nonce pooling internals and tuning                                   |
 | [Rate limits](./docs/RATE-LIMIT-GUIDE.md)    | CA rate limits and retry behaviour                                   |
 | [Troubleshooting](./docs/TROUBLESHOOTING.md) | Common errors and fixes                                              |
-| [Testing](./docs/TESTING.md)                 | Unit, Pebble, e2e and stress tests                                   |
+| [Testing](./docs/TESTING.md)                 | Unit, Pebble and e2e tests                                           |
 | [Migrating to 3.0](./docs/MIGRATION-3.0.md)  | Breaking changes from 2.x and what to change                         |
 | [Examples](./examples/)                      | Runnable code                                                        |
 

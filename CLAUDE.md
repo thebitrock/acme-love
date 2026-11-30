@@ -150,7 +150,7 @@ Tests in `__tests__/` are exempt.
 
 - New unit tests go in `__tests__/unit/<module>.test.ts`. `npm test` runs `__tests__/unit/` and `__tests__/cli/` only.
 - Import test globals from `@jest/globals`.
-- `npm test` must stay offline and deterministic. Anything that calls a real CA belongs in `__tests__/e2e/` or `__tests__/stress/`.
+- `npm test` must stay offline and deterministic. Anything that calls a real CA belongs in `__tests__/e2e/`.
 - Full protocol flows against a real ACME server go in `__tests__/pebble/` (Pebble + challtestsrv from `scripts/pebble.sh`). Host ports are overridable with `PEBBLE_PORT`, `PEBBLE_EAB_PORT`, `CHALLTESTSRV_PORT` (and the matching `PEBBLE_DIRECTORY`, `PEBBLE_EAB_DIRECTORY`, `CHALLTESTSRV_URL`).
 - Use the Let's Encrypt **staging** directory for manual runs. Never point tests or examples at a production directory.
 - Fake timers or injected delays for polling code; do not add real multi-second sleeps to unit tests.
