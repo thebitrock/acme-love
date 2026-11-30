@@ -5,12 +5,11 @@ import { dirname, join } from 'path';
 import {
   AcmeClient,
   AcmeAccount,
-  createAcmeCsr,
   generateKeyPair,
   resolveAndValidateAcmeTxtAuthoritative,
   type AcmeCertificateAlgorithm,
   type AccountKeys,
-  type AcmeOrder,
+  type ObtainCertificateChallenge,
 } from '../../index.js';
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
@@ -175,39 +174,24 @@ export async function handleCertCommand(options: CertCommandOptions) {
   }
 
   const profile = options.profile ?? (options.interactive ? await askProfile(client) : undefined);
-  const spinOrder = createSpinner().start('Creating certificate order...');
-  const order = await acct.createOrder([domain], profile ? { profile } : {});
-  spinOrder.succeed('Order created');
-
-  const ready = await solveChallenge(acct, order, challengeType as string);
-
-  const spinCsr = createSpinner().start('Generating CSR');
-  const { derBase64Url, keys: csrKeys } = await createAcmeCsr([domain], certAlgo);
-  spinCsr.succeed('CSR generated');
-
-  const spinFinalize = createSpinner().start('Finalizing order');
-  const finalized = await acct.finalize(ready, derBase64Url);
-  spinFinalize.succeed('Order finalized');
-
-  const spinWait = createSpinner().start('Waiting for certificate issuance');
-  const valid = await acct.waitOrder(finalized, ['valid']);
-  spinWait.succeed('Certificate valid');
-
-  const spinDownload = createSpinner().start('Downloading certificate');
-  const certificate = await acct.downloadCertificate(valid);
-  spinDownload.succeed('Certificate downloaded');
-
-  if (!csrKeys.privateKey) throw new Error('Private key missing');
-  const privateKeyDer = await crypto.subtle.exportKey('pkcs8', csrKeys.privateKey);
-  const privateKeyPem = Buffer.from(privateKeyDer)
-    .toString('base64')
-    .match(/.{1,64}/g)
-    ?.join('\n');
-  if (!privateKeyPem) throw new Error('Failed to export key');
-  const privateKeyPemString = `-----BEGIN PRIVATE KEY-----\n${privateKeyPem}\n-----END PRIVATE KEY-----`;
+  const spin = createSpinner().start('Issuing certificate');
+  let certificate: string;
+  let privateKey: string;
+  try {
+    ({ certificate, privateKey } = await acct.obtainCertificate({
+      identifiers: [domain],
+      challenge: challengeFor(challengeType as string, spin),
+      key: certAlgo,
+      ...(profile && { profile }),
+    }));
+  } catch (e) {
+    spin.fail('Certificate issuance failed');
+    throw e;
+  }
+  spin.succeed('Certificate issued');
 
   writeFileSync(certPath, certificate);
-  writeFileSync(keyPath, privateKeyPemString);
+  writeFileSync(keyPath, privateKey);
   chmodSync(keyPath, 0o600);
 
   heading('Success');
@@ -215,157 +199,138 @@ export async function handleCertCommand(options: CertCommandOptions) {
   kv('Private Key', keyPath);
 }
 
-/** Select appropriate challenge solver function. */
-async function solveChallenge(
-  acct: AcmeAccount,
-  order: AcmeOrder,
-  challengeType: string,
-): Promise<AcmeOrder> {
-  if (challengeType === 'dns-01') return solveDns01(acct, order);
-  if (challengeType === 'http-01') return solveHttp01(acct, order);
+type Spinner = ReturnType<typeof createSpinner>;
+
+/** Challenge callbacks for the chosen type. */
+function challengeFor(challengeType: string, spin: Spinner): ObtainCertificateChallenge {
+  if (challengeType === 'dns-01') return dnsChallenge(spin);
+  if (challengeType === 'http-01') return httpChallenge(spin);
   throw new Error(`Unsupported challenge type: ${challengeType}`);
 }
 
-/** Manual DNS-01 challenge solving with polling for TXT record propagation. */
-async function solveDns01(acct: AcmeAccount, order: AcmeOrder): Promise<AcmeOrder> {
-  const spin = createSpinner().start('Solving DNS-01 challenge');
-  let settled = false; // tracks whether callbacks handled spinner success/fail
-  const ready = await (async () => {
-    try {
-      return await acct.solveDns01(order, {
-        waitFor: async (prep) => {
-          heading('DNS TXT Record');
-          kv('Name', prep.target);
-          kv('Value (expected)', prep.value);
-          const maxAttempts = 24;
-          const delayMs = 5_000;
-          const started = Date.now();
-          let ok = false;
-          let firstMetaPrinted = false;
-          let lastValues: string[] = [];
-          let lastReasons: string[] | undefined;
+/** Manual DNS-01: the user adds the TXT record; propagation is polled. */
+function dnsChallenge(spin: Spinner): ObtainCertificateChallenge {
+  return {
+    type: 'dns-01',
+    waitFor: async (prep) => {
+      heading('DNS TXT Record');
+      kv('Name', prep.target);
+      kv('Value (expected)', prep.value);
+      const maxAttempts = 24;
+      const delayMs = 5_000;
+      const started = Date.now();
+      let ok = false;
+      let firstMetaPrinted = false;
+      let lastValues: string[] = [];
+      let lastReasons: string[] | undefined;
 
-          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-            const attemptLabel = `Attempt ${attempt}/${maxAttempts}`;
-            const elapsed = ((Date.now() - started) / 1000).toFixed(1);
-            spin.start(`Verifying DNS (${attemptLabel}, ${elapsed}s elapsed)`);
-            try {
-              const result = await resolveAndValidateAcmeTxtAuthoritative(prep.target, prep.value);
-              lastValues = result.allValues;
-              lastReasons = result.reasons;
-              // Print zone / NS info once (even if failing)
-              if (!firstMetaPrinted) {
-                heading('Authoritative DNS');
-                if (result.zone) kv('Zone', result.zone);
-                if (result.nsHosts?.length) kv('NS Hosts', result.nsHosts.join(', '));
-                if (result.nsIPs?.length) kv('NS IPs', result.nsIPs.join(', '));
-                firstMetaPrinted = true;
-              }
-              if (result.ok) {
-                const totalElapsed = ((Date.now() - started) / 1000).toFixed(1);
-                spin.succeed(`DNS record verified in ${totalElapsed}s`);
-                ok = true;
-                settled = true;
-                break;
-              }
-
-              // Not yet OK — show reasons (if any) succinctly
-              if (result.reasons?.length) {
-                result.reasons.slice(0, 3).forEach((r) => render.warn(r));
-                if (result.reasons.length > 3) {
-                  render.dim(
-                    `(+${result.reasons.length - 3} more reason(s) suppressed this attempt)`,
-                  );
-                }
-              } else {
-                render.dim('TXT not propagated yet');
-              }
-            } catch (e) {
-              render.error('Lookup error: ' + (e instanceof Error ? e.message : String(e)));
-            }
-
-            if (attempt < maxAttempts) {
-              await new Promise((res) => setTimeout(res, delayMs));
-            }
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const attemptLabel = `Attempt ${attempt}/${maxAttempts}`;
+        const elapsed = ((Date.now() - started) / 1000).toFixed(1);
+        spin.start(`Verifying DNS (${attemptLabel}, ${elapsed}s elapsed)`);
+        try {
+          const result = await resolveAndValidateAcmeTxtAuthoritative(prep.target, prep.value);
+          lastValues = result.allValues;
+          lastReasons = result.reasons;
+          // Print zone / NS info once (even if failing)
+          if (!firstMetaPrinted) {
+            heading('Authoritative DNS');
+            if (result.zone) kv('Zone', result.zone);
+            if (result.nsHosts?.length) kv('NS Hosts', result.nsHosts.join(', '));
+            if (result.nsIPs?.length) kv('NS IPs', result.nsIPs.join(', '));
+            firstMetaPrinted = true;
+          }
+          if (result.ok) {
+            const totalElapsed = ((Date.now() - started) / 1000).toFixed(1);
+            spin.succeed(`DNS record verified in ${totalElapsed}s`);
+            ok = true;
+            break;
           }
 
-          if (!ok) {
-            spin.fail('DNS verification failed');
-            settled = true;
-            // Provide diagnostics: elapsed time, last observed TXT values, reasons
-            const elapsedTotal = ((Date.now() - started) / 1000).toFixed(1);
-            heading('Diagnostics');
-            kv('Elapsed', `${elapsedTotal}s`);
-            if (lastValues.length) {
-              kv('Observed TXT count', String(lastValues.length));
-              render.line('  Values:');
-              lastValues.slice(0, 10).forEach((v) => render.line('    - ' + chalk.white(v)));
-              if (lastValues.length > 10) {
-                render.dim(`(+) ${lastValues.length - 10} more suppressed`);
-              }
-            } else {
-              render.dim('No TXT values observed');
+          // Not yet OK — show reasons (if any) succinctly
+          if (result.reasons?.length) {
+            result.reasons.slice(0, 3).forEach((r) => render.warn(r));
+            if (result.reasons.length > 3) {
+              render.dim(`(+${result.reasons.length - 3} more reason(s) suppressed this attempt)`);
             }
-            if (lastReasons?.length) {
-              render.line('  Reasons (last attempt):');
-              lastReasons.slice(0, 10).forEach((r) => render.line('    - ' + chalk.yellow(r)));
-              if (lastReasons.length > 10) {
-                render.dim(`(+) ${lastReasons.length - 10} more reasons suppressed`);
-              }
-            }
-            throw new Error('DNS record not verified');
+          } else {
+            render.dim('TXT not propagated yet');
           }
-        },
-        setDns: async (prep) => {
-          heading('Add DNS TXT Record');
-          kv('Name', prep.target);
-          kv('Value', prep.value);
-          // Stop spinner so the prompt is visible
-          try {
-            spin.stop();
-          } catch {
-            // ignore spinner stop errors
+        } catch (e) {
+          render.error('Lookup error: ' + (e instanceof Error ? e.message : String(e)));
+        }
+
+        if (attempt < maxAttempts) {
+          await new Promise((res) => setTimeout(res, delayMs));
+        }
+      }
+
+      if (!ok) {
+        spin.fail('DNS verification failed');
+        // Provide diagnostics: elapsed time, last observed TXT values, reasons
+        const elapsedTotal = ((Date.now() - started) / 1000).toFixed(1);
+        heading('Diagnostics');
+        kv('Elapsed', `${elapsedTotal}s`);
+        if (lastValues.length) {
+          kv('Observed TXT count', String(lastValues.length));
+          render.line('  Values:');
+          lastValues.slice(0, 10).forEach((v) => render.line('    - ' + chalk.white(v)));
+          if (lastValues.length > 10) {
+            render.dim(`(+) ${lastValues.length - 10} more suppressed`);
           }
-          process.stdout.write('\n');
-          const proceed = await (async () => {
-            // Fallback for non-interactive environments (e.g. CI or piped execution)
-            if (!process.stdin.isTTY || !process.stdout.isTTY) {
-              console.log(
-                'Non-interactive terminal: auto-answering NO for propagation confirmation.',
-              );
-              return false;
-            }
-            return confirm({
-              message: chalk.bold('Record added & propagated?'),
-              default: true,
-            });
-          })();
-          if (!proceed) {
-            console.log('User indicated record not ready yet. Aborting.');
-            throw new Error('Cancelled by user');
+        } else {
+          render.dim('No TXT values observed');
+        }
+        if (lastReasons?.length) {
+          render.line('  Reasons (last attempt):');
+          lastReasons.slice(0, 10).forEach((r) => render.line('    - ' + chalk.yellow(r)));
+          if (lastReasons.length > 10) {
+            render.dim(`(+) ${lastReasons.length - 10} more reasons suppressed`);
           }
-        },
-      });
-    } catch (e) {
-      if (!settled) spin.fail('DNS-01 challenge failed');
-      throw e;
-    }
-  })();
-  if (!settled) {
-    // Challenge likely already valid (cached auth) — settle spinner
-    spin.succeed('DNS-01 challenge already valid');
-  }
-  return ready;
+        }
+        throw new Error('DNS record not verified');
+      }
+    },
+    setDns: async (prep) => {
+      heading('Add DNS TXT Record');
+      kv('Name', prep.target);
+      kv('Value', prep.value);
+      // Stop spinner so the prompt is visible
+      try {
+        spin.stop();
+      } catch {
+        // ignore spinner stop errors
+      }
+      process.stdout.write('\n');
+      const proceed = await (async () => {
+        // Fallback for non-interactive environments (e.g. CI or piped execution)
+        if (!process.stdin.isTTY || !process.stdout.isTTY) {
+          console.log('Non-interactive terminal: auto-answering NO for propagation confirmation.');
+          return false;
+        }
+        return confirm({
+          message: chalk.bold('Record added & propagated?'),
+          default: true,
+        });
+      })();
+      if (!proceed) {
+        console.log('User indicated record not ready yet. Aborting.');
+        throw new Error('Cancelled by user');
+      }
+      spin.start('Issuing certificate');
+    },
+  };
 }
 
-/** Manual HTTP-01 challenge solving with repeated HTTP validation attempts. */
-async function solveHttp01(acct: AcmeAccount, order: AcmeOrder): Promise<AcmeOrder> {
-  const spin = createSpinner().start('Solving HTTP-01 challenge');
-  const ready = await acct.solveHttp01(order, {
+/** Manual HTTP-01: the user deploys the file; it is fetched until it matches. */
+function httpChallenge(spin: Spinner): ObtainCertificateChallenge {
+  return {
+    type: 'http-01',
     setHttp: async (prep) => {
       console.log('\nHTTP Challenge:');
       console.log(`  URL: ${prep.target}`);
       console.log(`  Content: ${prep.value}`);
+      spin.stop();
       const proceed = await confirm({ message: 'HTTP challenge file deployed?', default: false });
       if (!proceed) throw new Error('Cancelled by user');
     },
@@ -384,6 +349,7 @@ async function solveHttp01(acct: AcmeAccount, order: AcmeOrder): Promise<AcmeOrd
           });
           if (result.ok) {
             spin.succeed('HTTP challenge verified');
+            spin.start('Issuing certificate');
             ok = true;
             break;
           } else console.log('Not yet: ', result.reasons?.join('; '));
@@ -397,6 +363,5 @@ async function solveHttp01(acct: AcmeAccount, order: AcmeOrder): Promise<AcmeOrd
         throw new Error('HTTP challenge not verified');
       }
     },
-  });
-  return ready;
+  };
 }

@@ -17,6 +17,9 @@ export {
   type ExternalAccountBinding,
   type RateLimitRetryOptions,
   type ChallengePreparation,
+  type ObtainCertificateChallenge,
+  type ObtainCertificateOptions,
+  type ObtainCertificateResult,
 } from './core/acme-account.js';
 
 // Internal sub-modules (advanced usage)
@@ -149,6 +152,7 @@ export {
 export {
   generateKeyPair,
   createAcmeCsr,
+  exportPrivateKeyPem,
   type AcmeEcAlgorithm,
   type AcmeRsaAlgorithm,
   type AcmeCertificateAlgorithm,

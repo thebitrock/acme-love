@@ -16,7 +16,7 @@ import {
   SubjectAlternativeNameExtension,
   type Pkcs10CertificateRequestCreateParamsName,
 } from '@peculiar/x509';
-import { asBase64Url, type Base64UrlString } from '../types/branded.js';
+import { asBase64Url, asPem, type Base64UrlString, type PemString } from '../types/branded.js';
 import { webcrypto } from 'crypto';
 
 /**
@@ -169,4 +169,14 @@ export async function createAcmeCsr(
   const derBase64Url = asBase64Url(der.toString('base64url')); // for ACME finalize
 
   return { der, pem, derBase64Url, keys: keyPair };
+}
+
+/**
+ * Export a private key as PKCS#8 PEM (`-----BEGIN PRIVATE KEY-----`), the format
+ * web servers expect next to the certificate.
+ */
+export async function exportPrivateKeyPem(privateKey: webcrypto.CryptoKey): Promise<PemString> {
+  const der = Buffer.from(await webcrypto.subtle.exportKey('pkcs8', privateKey));
+  const lines = der.toString('base64').match(/.{1,64}/g) ?? [];
+  return asPem(`-----BEGIN PRIVATE KEY-----\n${lines.join('\n')}\n-----END PRIVATE KEY-----\n`);
 }
