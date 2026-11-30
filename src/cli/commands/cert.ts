@@ -1,5 +1,4 @@
 import { confirm, input, select } from '@inquirer/prompts';
-import chalk from 'chalk';
 import { X509Certificate } from 'crypto';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
@@ -13,7 +12,7 @@ import {
   type AccountKeys,
   type ObtainCertificateChallenge,
 } from '../../index.js';
-import { createSpinner, heading, kv, symbols, render } from '../logger.js';
+import { createSpinner, heading, kv, paint, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
 import { hasDirectoryFlag, resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
@@ -369,7 +368,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
         if (lastValues.length) {
           kv('Observed TXT count', String(lastValues.length));
           render.line('  Values:');
-          lastValues.slice(0, 10).forEach((v) => render.line('    - ' + chalk.white(v)));
+          lastValues.slice(0, 10).forEach((v) => render.line('    - ' + paint('white', v)));
           if (lastValues.length > 10) {
             render.dim(`(+) ${lastValues.length - 10} more suppressed`);
           }
@@ -378,7 +377,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
         }
         if (lastReasons?.length) {
           render.line('  Reasons (last attempt):');
-          lastReasons.slice(0, 10).forEach((r) => render.line('    - ' + chalk.yellow(r)));
+          lastReasons.slice(0, 10).forEach((r) => render.line('    - ' + paint('yellow', r)));
           if (lastReasons.length > 10) {
             render.dim(`(+) ${lastReasons.length - 10} more reasons suppressed`);
           }
@@ -411,7 +410,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
           return false;
         }
         return confirm({
-          message: chalk.bold('Record added & propagated?'),
+          message: paint('bold', 'Record added & propagated?'),
           default: true,
         });
       })();
