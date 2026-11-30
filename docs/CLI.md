@@ -205,7 +205,7 @@ If the account key is lost, revoke with the certificate key instead: `acme-love 
 
 ### Scripting: JSON Output and Exit Codes
 
-`cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
+`cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr, including what hooks print. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
 
 | Exit code | Meaning                                                                                                                                                    |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
