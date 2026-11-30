@@ -1,3 +1,9 @@
+## [3.12.7](https://github.com/thebitrock/acme-love/compare/v3.12.6...v3.12.7) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** renew orders again without replaces after alreadyReplaced ([1692833](https://github.com/thebitrock/acme-love/commit/1692833ff2acb77e16fab030c4e67a7154baf0a8)), closes [#139](https://github.com/thebitrock/acme-love/issues/139)
+
 ## [3.12.6](https://github.com/thebitrock/acme-love/compare/v3.12.5...v3.12.6) (2026-11-30)
 
 ### Bug Fixes
