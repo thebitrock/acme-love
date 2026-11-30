@@ -1,3 +1,9 @@
+## [3.4.0](https://github.com/thebitrock/acme-love/compare/v3.3.0...v3.4.0) (2026-11-30)
+
+### Features
+
+- **cli:** several domains, non-interactive hooks, safe wildcard file names ([9f5fab8](https://github.com/thebitrock/acme-love/commit/9f5fab8565afe7ff1e5bbc83b20cc1accff57a88)), closes [#112](https://github.com/thebitrock/acme-love/issues/112) [#113](https://github.com/thebitrock/acme-love/issues/113) [#41](https://github.com/thebitrock/acme-love/issues/41)
+
 ## [3.3.0](https://github.com/thebitrock/acme-love/compare/v3.2.0...v3.3.0) (2026-11-30)
 
 ### Features
