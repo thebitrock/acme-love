@@ -323,12 +323,39 @@ export class TransportError extends AcmeOperationError {
     return error;
   }
 
+  /**
+   * The request failed below HTTP: connection refused or reset, DNS failure,
+   * TLS error or a timeout. The original error is `cause`; its code
+   * (`ECONNREFUSED`, `UND_ERR_HEADERS_TIMEOUT`, ...) is `context.code`.
+   */
+  public static network(method: string, url: string, cause: unknown): TransportError {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    const code = networkCode(cause);
+    const error = new TransportError(`${method} ${url} failed: ${detail}`, {
+      url,
+      method,
+      ...(code !== undefined && { code }),
+    });
+    Object.defineProperty(error, 'cause', { value: cause, enumerable: false });
+    return error;
+  }
+
   /** The response body is larger than the client accepts. */
   public static bodyTooLarge(maxBytes: number): TransportError {
     return new TransportError(`Response body exceeds maximum allowed size of ${maxBytes} bytes`, {
       maxBytes,
     });
   }
+}
+
+/** System or undici error code of `error` or of its `cause` (undici wraps socket errors). */
+function networkCode(error: unknown): string | undefined {
+  for (let e = error, depth = 0; e && typeof e === 'object' && depth < 3; depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return undefined;
 }
 
 /**
