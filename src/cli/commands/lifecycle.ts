@@ -3,6 +3,7 @@ import { extname, join } from 'path';
 import {
   AcmeAccount,
   AcmeClient,
+  AlreadyReplacedError,
   REVOCATION_REASON,
   certificateId,
   inspectCertificate,
@@ -117,9 +118,9 @@ export function siblingKeyPath(certPath: string): string {
 export async function handleRenewCommand(
   opts: CertCommandOptions & { cert: string; daysBefore?: number },
 ): Promise<{ renewed: boolean; reason: string; result?: CertResult }> {
+  const client = new AcmeClient(await resolveDirectoryUrl(opts));
   const pem = readFileSync(opts.cert, 'utf8');
   const { names } = certificateInfo(pem);
-  const client = new AcmeClient(await resolveDirectoryUrl(opts));
   const decision = await renewalDecision(client, pem, opts.daysBefore ?? 30);
   if (!decision.due) {
     console.log(`${symbols.info} Not due: ${decision.reason}`);
@@ -128,13 +129,25 @@ export async function handleRenewCommand(
   console.log(`${symbols.info} Renewing: ${decision.reason}`);
   // Write over the file being renewed (and its sibling .key), not <output>/<first-name>.crt:
   // otherwise --cert stays stale and the next run re-sends the same `replaces`.
-  const result = await handleCertCommand({
+  const certOpts: CertCommandOptions = {
     ...opts,
     certFile: opts.certFile ?? opts.cert,
     keyFile: opts.keyFile ?? siblingKeyPath(opts.cert),
     domain: opts.domain ?? names,
-    ...(decision.replaces !== undefined && { replaces: decision.replaces }),
-  });
+  };
+  let result: CertResult;
+  try {
+    result = await handleCertCommand({
+      ...certOpts,
+      ...(decision.replaces !== undefined && { replaces: decision.replaces }),
+    });
+  } catch (error) {
+    // RFC 9773 §5: this certificate was already replaced (a manual re-issue, a lost
+    // write). The ARI hint is only an optimisation: order again without it.
+    if (!(error instanceof AlreadyReplacedError)) throw error;
+    console.log(`${symbols.warn} Already replaced at the CA; ordering without "replaces"`);
+    result = await handleCertCommand(certOpts);
+  }
   return { renewed: true, reason: decision.reason, result };
 }
 
