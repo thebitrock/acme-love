@@ -33,6 +33,7 @@ import {
   type SolveDns01Options,
   type SolveHttp01Options,
   type SolveTlsAlpn01Options,
+  type SolveDnsPersist01Options,
   type SolveCustomChallengeOptions,
 } from './acme-challenge-solver.js';
 import {
@@ -559,6 +560,14 @@ export class AcmeAccount {
   /** @see https://datatracker.ietf.org/doc/html/rfc8737#section-3 */
   public async solveTlsAlpn01(order: AcmeOrder, opts: SolveTlsAlpn01Options): Promise<AcmeOrder> {
     return this.challenges.solveTlsAlpn01(order, opts);
+  }
+
+  /** @see https://datatracker.ietf.org/doc/html/draft-ietf-acme-dns-persist-01#section-3 */
+  public async solveDnsPersist01(
+    order: AcmeOrder,
+    opts: SolveDnsPersist01Options,
+  ): Promise<AcmeOrder> {
+    return this.challenges.solveDnsPersist01(order, opts);
   }
 
   /**
