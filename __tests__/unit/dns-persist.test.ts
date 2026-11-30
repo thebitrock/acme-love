@@ -94,7 +94,7 @@ describe('solveDnsPersist01 (draft-ietf-acme-dns-persist-01)', () => {
       ],
     ]);
     expect(signer.keyAuthorization).not.toHaveBeenCalled();
-    expect((signer.signedPost as jest.Mock).mock.calls).toEqual([
+    expect((signer.signedPost as jest.Mock).mock.calls.map((c) => c.slice(0, 2))).toEqual([
       ['https://ca.test/ch/example.com', {}],
       ['https://ca.test/ch/example.com', {}],
     ]);

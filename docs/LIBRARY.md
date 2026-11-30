@@ -6,12 +6,12 @@ The [README](../README.md) shows a minimal issuance flow. This page covers the r
 
 `solveDns01()` and `solveHttp01()` take these options besides `setDns` / `setHttp` and `waitFor` (types `SolveDns01Options`, `SolveHttp01Options`):
 
-| Option        | Default     | Effect                                                                                                                                                                                                                                                                    |
-| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.                                   |
-| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record.                              |
-| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                                             |
-| `signal`      | none        | `AbortSignal` to cancel the solve. It is checked before each authorization and each challenge response, and passed to the order poll. The solve rejects with `signal.reason` and `cleanup` still runs. A request already in flight finishes, bounded by `http.timeoutMs`. |
+| Option        | Default     | Effect                                                                                                                                                                                                                                                                 |
+| ------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cleanup`     | none        | `async (preparation) => {}`: remove the record or file. It is called for every published challenge once the order is ready or the solve failed. A failing cleanup is logged (`DEBUG=acme-love:challenge`) and does not hide the result.                                |
+| `setAllFirst` | `false`     | Publish every challenge, then wait for each, then respond to each, so DNS propagation is waited for once. A wildcard and its base name share one `_acme-challenge` TXT name: with `true`, `setDns` must add a value, not replace the record.                           |
+| `poll`        | 5 s / 5 min | `{ intervalMs, timeoutMs }` for polling the order afterwards.                                                                                                                                                                                                          |
+| `signal`      | none        | `AbortSignal` to cancel the solve. It is checked before each authorization, aborts the challenge response and order poll requests in flight, and ends the waits between polls and rate-limit retries. The solve rejects with `signal.reason` and `cleanup` still runs. |
 
 `waitOrder(order, statuses, { intervalMs, timeoutMs, signal })` takes the same polling options. Between polls the client uses the server's `Retry-After` (clamped to 1–60 s) when it sends one. A timeout throws `OrderError`.
 
@@ -550,6 +550,8 @@ try {
 To have the library wait for `Retry-After` and retry 429/503 responses, pass `retry: { rateLimited: true }` to `AcmeAccount`. See [RATE-LIMIT-GUIDE.md](./RATE-LIMIT-GUIDE.md).
 
 ### Error Handling Patterns
+
+Server problems throw `AcmeError` subclasses (`RateLimitedError`, `BadNonceError`, ...). Client-side failures throw `AcmeOperationError` subclasses: `AccountError`, `OrderError`, `AuthorizationError`, `ChallengeError`, `NonceError`, `DirectoryError`, `RenewalInfoError`, and `TransportError` for a non-HTTPS or invalid URL and an oversized response body. Each has an `is...Error()` guard.
 
 **Pattern 1: Graceful Degradation**
 

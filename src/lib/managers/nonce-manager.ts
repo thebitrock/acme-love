@@ -176,9 +176,7 @@ export class NonceManager {
             this.pending.delete(namespace);
           }
         }
-        waiter.reject(
-          new Error(`Nonce request timeout after ${timeoutMs}ms for namespace: ${namespace}`),
-        );
+        waiter.reject(NonceError.timeout(namespace, timeoutMs));
       }, timeoutMs);
 
       const queue = this.pending.get(namespace) || [];

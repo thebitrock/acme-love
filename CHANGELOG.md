@@ -1,3 +1,45 @@
+## [3.17.2](https://github.com/thebitrock/acme-love/compare/v3.17.1...v3.17.2) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** ask for --email only when a new account is registered ([70d9b9f](https://github.com/thebitrock/acme-love/commit/70d9b9f7a57031112bf099cb4e86dd37062458f5)), closes [#130](https://github.com/thebitrock/acme-love/issues/130)
+
+## [3.17.1](https://github.com/thebitrock/acme-love/compare/v3.17.0...v3.17.1) (2026-11-30)
+
+### Performance Improvements
+
+- **cli:** drop ora and chalk; progress lines and node:util styleText ([2111f5b](https://github.com/thebitrock/acme-love/commit/2111f5b7d5728710d9b639e08a9f54170f83b6b2)), closes [#148](https://github.com/thebitrock/acme-love/issues/148)
+
+## [3.17.0](https://github.com/thebitrock/acme-love/compare/v3.16.0...v3.17.0) (2026-11-30)
+
+### Features
+
+- **cli:** --dns-timeout and --no-precheck for the local challenge check ([f53a33d](https://github.com/thebitrock/acme-love/commit/f53a33da0480dbaae159591a30af9a4fc1bba75b)), closes [#132](https://github.com/thebitrock/acme-love/issues/132)
+
+## [3.16.0](https://github.com/thebitrock/acme-love/compare/v3.15.0...v3.16.0) (2026-11-30)
+
+### Features
+
+- **cli:** --deploy-hook runs only when a new certificate was written ([4b5e88e](https://github.com/thebitrock/acme-love/commit/4b5e88edc0554f88cbc181cda20094bca33996f3)), closes [#141](https://github.com/thebitrock/acme-love/issues/141)
+
+## [3.15.0](https://github.com/thebitrock/acme-love/compare/v3.14.0...v3.15.0) (2026-11-30)
+
+### Features
+
+- **errors:** typed errors instead of bare Error in the library ([da4acb9](https://github.com/thebitrock/acme-love/commit/da4acb96f59a64d5c5bd1db68718ab999d1723f5)), closes [#146](https://github.com/thebitrock/acme-love/issues/146)
+
+## [3.14.0](https://github.com/thebitrock/acme-love/compare/v3.13.0...v3.14.0) (2026-11-30)
+
+### Features
+
+- **core:** AbortSignal cancels requests in flight and retry waits ([1e00739](https://github.com/thebitrock/acme-love/commit/1e00739b5bd11aabeef6a384b3c0093a776f9520)), closes [#147](https://github.com/thebitrock/acme-love/issues/147)
+
+## [3.13.0](https://github.com/thebitrock/acme-love/compare/v3.12.11...v3.13.0) (2026-11-30)
+
+### Features
+
+- **cli:** read EAB credentials from ACME_EAB_KID and ACME_EAB_HMAC_KEY ([6d38e07](https://github.com/thebitrock/acme-love/commit/6d38e0780a1373cb132a0a6fa302b37e0bf5da2e)), closes [#142](https://github.com/thebitrock/acme-love/issues/142)
+
 ## [3.12.11](https://github.com/thebitrock/acme-love/compare/v3.12.10...v3.12.11) (2026-11-30)
 
 ### Bug Fixes

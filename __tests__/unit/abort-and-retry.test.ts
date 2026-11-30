@@ -136,3 +136,94 @@ describe('retries of idempotent requests (#72)', () => {
     expect(signer.signedPost).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('AbortSignal reaches requests in flight and retry waits (#147)', () => {
+  let agent: MockAgent;
+  beforeEach(() => {
+    agent = new MockAgent();
+    agent.disableNetConnect();
+  });
+  afterEach(async () => {
+    await agent.close();
+  });
+
+  async function accountOn(retry?: { rateLimited: true }) {
+    const { AcmeAccount } = await import('../../src/lib/core/acme-account.js');
+    const { generateKeyPair } = await import('../../src/lib/crypto/csr.js');
+    const pool = agent.get(ORIGIN);
+    pool
+      .intercept({ path: '/dir', method: 'GET' })
+      .reply(200, DIRECTORY, { headers: JSON_CT })
+      .persist();
+    let n = 0;
+    pool
+      .intercept({ path: '/new-nonce', method: 'HEAD' })
+      .reply(() => ({
+        statusCode: 200,
+        data: '',
+        responseOptions: { headers: { 'replay-nonce': `n${n++}` } },
+      }))
+      .persist();
+    const keys = await generateKeyPair({ kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' });
+    const client = new AcmeClient(`${ORIGIN}/dir`, { http: { dispatcher: agent } });
+    const account = new AcmeAccount(client, keys as any, {
+      kid: `${ORIGIN}/acct/1`,
+      ...(retry && { retry }),
+    });
+    return { pool, account };
+  }
+
+  it('aborts the second order poll while its request is in flight', async () => {
+    const { pool, account } = await accountOn();
+    const reply = (status: string) => ({
+      statusCode: 200,
+      data: { ...order(status), url: undefined },
+      responseOptions: { headers: { ...JSON_CT, 'replay-nonce': 'p' } },
+    });
+    let polls = 0;
+    pool.intercept({ path: '/order/1', method: 'POST' }).reply(() => {
+      polls++;
+      return reply('processing');
+    });
+    pool
+      .intercept({ path: '/order/1', method: 'POST' })
+      .reply(() => {
+        polls++;
+        return reply('valid');
+      })
+      .delay(60_000);
+    const controller = new AbortController();
+    const waiting = account.waitOrder(order('processing'), ['valid'], {
+      intervalMs: 1,
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(new Error('cancelled in flight')), 300);
+    const started = Date.now();
+    await expect(waiting).rejects.toThrow('cancelled in flight');
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(polls).toBe(2); // the abort hit the second request, not a sleep
+  });
+
+  it('aborts a rate-limit retry wait', async () => {
+    const { pool, account } = await accountOn({ rateLimited: true });
+    pool
+      .intercept({ path: '/order/1', method: 'POST' })
+      .reply(
+        429,
+        { type: 'urn:ietf:params:acme:error:rateLimited' },
+        {
+          headers: { ...JSON_CT, 'replay-nonce': 'r', 'retry-after': '30' },
+        },
+      )
+      .persist();
+    const controller = new AbortController();
+    const waiting = account.waitOrder(order('processing'), ['valid'], {
+      intervalMs: 1,
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(new Error('cancelled while waiting')), 300);
+    const started = Date.now();
+    await expect(waiting).rejects.toThrow('cancelled while waiting');
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+});

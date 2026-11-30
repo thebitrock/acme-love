@@ -336,7 +336,7 @@ describe('AcmeOrderManager', () => {
 
         expect(signer.signedPost).toHaveBeenCalledTimes(4);
         for (const call of signer.signedPost.mock.calls) {
-          expect(call).toEqual(['https://acme.test/order/1', null]);
+          expect(call.slice(0, 2)).toEqual(['https://acme.test/order/1', null]);
         }
         expect(result.status).toBe('valid');
         expect(result.url).toBe('https://acme.test/order/1');
