@@ -307,6 +307,44 @@ Stop checking once the certificate has expired or was replaced.
 
 <a id="certificate-revocation"></a>
 
+## Certificate Chains and Inspection
+
+A CA can offer the same certificate with several chains. It names the alternates in `Link: rel="alternate"` headers (RFC 8555 §7.4.2).
+
+```ts
+// Every chain, the default first
+const chains = await account.listChains(order);
+
+// Pick a chain by the common name of its root issuer: the issuer of the chain's topmost certificate
+const pem = await account.downloadCertificate(order, { preferredChain: 'ISRG Root X1' });
+```
+
+`preferredChain` behaves like certbot's option of the same name:
+
+1. If the default chain matches, it is returned and no alternate is downloaded.
+2. Otherwise the alternates are tried in order.
+3. If no chain matches, the default chain is returned.
+
+`obtainCertificate()` accepts the same `preferredChain` option.
+
+`splitPemChain(pem)` splits a chain into its certificates, leaf first. `inspectCertificate(pem)` reads the first certificate in the PEM and returns:
+
+| Field                     | Contents                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------- |
+| `subject`, `issuer`       | The distinguished names. A SAN-only certificate has an empty `subject`.                            |
+| `issuerCommonName`        | The issuer's common name.                                                                          |
+| `dnsNames`, `ipAddresses` | The names from the subjectAltName extension.                                                       |
+| `serialNumber`            | The serial number.                                                                                 |
+| `notBefore`, `notAfter`   | The validity period.                                                                               |
+| `certificateId`           | The ARI certificate identifier. Present only when the certificate has an Authority Key Identifier. |
+
+```ts
+import { inspectCertificate, splitPemChain } from 'acme-love';
+
+const [leaf, ...intermediates] = splitPemChain(pem);
+const { dnsNames, notAfter, certificateId } = inspectCertificate(leaf);
+```
+
 ## Certificate Revocation
 
 Revoke a previously issued certificate per [RFC 8555 Section 7.6](https://datatracker.ietf.org/doc/html/rfc8555#section-7.6):

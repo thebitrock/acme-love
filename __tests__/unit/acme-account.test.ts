@@ -415,7 +415,7 @@ describe('AcmeAccount', () => {
         const order = { status: 'valid', certificate: 'url' } as any;
         const cert = await diAccount.downloadCertificate(order);
         expect(cert).toContain('BEGIN CERTIFICATE');
-        expect(mockOrders.downloadCertificate).toHaveBeenCalledWith(order);
+        expect(mockOrders.downloadCertificate).toHaveBeenCalledWith(order, {});
       });
 
       test('getChallenge delegates to challenges', async () => {

@@ -28,6 +28,7 @@ export {
   AcmeOrderManager,
   type WaitOrderOptions,
   type CreateOrderOptions,
+  type DownloadCertificateOptions,
 } from './core/acme-order-manager.js';
 export {
   AcmeChallengeSolver,
@@ -153,6 +154,9 @@ export {
   generateKeyPair,
   createAcmeCsr,
   exportPrivateKeyPem,
+  inspectCertificate,
+  splitPemChain,
+  type CertificateInfo,
   type AcmeEcAlgorithm,
   type AcmeRsaAlgorithm,
   type AcmeCertificateAlgorithm,

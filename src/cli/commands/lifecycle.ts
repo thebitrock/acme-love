@@ -1,4 +1,3 @@
-import { X509Certificate } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
@@ -6,6 +5,7 @@ import {
   AcmeClient,
   REVOCATION_REASON,
   certificateId,
+  inspectCertificate,
   shouldRenew,
   type AcmeRenewalInfo,
 } from '../../index.js';
@@ -23,13 +23,13 @@ const DAY_MS = 86_400_000;
 
 /** DNS names, expiry and remaining days of the first certificate in a PEM file. */
 export function certificateInfo(pem: string, now: Date = new Date()) {
-  const cert = new X509Certificate(pem);
-  const names = (cert.subjectAltName ?? '')
-    .split(', ')
-    .filter((n) => n.startsWith('DNS:'))
-    .map((n) => n.slice(4));
-  const notAfter = new Date(cert.validTo);
-  return { names, notAfter, daysLeft: Math.floor((notAfter.getTime() - now.getTime()) / DAY_MS) };
+  const { dnsNames, notAfter, issuer } = inspectCertificate(pem);
+  return {
+    names: dnsNames,
+    issuer,
+    notAfter,
+    daysLeft: Math.floor((notAfter.getTime() - now.getTime()) / DAY_MS),
+  };
 }
 
 export interface RenewalDecision {
@@ -77,6 +77,7 @@ export async function renewalDecision(
 /** Result of `status`, printed by `--json`. */
 export interface StatusResult {
   names: string[];
+  issuer: string;
   notAfter: string;
   daysLeft: number;
   renewal?: { due: boolean; reason: string; explanationURL?: string };
@@ -87,11 +88,12 @@ export async function handleStatusCommand(
   opts: DirectoryFlags & { cert: string },
 ): Promise<StatusResult> {
   const pem = readFileSync(opts.cert, 'utf8');
-  const { names, notAfter, daysLeft } = certificateInfo(pem);
+  const { names, issuer, notAfter, daysLeft } = certificateInfo(pem);
   heading('Certificate');
   kv('Names', names.join(', '));
+  kv('Issuer', issuer);
   kv('Expires', `${notAfter.toISOString()} (${daysLeft} day(s))`);
-  const result: StatusResult = { names, notAfter: notAfter.toISOString(), daysLeft };
+  const result: StatusResult = { names, issuer, notAfter: notAfter.toISOString(), daysLeft };
   if (!hasDirectoryFlag(opts)) return result;
   const client = new AcmeClient(await resolveDirectoryUrl(opts));
   const { due, reason, info } = await renewalDecision(client, pem, 30);

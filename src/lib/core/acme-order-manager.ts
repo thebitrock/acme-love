@@ -1,3 +1,18 @@
+/** Options for {@link AcmeOrderManager.downloadCertificate}. */
+export interface DownloadCertificateOptions {
+  /**
+   * Common name of the issuer of the chain's topmost certificate, for example
+   * `ISRG Root X1`. When the default chain does not match, the alternate chains
+   * are tried in order; when none matches, the default chain is returned.
+   */
+  preferredChain?: string;
+}
+
+/** Issuer CN of the topmost certificate of a chain: the root the chain leads to. */
+function chainRootName(pem: string): string | undefined {
+  return inspectCertificate(splitPemChain(pem).at(-1) ?? pem).issuerCommonName;
+}
+
 /**
  * ACME Order Manager
  *
@@ -15,6 +30,8 @@ import {
 } from '../constants/defaults.js';
 import type { AcmeAuthorization, AcmeIdentifier, AcmeOrder } from '../types/order.js';
 import { toAcmeIdentifier } from '../utils/identifiers.js';
+import { linkUrls } from '../utils/link-header.js';
+import { inspectCertificate, splitPemChain } from '../crypto/certificate.js';
 import { asPem, type Base64UrlString, type PemString } from '../types/branded.js';
 import { AUTHORIZATION_STATUS, ORDER_STATUS, type AcmeOrderStatus } from '../types/status.js';
 import { createErrorFromProblem } from '../errors/factory.js';
@@ -241,14 +258,51 @@ export class AcmeOrderManager {
    * Download certificate from finalized order
    *
    * @param order - Finalized order with certificate URL (status must be "valid")
+   * @param options.preferredChain - Pick the chain whose root issuer has this common name
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4.2
    */
-  public async downloadCertificate(order: AcmeOrder): Promise<PemString> {
+  public async downloadCertificate(
+    order: AcmeOrder,
+    options: DownloadCertificateOptions = {},
+  ): Promise<PemString> {
+    const { pem, alternates } = await this.fetchChain(this.certificateUrl(order));
+    const preferred = options.preferredChain;
+    if (preferred === undefined || chainRootName(pem) === preferred) {
+      return pem;
+    }
+    for (const url of alternates) {
+      const alternate = (await this.fetchChain(url)).pem;
+      if (chainRootName(alternate) === preferred) {
+        return alternate;
+      }
+    }
+    return pem; // no chain matches: keep the default, as certbot does
+  }
+
+  /**
+   * Every chain the CA offers for the certificate: the default first, then the
+   * alternates from `Link: rel="alternate"` headers.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4.2
+   */
+  public async listChains(order: AcmeOrder): Promise<PemString[]> {
+    const { pem, alternates } = await this.fetchChain(this.certificateUrl(order));
+    const chains = [pem];
+    for (const url of alternates) {
+      chains.push((await this.fetchChain(url)).pem);
+    }
+    return chains;
+  }
+
+  private certificateUrl(order: AcmeOrder): string {
     if (!order.certificate) {
       throw OrderError.noCertificateUrl();
     }
+    return order.certificate;
+  }
 
-    const url = order.certificate;
+  /** One chain plus the alternate URLs it links to. */
+  private async fetchChain(url: string): Promise<{ pem: PemString; alternates: string[] }> {
     const response = await retryIdempotent(() => this.signer.signedPost(url, null), 'certificate');
     const body = expectStatus(response).body;
     // application/pem-certificate-chain (RFC 8555 §9.1); brand only what looks like PEM
@@ -256,6 +310,7 @@ export class AcmeOrderManager {
     if (typeof pem !== 'string' || !pem.includes('-----BEGIN CERTIFICATE-----')) {
       throw OrderError.invalidCertificate(url);
     }
-    return asPem(pem);
+    // Server-supplied URLs; the transport refuses anything but HTTPS
+    return { pem: asPem(pem), alternates: linkUrls(response.headers, 'alternate', url) };
   }
 }

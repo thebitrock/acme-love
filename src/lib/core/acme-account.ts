@@ -25,6 +25,7 @@ import {
 import {
   AcmeOrderManager,
   type CreateOrderOptions,
+  type DownloadCertificateOptions,
   type WaitOrderOptions,
 } from './acme-order-manager.js';
 import {
@@ -98,6 +99,8 @@ export interface ObtainCertificateOptions {
   replaces?: string;
   /** Polling of the order after the challenges and after finalize */
   poll?: WaitOrderOptions;
+  /** Pick an alternate chain by its root issuer's common name; see `downloadCertificate()` */
+  preferredChain?: string;
   /** Cancel: passed to the challenge solve and to every order poll */
   signal?: AbortSignal;
 }
@@ -436,7 +439,10 @@ export class AcmeAccount {
       ...opts.poll,
       ...(signal !== undefined && { signal }),
     });
-    const certificate = await this.downloadCertificate(valid);
+    const certificate = await this.downloadCertificate(
+      valid,
+      opts.preferredChain !== undefined ? { preferredChain: opts.preferredChain } : {},
+    );
     if (!keys.privateKey) {
       throw AccountError.missingPrivateKey();
     }
@@ -455,8 +461,26 @@ export class AcmeAccount {
     return this.orders.waitOrder(order, targetStatuses, options);
   }
 
-  public async downloadCertificate(order: AcmeOrder): Promise<PemString> {
-    return this.orders.downloadCertificate(order);
+  /**
+   * Download the certificate chain; `preferredChain` picks an alternate chain by
+   * the common name of its root issuer.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4.2
+   */
+  public async downloadCertificate(
+    order: AcmeOrder,
+    options: DownloadCertificateOptions = {},
+  ): Promise<PemString> {
+    return this.orders.downloadCertificate(order, options);
+  }
+
+  /**
+   * Every chain the CA offers for the certificate, the default first.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4.2
+   */
+  public async listChains(order: AcmeOrder): Promise<PemString[]> {
+    return this.orders.listChains(order);
   }
 
   /**
