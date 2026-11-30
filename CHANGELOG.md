@@ -1,3 +1,39 @@
+## [3.12.7](https://github.com/thebitrock/acme-love/compare/v3.12.6...v3.12.7) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** renew orders again without replaces after alreadyReplaced ([1692833](https://github.com/thebitrock/acme-love/commit/1692833ff2acb77e16fab030c4e67a7154baf0a8)), closes [#139](https://github.com/thebitrock/acme-love/issues/139)
+
+## [3.12.6](https://github.com/thebitrock/acme-love/compare/v3.12.5...v3.12.6) (2026-11-30)
+
+### Bug Fixes
+
+- **challenges:** HTTP-01 pre-check follows redirects and accepts IPv6 URLs ([70a3ccb](https://github.com/thebitrock/acme-love/commit/70a3ccb6e0faa1f433469e637f6f88b02e3c0456)), closes [#133](https://github.com/thebitrock/acme-love/issues/133)
+
+## [3.12.5](https://github.com/thebitrock/acme-love/compare/v3.12.4...v3.12.5) (2026-11-30)
+
+### Bug Fixes
+
+- **managers:** nonce refill serves every queued waiter ([6f9c110](https://github.com/thebitrock/acme-love/commit/6f9c110a34b5c1c02325671ce040c5136bb769d5)), closes [#136](https://github.com/thebitrock/acme-love/issues/136)
+
+## [3.12.4](https://github.com/thebitrock/acme-love/compare/v3.12.3...v3.12.4) (2026-11-30)
+
+### Bug Fixes
+
+- **errors:** tolerate malformed problem documents and JSON bodies ([36f8735](https://github.com/thebitrock/acme-love/commit/36f873578c0f9faab9ba51e4845cf0fc391812cf)), closes [#135](https://github.com/thebitrock/acme-love/issues/135)
+
+## [3.12.3](https://github.com/thebitrock/acme-love/compare/v3.12.2...v3.12.3) (2026-11-30)
+
+### Bug Fixes
+
+- **utils:** debug output goes to stderr and only acme-love DEBUG entries enable it ([5575b8d](https://github.com/thebitrock/acme-love/commit/5575b8d39026449847319b2bb84c9cec42f1df63)), closes [#137](https://github.com/thebitrock/acme-love/issues/137)
+
+## [3.12.2](https://github.com/thebitrock/acme-love/compare/v3.12.1...v3.12.2) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** keep one account URL per CA in the account key file ([293c4c6](https://github.com/thebitrock/acme-love/commit/293c4c63556ba0e593b694b6d35d89c4bd4b949e)), closes [#128](https://github.com/thebitrock/acme-love/issues/128)
+
 ## [3.12.1](https://github.com/thebitrock/acme-love/compare/v3.12.0...v3.12.1) (2026-11-30)
 
 ### Bug Fixes

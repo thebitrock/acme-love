@@ -63,15 +63,15 @@ If the server answers with a problem document whose `type` ends with `:badNonce`
 
 ### `constructor(options: NonceManagerOptions)`
 
-| Option              | Type                  | Default            | Description                                                |
-| ------------------- | --------------------- | ------------------ | ---------------------------------------------------------- |
-| `newNonceUrl`       | `string`              | —                  | Absolute ACME newNonce endpoint                            |
-| `fetch`             | `FetchLike`           | —                  | Function performing HEAD/GET returning `HttpResponse`      |
-| `maxAgeMs`          | `number`              | 120000             | Discard nonce older than this (avoid replay window issues) |
-| `maxPool`           | `number`              | 32                 | Hard upper bound of stored nonces                          |
-| `prefetchLowWater`  | `number`              | 0                  | When pool size below this, start prefetching (0 disables)  |
-| `prefetchHighWater` | `number`              | `prefetchLowWater` | Target level to fill up to (<= maxPool)                    |
-| `log`               | `(msg,...args)=>void` | noop               | Diagnostic logger                                          |
+| Option              | Type                  | Default | Description                                                |
+| ------------------- | --------------------- | ------- | ---------------------------------------------------------- |
+| `newNonceUrl`       | `string`              | —       | Absolute ACME newNonce endpoint                            |
+| `fetch`             | `FetchLike`           | —       | Function performing HEAD/GET returning `HttpResponse`      |
+| `maxAgeMs`          | `number`              | 120000  | Discard nonce older than this (avoid replay window issues) |
+| `maxPool`           | `number`              | 32      | Hard upper bound of stored nonces                          |
+| `prefetchLowWater`  | `number`              | 5       | When pool size below this, start prefetching (0 disables)  |
+| `prefetchHighWater` | `number`              | 10      | Target level to fill up to (<= maxPool)                    |
+| `log`               | `(msg,...args)=>void` | noop    | Diagnostic logger                                          |
 
 ### `get(namespace = 'default'): Promise<string>`
 

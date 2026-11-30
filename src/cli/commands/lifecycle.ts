@@ -3,6 +3,7 @@ import { extname, join } from 'path';
 import {
   AcmeAccount,
   AcmeClient,
+  AlreadyReplacedError,
   REVOCATION_REASON,
   certificateId,
   inspectCertificate,
@@ -128,13 +129,25 @@ export async function handleRenewCommand(
   console.log(`${symbols.info} Renewing: ${decision.reason}`);
   // Write over the file being renewed (and its sibling .key), not <output>/<first-name>.crt:
   // otherwise --cert stays stale and the next run re-sends the same `replaces`.
-  const result = await handleCertCommand({
+  const certOpts: CertCommandOptions = {
     ...opts,
     certFile: opts.certFile ?? opts.cert,
     keyFile: opts.keyFile ?? siblingKeyPath(opts.cert),
     domain: opts.domain ?? names,
-    ...(decision.replaces !== undefined && { replaces: decision.replaces }),
-  });
+  };
+  let result: CertResult;
+  try {
+    result = await handleCertCommand({
+      ...certOpts,
+      ...(decision.replaces !== undefined && { replaces: decision.replaces }),
+    });
+  } catch (error) {
+    // RFC 9773 §5: this certificate was already replaced (a manual re-issue, a lost
+    // write). The ARI hint is only an optimisation: order again without it.
+    if (!(error instanceof AlreadyReplacedError)) throw error;
+    console.log(`${symbols.warn} Already replaced at the CA; ordering without "replaces"`);
+    result = await handleCertCommand(certOpts);
+  }
   return { renewed: true, reason: decision.reason, result };
 }
 
@@ -177,10 +190,12 @@ export async function handleRevokeCommand(
   }
   const accountKeyPath =
     opts.accountKey || join(opts.output || './certificates', 'account-key.json');
-  const { keys, kid } = await loadAccountKey(accountKeyPath);
-  if (!kid) throw new Error(`Account key ${accountKeyPath} has no registered account (kid)`);
-  const client = new AcmeClient(await resolveDirectoryUrl(opts));
-  await new AcmeAccount(client, keys, { kid }).revokeCertificate(pem, reason);
+  const directoryUrl = await resolveDirectoryUrl(opts);
+  const { keys, kid } = await loadAccountKey(accountKeyPath, directoryUrl);
+  const account = new AcmeAccount(new AcmeClient(directoryUrl), keys, kid ? { kid } : {});
+  // No account URL for this CA in the file: ask the CA (RFC 8555 §7.3.1 onlyReturnExisting).
+  if (!kid) await account.findAccount();
+  await account.revokeCertificate(pem, reason);
   console.log(`${symbols.success} Certificate revoked`);
   return { revoked: true };
 }
