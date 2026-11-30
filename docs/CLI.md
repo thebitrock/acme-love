@@ -153,7 +153,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 - `ACME_DOMAIN`: the domain being validated.
 - `ACME_TOKEN`: the HTTP-01 token. It is empty for DNS-01.
 
-The values are passed only in the environment, never inserted into the command line. Hooks run in the system shell: `sh` on Linux and macOS (`$ACME_RECORD_NAME`), `cmd.exe` on Windows (`%ACME_RECORD_NAME%`). After the hook runs, the CLI checks the authoritative DNS servers (DNS-01) or fetches the URL (HTTP-01) until the record or file is visible, then answers the challenge.
+The values are passed only in the environment, never inserted into the command line. Hooks run in the system shell: `sh` on Linux and macOS (`$ACME_RECORD_NAME`), `cmd.exe` on Windows (`%ACME_RECORD_NAME%`). After the hook runs, the CLI checks the authoritative DNS servers (DNS-01) or fetches the URL (HTTP-01) until the record or file is visible, then answers the challenge. When `_acme-challenge.<domain>` is a CNAME (for example delegated to acme-dns), the check follows it to the target's servers, as the CA does.
 
 ```bash
 acme-love cert --yes --production -e admin@example.com \
