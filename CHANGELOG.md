@@ -1,3 +1,9 @@
+## [3.10.0](https://github.com/thebitrock/acme-love/compare/v3.9.0...v3.10.0) (2026-11-30)
+
+### Features
+
+- **challenges:** TLS-ALPN-01 and a public solveChallenge for any type ([2fd6e2b](https://github.com/thebitrock/acme-love/commit/2fd6e2b7c327f7d1b2418a8c6a41603a8a3fb6ee)), closes [#39](https://github.com/thebitrock/acme-love/issues/39)
+
 ## [3.9.0](https://github.com/thebitrock/acme-love/compare/v3.8.0...v3.9.0) (2026-11-30)
 
 ### Features
