@@ -9,6 +9,7 @@
 - [ ] Internal classes and helpers are no longer exported (`AcmeHttpClient`, `AcmeOrderManager`, `AcmeChallengeSolver`, ...); `nonce` options no longer take `newNonceUrl`/`fetch`; the `kid` option takes an `AccountUrl`
 - [ ] Network failures reject with `TransportError` (code in `context.code`, original error in `cause`)
 - [ ] `validateHttp01Challenge()` returns `{ ok: false, reasons }` for an invalid domain instead of throwing
+- [ ] `AcmeRequestSigner.signedPost(url, payload, { forceJwk, signal })` takes an options object; `signer.kid` is `AccountUrl | undefined`
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -90,3 +91,16 @@ try {
 ## `validateHttp01Challenge()` never throws for a bad domain
 
 In 3.x `validateHttp01Challenge(domain, token, ...)` threw `Error('Invalid domain name: ...')` when `domain` was not a valid host name or IP, while `validateHttp01ChallengeByUrl()` returned `{ ok: false, reasons }`. In 4.0 both return the result. Check `result.ok` instead of catching. An IPv6 `domain` is now put in brackets in the URL.
+
+## `AcmeRequestSigner.signedPost()` options
+
+Only for code that calls the signer directly:
+
+```ts
+// 3.x
+await signer.signedPost(url, payload, true, signal);
+// 4.0
+await signer.signedPost(url, payload, { forceJwk: true, signal });
+```
+
+`signer.kid` is `AccountUrl | undefined` (3.x used `''` for "no account yet"), and the `kid` constructor option takes an `AccountUrl`.

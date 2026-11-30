@@ -23,7 +23,7 @@ export {
 } from './core/acme-account.js';
 
 // Internal sub-modules (advanced usage)
-export { AcmeRequestSigner } from './core/acme-request-signer.js';
+export { AcmeRequestSigner, type SignedPostOptions } from './core/acme-request-signer.js';
 export type {
   WaitOrderOptions,
   CreateOrderOptions,

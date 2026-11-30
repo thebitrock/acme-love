@@ -304,7 +304,7 @@ describe('AcmeAccount', () => {
 
     describe('getAccount', () => {
       test('returns account info when registered', async () => {
-        mockSigner.kid = 'https://acme.test/acct/1';
+        mockSigner.kid = asAccountUrl('https://acme.test/acct/1');
         (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 200,
           body: { status: 'valid', contact: ['mailto:test@example.com'] },
@@ -315,13 +315,13 @@ describe('AcmeAccount', () => {
       });
 
       test('throws AccountError when not registered', async () => {
-        mockSigner.kid = '';
+        mockSigner.kid = undefined;
 
         await expect(diAccount.getAccount()).rejects.toThrow(AccountError);
       });
 
       test('throws on non-200 response', async () => {
-        mockSigner.kid = 'https://acme.test/acct/1';
+        mockSigner.kid = asAccountUrl('https://acme.test/acct/1');
         (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
           statusCode: 403,
           body: { type: 'urn:ietf:params:acme:error:unauthorized', detail: 'gone' },
@@ -354,7 +354,7 @@ describe('AcmeAccount', () => {
 
     describe('optional directory URLs (#150)', () => {
       test('rolloverKey without keyChange rejects with AccountError', async () => {
-        (mockSigner as { kid: string }).kid = 'https://acme.test/acct/1';
+        (mockSigner as { kid: string }).kid = asAccountUrl('https://acme.test/acct/1');
         await expect(diAccount.rolloverKey(diAccount.keys)).rejects.toThrow(/no keyChange URL/);
         await expect(diAccount.rolloverKey(diAccount.keys)).rejects.toBeInstanceOf(AccountError);
         expect(mockSigner.signedPost).not.toHaveBeenCalled();
@@ -480,12 +480,12 @@ describe('AcmeAccount', () => {
       });
 
       test('kid getter returns signer kid', () => {
-        mockSigner.kid = 'https://acme.test/acct/1';
+        mockSigner.kid = asAccountUrl('https://acme.test/acct/1');
         expect(diAccount.kid).toBe('https://acme.test/acct/1');
       });
 
       test('kid returns undefined when empty', () => {
-        mockSigner.kid = '';
+        mockSigner.kid = undefined;
         expect(diAccount.kid).toBeUndefined();
       });
 

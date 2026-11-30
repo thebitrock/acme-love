@@ -422,6 +422,8 @@ export class AcmeChallengeSolver {
       return;
     }
 
-    expectStatus(await this.signer.signedPost(challenge.url, {}, false, signal));
+    expectStatus(
+      await this.signer.signedPost(challenge.url, {}, { ...(signal !== undefined && { signal }) }),
+    );
   }
 }
