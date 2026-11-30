@@ -11,6 +11,7 @@
 - [ ] `validateHttp01Challenge()` returns `{ ok: false, reasons }` for an invalid domain instead of throwing
 - [ ] `AcmeRequestSigner.signedPost(url, payload, { forceJwk, signal })` takes an options object; `signer.kid` is `AccountUrl | undefined`
 - [ ] CLI: `--provider X --staging` now means X's staging (was Let's Encrypt staging); conflicting directory flags exit 2
+- [ ] CLI exit codes: unknown `--account-algo`/`--cert-algo` and "Cancelled by user" exit 2 (was 1); a failed `--deploy-hook` exits 5 (was 1)
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -111,3 +112,13 @@ await signer.signedPost(url, payload, { forceJwk: true, signal });
 In 3.x `--staging` and `--production` always meant Let's Encrypt and silently won over `--provider`: `--provider google --staging` used Let's Encrypt staging. In 4.0 they choose the environment of `--provider`, so that command uses Google's staging directory. Without `--provider` they still mean Let's Encrypt.
 
 These combinations now exit with code 2 instead of picking one flag silently: `--staging --production`, `--staging --env production` (and the reverse), `--directory` with `--provider`, `--env`, `--staging` or `--production`, and an environment a provider lacks (`--provider zerossl --staging`).
+
+## CLI exit codes
+
+| Case                                                              | 3.x | 4.0 |
+| ----------------------------------------------------------------- | --- | --- |
+| Unknown `--account-algo` / `--cert-algo` value                    | 1   | 2   |
+| A confirmation prompt answered with no ("Cancelled by user")      | 1   | 2   |
+| `--deploy-hook` failed after the certificate and key were written | 1   | 5   |
+
+Exit 1 now means only an unexpected error. With 5, a script knows the new certificate is in place and only the reload failed.

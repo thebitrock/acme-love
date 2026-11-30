@@ -1,5 +1,6 @@
 import { confirm, select } from '@inquirer/prompts';
 import type { AcmeCertificateAlgorithm } from '../../index.js';
+import { UsageError } from './errors.js';
 
 /**
  * Prompt the user to select a cryptographic algorithm.
@@ -74,6 +75,6 @@ export function parseAlgorithm(algoStr: string): AcmeCertificateAlgorithm {
     case 'rsa-4096':
       return { kind: 'rsa', modulusLength: 4096, hash: 'SHA-384' };
     default:
-      throw new Error(`Unknown algorithm: ${algoStr}`);
+      throw new UsageError(`Unknown algorithm: ${algoStr}`);
   }
 }
