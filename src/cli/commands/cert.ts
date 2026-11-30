@@ -1,7 +1,7 @@
 import { confirm, input, select } from '@inquirer/prompts';
 import chalk from 'chalk';
 import { X509Certificate } from 'crypto';
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
 import {
   AcmeClient,
@@ -15,9 +15,9 @@ import {
 } from '../../index.js';
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
-import { hasDirectoryFlag, resolveDirectoryUrl } from '../utils/directories.js';
+import { resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
-import { certificateFilePaths, parseDomains } from '../utils/output.js';
+import { certificateFilePaths, parseDomains, writeFilesAtomic } from '../utils/output.js';
 import {
   hookEnv,
   removeWebrootFile,
@@ -112,6 +112,26 @@ async function required(value: string | undefined, flag: string, message: string
   return input({ message });
 }
 
+/**
+ * EAB credentials from --eab-kid/--eab-hmac-key, else from ACME_EAB_KID and
+ * ACME_EAB_HMAC_KEY, which keep the HMAC key out of `ps` and shell history.
+ * Half a pair is a usage error rather than being ignored.
+ */
+export function externalAccountBinding(
+  options: Pick<CertCommandOptions, 'eabKid' | 'eabHmacKey'>,
+  env: NodeJS.ProcessEnv = process.env,
+): { kid: string; hmacKey: string } | undefined {
+  const kid = options.eabKid || env.ACME_EAB_KID;
+  const hmacKey = options.eabHmacKey || env.ACME_EAB_HMAC_KEY;
+  if (!kid && !hmacKey) return undefined;
+  if (!kid || !hmacKey) {
+    throw new UsageError(
+      'External Account Binding needs both --eab-kid and --eab-hmac-key (or ACME_EAB_KID and ACME_EAB_HMAC_KEY)',
+    );
+  }
+  return { kid, hmacKey };
+}
+
 /** Execute full certificate issuance flow for one certificate (one or more names). */
 export async function handleCertCommand(options: CertCommandOptions): Promise<CertResult> {
   const given = parseDomains(options.domain);
@@ -122,6 +142,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
           await required(undefined, '--domain', 'Domain name(s), comma-separated:', options.yes),
         );
   const domain = domains[0] as string;
+  const eab = externalAccountBinding(options);
   // Validated before any ACME request: the first name becomes the output file name.
   const defaults = certificateFilePaths(options.output || './certificates', domain);
   const certPath = options.certFile ?? defaults.certPath;
@@ -163,14 +184,9 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
 
   if (options.force) {
-    console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
+    console.log(symbols.warn + ' --force has no effect and will be removed in 4.0');
   }
 
-  if (options.yes && !hasDirectoryFlag(options)) {
-    throw new UsageError(
-      '--staging, --production, --directory or --provider is required with --yes',
-    );
-  }
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
@@ -224,17 +240,10 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   const acct = new AcmeAccount(client, accountKeys, {
     ...(kid && { kid }),
     nonce: { maxPool: 64 },
-    ...(options.eabKid &&
-      options.eabHmacKey && {
-        externalAccountBinding: {
-          kid: options.eabKid,
-          hmacKey: options.eabHmacKey,
-        },
-      }),
+    ...(eab && { externalAccountBinding: eab }),
   });
 
-  // Handle External Account Binding if needed
-  if (options.eabKid && options.eabHmacKey) {
+  if (eab) {
     console.log(symbols.info + ' Using External Account Binding');
   }
   // Register account if needed
@@ -269,10 +278,11 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
   spin.succeed('Certificate issued');
 
-  writeFileSync(certPath, certificate);
-  // 0600 from creation; chmod covers a key file that already existed
-  writeFileSync(keyPath, privateKey, { mode: 0o600 });
-  chmodSync(keyPath, 0o600);
+  // Both or neither: a renewal never leaves a certificate that does not match its key
+  writeFilesAtomic([
+    { path: keyPath, data: privateKey, mode: 0o600 },
+    { path: certPath, data: certificate },
+  ]);
 
   heading('Success');
   kv('Certificate', certPath);

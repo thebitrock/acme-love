@@ -206,7 +206,9 @@ export class AcmeOrderManager {
 
       await abortableSleep(delayMs, options.signal);
 
-      const response = expectStatus(await this.signer.signedPost(orderUrl, null));
+      const response = expectStatus(
+        await this.signer.signedPost(orderUrl, null, false, options.signal),
+      );
       currentOrder = { ...(response.body as AcmeOrder), url: orderUrl };
       delayMs = nextPollDelayMs(response.headers, intervalMs);
       attempts++;
