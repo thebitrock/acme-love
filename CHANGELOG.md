@@ -1,3 +1,73 @@
+## [3.0.0](https://github.com/thebitrock/acme-love/compare/v2.9.2...v3.0.0) (2026-11-30)
+
+### ⚠ BREAKING CHANGES
+
+- **deps:** engines.node is now >=22.19.0 (required by undici 8).
+- **core:** - finalize(order, csr): a plain string CSR no longer type-checks; pass
+  createAcmeCsr().derBase64Url or asBase64Url(csr).
+
+* register().account and getAccount() are AcmeAccountObject; code that
+  indexed Record<string, unknown> with other keys needs a cast.
+* downloadCertificate() rejects a response that is not a PEM certificate
+  chain (OrderError) instead of returning it.
+* AcmeChallengeSolver.resolveAuthorization is removed, and overriding
+  AcmeAccount.getAuthorization() no longer changes what the solve loop
+  reads; override AcmeChallengeSolver.getAuthorization() instead.
+* Assigning a plain string to a variable typed with these results
+  still works (branded types are strings); the reverse needs the as*()
+  helpers.
+
+- removed exports and their replacements:
+
+* ACMEOrder, ACMEChallenge, ACMEAuthorization types -> AcmeOrder,
+  AcmeChallenge, AcmeAuthorization.
+* directory (namespace and object), directories, letsencrypt -> provider
+  (provider.letsencrypt for the old letsencrypt).
+* provider.buypass -> none (Buypass ended its ACME service in 2025).
+* AcmeClient.getDefaultNonce() -> none; it returned a NonceManager no
+  request used. Pass nonce options to AcmeClient or AcmeAccount instead,
+  or build a NonceManager yourself.
+* AcmeAccountOptions._signer, _orders, _challenges -> none (test-only).
+
+- these exports are removed. MiddlewarePipeline,
+  createDefaultPipeline, timingMiddleware, loggingMiddleware,
+  statusValidationMiddleware, userAgentMiddleware, rateLimitMiddleware,
+  acmeMiddleware and the Middleware/RequestContext/ResponseContext types
+  have no replacement: wrap AcmeHttpClient or the fetch passed to
+  NonceManager instead. JoseAcmeSigner and AcmeSigner: use
+  AcmeRequestSigner (signedPost, keyAuthorization,
+  createExternalAccountBindingJws). The dist/lib/demo.js, example.js and
+  compat-test.js files and their exports are gone.
+- Node.js 22 or newer is required; stay on acme-love 2.x
+  for Node 20. AcmeCryptoKeyPair.publicKey/privateKey are typed as Node's
+  webcrypto.CryptoKey instead of @peculiar/webcrypto's CryptoKey (same
+  runtime objects; only code that imported the @peculiar type needs a
+  change).
+- **core:** RateLimiter, RateLimiterOptions and RateLimitError are
+  removed, with the legacy getRateLimitStatus / clearRateLimit /
+  getKnownEndpoints / getStatus methods. NonceManagerOptions.rateLimiter is
+  replaced by NonceManagerOptions.retry (Partial<RetryConfig>): pass
+  { maxRetries, baseDelayMs, maxDelayMs } there. When newNonce retries run
+  out the last error is thrown (message "newNonce failed: HTTP 429", with
+  statusCode and headers) instead of RateLimitError. The client no longer
+  spaces newNonce requests 100 ms apart. The acme-love:ratelimit debug
+  namespace is gone; retries log under acme-love:http.
+
+### Features
+
+- **core:** opt-in wait-and-retry for rate-limited requests; withRetry is the only retry mechanism ([89e4ba3](https://github.com/thebitrock/acme-love/commit/89e4ba3c0c54d3c3c316db30188d01fa274f4bd5)), closes [#57](https://github.com/thebitrock/acme-love/issues/57)
+
+### Miscellaneous Chores
+
+- **deps:** upgrade runtime and CLI dependencies to current majors ([919ce63](https://github.com/thebitrock/acme-love/commit/919ce63ffb4cef5dc6c6c37389aa36949ce17e70))
+- drop Node.js 20, require Node 22+, remove os/cpu restrictions ([17b0660](https://github.com/thebitrock/acme-love/commit/17b06604dd50e339b711afd52f20779282d071f2)), closes [#25](https://github.com/thebitrock/acme-love/issues/25)
+
+### Code Refactoring
+
+- **core:** branded types in core signatures, typed account objects, directory renewalInfo and profiles ([6a3abe3](https://github.com/thebitrock/acme-love/commit/6a3abe33a281b6e86d855d176f4bc8b22154a1f1)), closes [#82](https://github.com/thebitrock/acme-love/issues/82)
+- remove dead code, demo files and unused exports from the package ([5d6ca0a](https://github.com/thebitrock/acme-love/commit/5d6ca0a336cda590f85d6ef24d37f72a6ebbb306)), closes [#27](https://github.com/thebitrock/acme-love/issues/27)
+- remove duplicate status constants, legacy aliases, test-only options and the unused client NonceManager ([e005f95](https://github.com/thebitrock/acme-love/commit/e005f956145a98906a67c2fb832768fd3e5f5ebf)), closes [#70](https://github.com/thebitrock/acme-love/issues/70)
+
 ## [2.9.2](https://github.com/thebitrock/acme-love/compare/v2.9.1...v2.9.2) (2026-11-29)
 
 ### Bug Fixes
