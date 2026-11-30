@@ -81,6 +81,24 @@ export interface SolveTlsAlpn01Options extends SolveChallengeOptions {
   setTls: (preparation: ChallengePreparation) => Promise<void>;
 }
 
+/** Options for {@link AcmeChallengeSolver.solveDnsPersist01} */
+export interface SolveDnsPersist01Options extends SolveChallengeOptions {
+  /**
+   * Publish the `_validation-persist` TXT record (`target`) with `value`. The
+   * record is meant to stay: leave `cleanup` out to reuse it for later orders.
+   */
+  setDns: (preparation: ChallengePreparation) => Promise<void>;
+  /**
+   * `'wildcard'` adds `policy=wildcard`, so the record also covers `*.name`
+   * and subdomains. Always set for a wildcard authorization.
+   */
+  policy?: 'wildcard';
+  /** Add `persistUntil`: the CA stops accepting the record after this time */
+  persistUntil?: Date;
+}
+
+const DNS_NAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
+
 /** Options for {@link AcmeChallengeSolver.solveChallenge}: any challenge type */
 export interface SolveCustomChallengeOptions extends SolveChallengeOptions {
   /** Challenge type to answer, for example a type this library does not know yet */
@@ -250,6 +268,52 @@ export class AcmeChallengeSolver {
   }
 
   /**
+   * Solve dns-persist-01 for all authorizations in an order: a TXT record at
+   * `_validation-persist.<name>` that names the CA and the account. Follows
+   * draft-ietf-acme-dns-persist-01, as served by Google Trust Services and
+   * Pebble. The preparation's `additional` holds `issuerDomainName` and
+   * `accountUri`.
+   *
+   * @see https://datatracker.ietf.org/doc/html/draft-ietf-acme-dns-persist-01#section-3
+   */
+  public async solveDnsPersist01(
+    order: AcmeOrder,
+    opts: SolveDnsPersist01Options,
+  ): Promise<AcmeOrder> {
+    const type = CHALLENGE_TYPE.DNS_PERSIST_01;
+    return this.solveChallenge(order, {
+      challengeType: type,
+      prepareChallenge: async (authorization, _keyAuth, challenge) => {
+        // Server data goes into DNS: accept only a plain host name
+        // draft-01 field name; draft-02+ renamed it
+        const issuer = (challenge['issuer-domain-names'] ?? challenge.issuerDomainNames)?.[0];
+        if (issuer === undefined || !DNS_NAME.test(issuer)) {
+          throw ChallengeError.malformed(type, 'no valid issuer-domain-names');
+        }
+        // Bind the record to our own account, not to a URL the server sends
+        // (Google Trust Services leaves `accounturi` out)
+        const accountUri = this.signer.kid;
+        if (challenge.accounturi !== undefined && challenge.accounturi !== accountUri) {
+          throw ChallengeError.malformed(type, 'accounturi is not this account');
+        }
+        const params = [issuer, `accounturi=${accountUri}`];
+        if (opts.policy === 'wildcard' || authorization.wildcard) params.push('policy=wildcard');
+        if (opts.persistUntil) {
+          params.push(`persistUntil=${Math.floor(opts.persistUntil.getTime() / 1000)}`);
+        }
+        const name = authorization.identifier.value.replace(/^\*\./, '');
+        return {
+          target: `_validation-persist.${name}`,
+          value: params.join('; '),
+          additional: { issuerDomainName: issuer, accountUri },
+        };
+      },
+      ...opts,
+      setChallenge: opts.setDns,
+    });
+  }
+
+  /**
    * Answer any challenge type through the same flow as `solveDns01`: pick the
    * challenge of `challengeType` in each authorization, publish what
    * `prepareChallenge` returns, wait, respond, poll the order, clean up.
@@ -314,12 +378,16 @@ export class AcmeChallengeSolver {
         continue;
       }
 
-      // RFC 8555 Section 8.1: token must be base64url characters only
-      if (!/^[A-Za-z0-9_-]+$/.test(challenge.token)) {
-        throw ChallengeError.invalidToken(challenge.token);
+      // dns-persist-01 has no token and so no key authorization
+      let keyAuth = '';
+      if (opts.challengeType !== CHALLENGE_TYPE.DNS_PERSIST_01) {
+        // RFC 8555 Section 8.1: token must be base64url characters only
+        const token: string | undefined = challenge.token;
+        if (token === undefined || !/^[A-Za-z0-9_-]+$/.test(token)) {
+          throw ChallengeError.invalidToken(String(token));
+        }
+        keyAuth = await this.signer.keyAuthorization(challenge.token);
       }
-
-      const keyAuth = await this.signer.keyAuthorization(challenge.token);
       const preparation = await opts.prepareChallenge(authorization, keyAuth, challenge);
 
       await opts.setChallenge(preparation);

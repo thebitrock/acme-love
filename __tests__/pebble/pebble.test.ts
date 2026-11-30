@@ -227,6 +227,26 @@ suite('Pebble integration', () => {
     expect(sans(pem)).toEqual([...names].sort());
   });
 
+  it('issues a wildcard certificate over dns-persist-01 (draft-01 record format)', async () => {
+    const account = await newAccount();
+    const base = name('persist');
+    const names = [base, `*.${base}`];
+    const records: string[] = [];
+    const persist = {
+      setDns: async (p: { target: string; value: string }): Promise<void> => {
+        records.push(p.value);
+        await cts('/set-txt', { host: `${p.target}.`, value: p.value });
+      },
+      waitFor: async (): Promise<void> => {},
+      policy: 'wildcard' as const,
+    };
+    const ready = await account.solveDnsPersist01(await account.createOrder(names), persist);
+    expect(sans(await issue(account, ready, names))).toEqual(names.sort());
+    expect(new Set(records)).toEqual(
+      new Set([`pebble.letsencrypt.org; accounturi=${account.kid}; policy=wildcard`]),
+    );
+  });
+
   it('turns a failed validation into a typed ACME error', async () => {
     const account = await newAccount();
     const order = await account.createOrder([name('fail')]);
