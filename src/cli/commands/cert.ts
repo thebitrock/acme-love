@@ -1,7 +1,7 @@
 import { confirm, input, select } from '@inquirer/prompts';
 import chalk from 'chalk';
 import { X509Certificate } from 'crypto';
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
 import {
   AcmeClient,
@@ -16,7 +16,7 @@ import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
 import { hasDirectoryFlag, resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
-import { certificateFilePaths, parseDomains } from '../utils/output.js';
+import { certificateFilePaths, parseDomains, writeFilesAtomic } from '../utils/output.js';
 import { hookEnv, removeWebrootFile, runHook, writeWebrootFile } from '../utils/hooks.js';
 import {
   accountKeyAlgorithm,
@@ -260,10 +260,11 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
   spin.succeed('Certificate issued');
 
-  writeFileSync(certPath, certificate);
-  // 0600 from creation; chmod covers a key file that already existed
-  writeFileSync(keyPath, privateKey, { mode: 0o600 });
-  chmodSync(keyPath, 0o600);
+  // Both or neither: a renewal never leaves a certificate that does not match its key
+  writeFilesAtomic([
+    { path: keyPath, data: privateKey, mode: 0o600 },
+    { path: certPath, data: certificate },
+  ]);
 
   heading('Success');
   kv('Certificate', certPath);
