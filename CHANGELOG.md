@@ -1,3 +1,9 @@
+## [3.9.0](https://github.com/thebitrock/acme-love/compare/v3.8.0...v3.9.0) (2026-11-30)
+
+### Features
+
+- **core:** alternate certificate chains and certificate inspection ([cac33c3](https://github.com/thebitrock/acme-love/commit/cac33c3150c46e7629ca4d308057d5fb2e4330b0)), closes [#38](https://github.com/thebitrock/acme-love/issues/38)
+
 ## [3.8.0](https://github.com/thebitrock/acme-love/compare/v3.7.0...v3.8.0) (2026-11-30)
 
 ### Features
