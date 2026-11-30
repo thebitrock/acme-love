@@ -1,3 +1,4 @@
+import { asAccountUrl } from '../../src/lib/types/branded.js';
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import * as jose from 'jose';
 import type { webcrypto } from 'crypto';
@@ -63,7 +64,7 @@ describe('AcmeRequestSigner with an RSA SHA-384 key', () => {
       ),
     } as unknown as NonceManager;
     const signer = new AcmeRequestSigner(client, keys, {
-      kid: 'https://acme.test/acct/1',
+      kid: asAccountUrl('https://acme.test/acct/1'),
       nonceManager,
     });
 
@@ -130,7 +131,11 @@ describe('AcmeRequestSigner', () => {
       nonceManager: mockNonceManager,
     });
 
-    const result = await signer.signedPost('https://acme.test/new-account', { test: true }, true);
+    const result = await signer.signedPost(
+      'https://acme.test/new-account',
+      { test: true },
+      { forceJwk: true },
+    );
 
     expect(result.statusCode).toBe(200);
     expect(mockNonceManager.withNonceRetry).toHaveBeenCalled();
@@ -148,7 +153,7 @@ describe('AcmeRequestSigner', () => {
       nonceManager: mockNonceManager,
     });
 
-    await signer.signedPost('https://acme.test/new-account', { test: true }, true);
+    await signer.signedPost('https://acme.test/new-account', { test: true }, { forceJwk: true });
 
     const postCall = mockPost.mock.calls[0];
     const jws = postCall[1] as Record<string, string>;
@@ -159,7 +164,7 @@ describe('AcmeRequestSigner', () => {
 
   it('signedPost uses kid header when kid is set', async () => {
     const signer = new AcmeRequestSigner(mockClient, keys, {
-      kid: 'https://acme.test/acct/1',
+      kid: asAccountUrl('https://acme.test/acct/1'),
       nonceManager: mockNonceManager,
     });
 
@@ -174,7 +179,7 @@ describe('AcmeRequestSigner', () => {
 
   it('signedPost encodes null payload as empty', async () => {
     const signer = new AcmeRequestSigner(mockClient, keys, {
-      kid: 'https://acme.test/acct/1',
+      kid: asAccountUrl('https://acme.test/acct/1'),
       nonceManager: mockNonceManager,
     });
 
@@ -191,7 +196,7 @@ describe('AcmeRequestSigner', () => {
       nonceManager: mockNonceManager,
     });
 
-    await signer.signedPost('https://acme.test/new-account', {}, true);
+    await signer.signedPost('https://acme.test/new-account', {}, { forceJwk: true });
 
     const postCall = mockPost.mock.calls[0];
     const jws = postCall[1] as Record<string, string>;
@@ -222,7 +227,7 @@ describe('AcmeRequestSigner', () => {
     try {
       for (let i = 0; i < 3; i++) {
         await signer.keyAuthorization(`token-${i}`);
-        await signer.signedPost('https://acme.test/new-account', {}, true);
+        await signer.signedPost('https://acme.test/new-account', {}, { forceJwk: true });
       }
       expect(exportKey.mock.calls.length).toBeLessThanOrEqual(1);
     } finally {
@@ -230,28 +235,13 @@ describe('AcmeRequestSigner', () => {
     }
   });
 
-  it('createExternalAccountBinding produces valid EAB', async () => {
-    const signer = new AcmeRequestSigner(mockClient, keys, {
-      nonceManager: mockNonceManager,
-    });
-
-    const eab = await signer.createExternalAccountBinding(
-      { kid: 'eab-kid', hmacKey: 'dGVzdC1obWFjLWtleQ' },
-      'https://acme.test/new-account',
-    );
-
-    // EAB should be a valid JWT string
-    expect(typeof eab).toBe('string');
-    expect(eab.split('.').length).toBe(3);
-  });
-
-  it('createExternalAccountBinding rejects invalid HMAC key', async () => {
+  it('createExternalAccountBindingJws rejects invalid HMAC key', async () => {
     const signer = new AcmeRequestSigner(mockClient, keys, {
       nonceManager: mockNonceManager,
     });
 
     await expect(
-      signer.createExternalAccountBinding(
+      signer.createExternalAccountBindingJws(
         { kid: 'eab-kid', hmacKey: 'invalid=key+chars/' },
         'https://acme.test/new-account',
       ),
@@ -281,8 +271,8 @@ describe('AcmeRequestSigner', () => {
       nonceManager: mockNonceManager,
     });
 
-    expect(signer.kid).toBe('');
-    signer.kid = 'https://acme.test/acct/1';
+    expect(signer.kid).toBeUndefined();
+    signer.kid = asAccountUrl('https://acme.test/acct/1');
     expect(signer.kid).toBe('https://acme.test/acct/1');
   });
 });

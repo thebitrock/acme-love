@@ -1,7 +1,7 @@
 import { AcmeHttpClient, type AcmeHttpClientOptions } from '../transport/http-client.js';
 import type { AcmeDirectory } from '../types/directory.js';
 import type { AcmeDirectoryEntry } from '../../directory.js';
-import type { NonceManagerOptions } from '../managers/nonce-manager.js';
+import type { NonceOptions } from '../managers/nonce-manager.js';
 import { asDirectoryUrl, type DirectoryUrl } from '../types/branded.js';
 import { createErrorFromProblem } from '../errors/factory.js';
 import { DirectoryError, RenewalInfoError } from '../errors/acme-operation-errors.js';
@@ -28,7 +28,7 @@ export interface AcmeClientOptions {
    *
    * @see {@link https://datatracker.ietf.org/doc/html/rfc8555#section-6.5 | RFC 8555 Section 6.5 - Replay Protection}
    */
-  nonce?: Partial<NonceManagerOptions>;
+  nonce?: NonceOptions;
   /**
    * HTTP transport options: a custom undici `dispatcher` (private CA, proxy)
    * and `timeoutMs`.
@@ -208,6 +208,8 @@ export class AcmeClient {
    * // Advanced usage: make custom requests to ACME server
    * const response = await httpClient.get('/custom-endpoint');
    * ```
+   *
+   * @internal Used by the request signer; not part of the public API.
    */
   public getHttp(): AcmeHttpClient {
     return this.http;
@@ -218,8 +220,10 @@ export class AcmeClient {
    *
    * Returns the nonce configuration passed at client construction time.
    * These serve as defaults for per-account nonce managers.
+   *
+   * @internal Used by the request signer; not part of the public API.
    */
-  public getDefaultNonceOptions(): Partial<NonceManagerOptions> {
+  public getDefaultNonceOptions(): NonceOptions {
     return this.opts.nonce || {};
   }
 }

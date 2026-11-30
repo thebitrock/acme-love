@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { MockAgent, type Dispatcher } from 'undici';
 import { AcmeHttpClient } from '../../src/lib/transport/http-client.js';
 import { AcmeClient } from '../../src/lib/core/acme-client.js';
-import { DirectoryError } from '../../src/lib/errors/acme-operation-errors.js';
+import { DirectoryError, TransportError } from '../../src/lib/errors/acme-operation-errors.js';
+import { isRetryableError } from '../../src/lib/transport/retry.js';
 
 const ORIGIN = 'https://acme.test';
 const JSON_CT = { 'content-type': 'application/json' };
@@ -230,5 +231,42 @@ describe('JSON bodies that do not parse (#135)', () => {
   it('an empty JSON body is undefined', async () => {
     pool.intercept({ path: '/x', method: 'GET' }).reply(500, '', { headers: PROBLEM_CT });
     expect((await client().get(`${ORIGIN}/x`)).body).toBeUndefined();
+  });
+});
+
+describe('network errors (#183)', () => {
+  it('become TransportError with the code and the original cause', async () => {
+    const reset = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+    pool.intercept({ path: '/dir', method: 'GET' }).replyWithError(reset);
+    const err = await client()
+      .get(`${ORIGIN}/dir`)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TransportError);
+    expect((err as TransportError).message).toBe(`GET ${ORIGIN}/dir failed: socket hang up`);
+    expect((err as TransportError).context).toMatchObject({ code: 'ECONNRESET' });
+    expect((err as Error).cause).toBe(reset);
+    expect(isRetryableError(err)).toBe(true);
+  });
+
+  it('the directory GET is retried after a wrapped network error', async () => {
+    const reset = Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+    pool.intercept({ path: '/dir', method: 'GET' }).replyWithError(reset);
+    pool
+      .intercept({ path: '/dir', method: 'GET' })
+      .reply(
+        200,
+        { newNonce: `${ORIGIN}/n`, newAccount: `${ORIGIN}/a`, newOrder: `${ORIGIN}/o` },
+        { headers: JSON_CT },
+      );
+    const acme = new AcmeClient(`${ORIGIN}/dir`, { http: { dispatcher: agent } });
+    await expect(acme.getDirectory()).resolves.toMatchObject({ newOrder: `${ORIGIN}/o` });
+  });
+
+  it('an abort is not wrapped', async () => {
+    pool.intercept({ path: '/slow', method: 'GET' }).reply(200, 'x').delay(1000);
+    const ac = new AbortController();
+    const pending = client().get(`${ORIGIN}/slow`, {}, ac.signal);
+    ac.abort();
+    await expect(pending).rejects.not.toBeInstanceOf(TransportError);
   });
 });

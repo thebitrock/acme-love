@@ -1,6 +1,7 @@
 {
   "branches": [
     { "name": "2.x", "range": "2.x", "channel": "release-2.x" },
+    { "name": "3.x", "range": "3.x", "channel": "release-3.x" },
     "main",
     { "name": "next", "prerelease": true }
   ],

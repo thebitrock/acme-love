@@ -1,4 +1,4 @@
-import { Command, Option } from 'commander';
+import { Command } from 'commander';
 import { getPackageInfo } from '../index.js';
 import { exitCodeFor, handleError } from './utils/errors.js';
 import { handleCertCommand } from './commands/cert.js';
@@ -113,8 +113,6 @@ export function createCli(): Command {
   }
 
   issuanceOptions(program.command('cert').description('Obtain SSL certificate using ACME protocol'))
-    // Never implemented; kept hidden so existing scripts do not break (#115).
-    .addOption(new Option('--force').hideHelp())
     .option('--json', JSON_HELP)
     .action((opts) =>
       run(opts.json, () => handleCertCommand({ ...opts, yes: opts.yes || opts.json }), true),
@@ -189,7 +187,10 @@ export function createCli(): Command {
   program
     .command('create-account-key')
     .description('Create new ACME account private key')
-    .option('-o, --output <path>', 'Output path for account key', './account-key.json')
+    .option(
+      '-o, --output <path>',
+      'Account key file (default ./certificates/account-key.json, where cert looks)',
+    )
     .option('--algo <algo>', 'Key algorithm', 'ec-p256')
     .action((opts) =>
       run(false, async () => {

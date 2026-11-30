@@ -178,7 +178,7 @@ const client = new AcmeClient(provider.letsencrypt.staging, {
 // });
 
 // 2. Generate account keys (P-256 ECDSA recommended)
-const algo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' };
+const algo = { kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' } as const;
 const keyPair = await generateKeyPair(algo);
 const accountKeys = {
   privateKey: keyPair.privateKey,
@@ -308,13 +308,14 @@ const ready = await account.solveDns01(order, solver);
 | [Troubleshooting](./docs/TROUBLESHOOTING.md) | Common errors and fixes                                              |
 | [Testing](./docs/TESTING.md)                 | Unit, Pebble and e2e tests                                           |
 | [Migrating to 3.0](./docs/MIGRATION-3.0.md)  | Breaking changes from 2.x and what to change                         |
+| [Migrating to 4.0](./docs/MIGRATION-4.0.md)  | Breaking changes from 3.x and what to change                         |
 | [Examples](./examples/)                      | Runnable code                                                        |
 
 <a id="requirements"></a>
 
 ## Requirements
 
-- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Upgrading from 2.x: [docs/MIGRATION-3.0.md](./docs/MIGRATION-3.0.md). Node 20 users: stay on acme-love 2.x, which gets security and critical fixes until 2027-05-31.
+- **Node.js ≥ 22.19** (built-in WebCrypto; undici 8 requires 22.19). Support for a Node.js line ends with its end of life; raising `engines.node` past an end-of-life line ships in a minor release, not a new major. Upgrading: [docs/MIGRATION-4.0.md](./docs/MIGRATION-4.0.md) (from 3.x), [docs/MIGRATION-3.0.md](./docs/MIGRATION-3.0.md) (from 2.x). Node 20 users: stay on acme-love 2.x, which gets security and critical fixes until 2027-05-31.
 - **TypeScript ≥ 5** (for development)
 
 <a id="license"></a>

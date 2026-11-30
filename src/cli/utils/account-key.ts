@@ -1,6 +1,11 @@
 import { createPrivateKey, createPublicKey, type webcrypto } from 'crypto';
 import { readFileSync } from 'fs';
-import type { AccountKeys, AcmeCertificateAlgorithm } from '../../index.js';
+import {
+  asAccountUrl,
+  type AccountKeys,
+  type AccountUrl,
+  type AcmeCertificateAlgorithm,
+} from '../../index.js';
 import { writeFilesAtomic } from './output.js';
 
 /** On-disk format of a CLI account key file (JWK pair plus the account URL per CA). */
@@ -26,10 +31,10 @@ function sameOrigin(a: string, b: string): boolean {
  * used only when it lives on the directory's origin (a staging account URL is
  * never sent to production).
  */
-function kidFor(data: AccountKeyFile, directoryUrl: string): string | undefined {
+function kidFor(data: AccountKeyFile, directoryUrl: string): AccountUrl | undefined {
   const kid = data.accounts?.[directoryUrl];
-  if (kid) return kid;
-  return data.kid && sameOrigin(data.kid, directoryUrl) ? data.kid : undefined;
+  if (kid) return asAccountUrl(kid);
+  return data.kid && sameOrigin(data.kid, directoryUrl) ? asAccountUrl(data.kid) : undefined;
 }
 
 /**
@@ -74,7 +79,7 @@ async function importJwk(
 export async function loadAccountKey(
   path: string,
   directoryUrl: string,
-): Promise<{ keys: AccountKeys; kid?: string }> {
+): Promise<{ keys: AccountKeys; kid?: AccountUrl }> {
   const data = JSON.parse(readFileSync(path, 'utf-8')) as AccountKeyFile;
   const privateKey = await importJwk(data.privateKey, 'sign');
   const publicKey = await importJwk(data.publicKey, 'verify');

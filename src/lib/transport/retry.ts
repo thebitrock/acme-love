@@ -64,10 +64,12 @@ const RETRYABLE_ERROR_CODES = new Set([
  * Check if an error is retryable
  */
 export function isRetryableError(error: unknown): boolean {
-  // Network/connection errors
+  // Network/connection errors: the code is on the error, or on TransportError's context
+  const code = (error as { context?: { code?: unknown } } | null)?.context?.code;
+  if (typeof code === 'string' && RETRYABLE_ERROR_CODES.has(code)) return true;
   if (error && typeof error === 'object' && 'code' in error) {
-    const code = (error as { code: string }).code;
-    if (RETRYABLE_ERROR_CODES.has(code)) {
+    const own = (error as { code: string }).code;
+    if (RETRYABLE_ERROR_CODES.has(own)) {
       return true;
     }
   }
