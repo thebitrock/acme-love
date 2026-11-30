@@ -17,9 +17,10 @@ describe('cert --yes (#41)', () => {
     );
     expect(input).not.toHaveBeenCalled();
   });
-  test('fails instead of prompting for a missing email', async () => {
+  test('does not require --email (#130)', async () => {
+    // Gets past the email step and stops at the next missing flag
     await expect(handleCertCommand({ yes: true, domain: ['a.test'] })).rejects.toThrow(
-      '--email is required with --yes',
+      /--staging, --production, --directory or --provider is required/,
     );
     expect(input).not.toHaveBeenCalled();
   });

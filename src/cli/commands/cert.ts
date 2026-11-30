@@ -1,5 +1,4 @@
 import { confirm, input, select } from '@inquirer/prompts';
-import chalk from 'chalk';
 import { X509Certificate } from 'crypto';
 import { existsSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
@@ -13,7 +12,7 @@ import {
   type AccountKeys,
   type ObtainCertificateChallenge,
 } from '../../index.js';
-import { createSpinner, heading, kv, symbols, render } from '../logger.js';
+import { createSpinner, heading, kv, paint, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
 import { resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
@@ -168,12 +167,6 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   const defaults = certificateFilePaths(options.output || './certificates', domain);
   const certPath = options.certFile ?? defaults.certPath;
   const keyPath = options.keyFile ?? defaults.keyPath;
-  const email = await required(
-    options.email,
-    '--email',
-    'Contact email for ACME account:',
-    options.yes,
-  );
 
   let challengeType = options.challenge;
   if (!challengeType) {
@@ -218,7 +211,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
 
   heading('Configuration');
   kv(domains.length > 1 ? 'Domains' : 'Domain', domains.join(', '));
-  kv('Email', email);
+  if (options.email) kv('Email', options.email);
   kv('Challenge', challengeType);
   if (separateAlgos) {
     kv(
@@ -269,8 +262,16 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
   // Register account if needed
   if (!kid) {
+    // Only a new account needs a contact, and it is optional (RFC 8555 §7.3); with
+    // --yes and no --email the account is registered without one.
+    const email =
+      options.email ??
+      (options.yes
+        ? undefined
+        : (await input({ message: 'Contact email for the new ACME account (optional):' })) ||
+          undefined);
     const registered = await acct.register({
-      contact: [`mailto:${email}`],
+      ...(email && { contact: [`mailto:${email}`] }),
       termsOfServiceAgreed: true,
     });
     kid = registered.accountUrl;
@@ -413,7 +414,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
         if (lastValues.length) {
           kv('Observed TXT count', String(lastValues.length));
           render.line('  Values:');
-          lastValues.slice(0, 10).forEach((v) => render.line('    - ' + chalk.white(v)));
+          lastValues.slice(0, 10).forEach((v) => render.line('    - ' + paint('white', v)));
           if (lastValues.length > 10) {
             render.dim(`(+) ${lastValues.length - 10} more suppressed`);
           }
@@ -422,7 +423,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
         }
         if (lastReasons?.length) {
           render.line('  Reasons (last attempt):');
-          lastReasons.slice(0, 10).forEach((r) => render.line('    - ' + chalk.yellow(r)));
+          lastReasons.slice(0, 10).forEach((r) => render.line('    - ' + paint('yellow', r)));
           if (lastReasons.length > 10) {
             render.dim(`(+) ${lastReasons.length - 10} more reasons suppressed`);
           }
@@ -455,7 +456,7 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
           return false;
         }
         return confirm({
-          message: chalk.bold('Record added & propagated?'),
+          message: paint('bold', 'Record added & propagated?'),
           default: true,
         });
       })();
