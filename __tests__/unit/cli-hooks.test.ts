@@ -9,6 +9,7 @@ import { join } from 'path';
 import {
   hookEnv,
   removeWebrootFile,
+  runDeployHook,
   runHook,
   webrootPath,
   writeWebrootFile,
@@ -84,6 +85,29 @@ describe('webroot files', () => {
   it.each(['../../etc/passwd', 'a/b', '', undefined])('rejects token %p', (token) => {
     expect(() => webrootPath('/srv', { ...httpPrep, additional: { token } })).toThrow(
       /no valid token/,
+    );
+  });
+});
+
+describe('runDeployHook (#141)', () => {
+  it('runs with the certificate, key and domains in the environment', async () => {
+    const out = join(tmp(), 'env.json');
+    await runDeployHook(
+      `node -e "const e=process.env;require('fs').writeFileSync('${out.replace(/\\/g, '/')}', JSON.stringify([e.ACME_CERT_FILE,e.ACME_KEY_FILE,e.ACME_DOMAINS]))"`,
+      { certFile: '/etc/ssl/a.crt', keyFile: '/etc/ssl/a.key', domains: ['a.test', '*.a.test'] },
+    );
+    expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual([
+      '/etc/ssl/a.crt',
+      '/etc/ssl/a.key',
+      'a.test,*.a.test',
+    ]);
+  });
+
+  it('a failed deploy hook says the certificate was written', async () => {
+    await expect(
+      runDeployHook('exit 5', { certFile: 'c', keyFile: 'k', domains: ['a.test'] }),
+    ).rejects.toThrow(
+      /certificate was written, but the deploy hook "exit 5" failed \(exit code 5\)/,
     );
   });
 });

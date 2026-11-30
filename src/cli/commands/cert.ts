@@ -18,7 +18,13 @@ import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
 import { resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
 import { certificateFilePaths, parseDomains, writeFilesAtomic } from '../utils/output.js';
-import { hookEnv, removeWebrootFile, runHook, writeWebrootFile } from '../utils/hooks.js';
+import {
+  hookEnv,
+  removeWebrootFile,
+  runDeployHook,
+  runHook,
+  writeWebrootFile,
+} from '../utils/hooks.js';
 import {
   accountKeyAlgorithm,
   loadAccountKey,
@@ -52,6 +58,8 @@ export interface CertCommandOptions {
   httpWebroot?: string;
   /** Shell command that removes a published challenge (same env as the hooks) */
   cleanupHook?: string;
+  /** Command run once after a new certificate was written (reload a server) */
+  deployHook?: string;
   /** Non-interactive: never prompt; missing required values are an error */
   yes?: boolean;
   /** ARI identifier of the certificate being renewed (set by `renew`) */
@@ -279,6 +287,9 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   heading('Success');
   kv('Certificate', certPath);
   kv('Private Key', keyPath);
+  if (options.deployHook) {
+    await runDeployHook(options.deployHook, { certFile: certPath, keyFile: keyPath, domains });
+  }
   return {
     domains,
     certificate: certPath,
