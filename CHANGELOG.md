@@ -1,3 +1,9 @@
+## [3.12.8](https://github.com/thebitrock/acme-love/compare/v3.12.7...v3.12.8) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** hook output and local check failures keep the --json and exit-code contract ([aae97fd](https://github.com/thebitrock/acme-love/commit/aae97fd6e8ff499c5e1a78b16dc2c698b9f6c068)), closes [#138](https://github.com/thebitrock/acme-love/issues/138)
+
 ## [3.12.7](https://github.com/thebitrock/acme-love/compare/v3.12.6...v3.12.7) (2026-11-30)
 
 ### Bug Fixes
