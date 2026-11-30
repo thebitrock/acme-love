@@ -1,3 +1,51 @@
+## [3.16.0](https://github.com/thebitrock/acme-love/compare/v3.15.0...v3.16.0) (2026-11-30)
+
+### Features
+
+- **cli:** --deploy-hook runs only when a new certificate was written ([4b5e88e](https://github.com/thebitrock/acme-love/commit/4b5e88edc0554f88cbc181cda20094bca33996f3)), closes [#141](https://github.com/thebitrock/acme-love/issues/141)
+
+## [3.15.0](https://github.com/thebitrock/acme-love/compare/v3.14.0...v3.15.0) (2026-11-30)
+
+### Features
+
+- **errors:** typed errors instead of bare Error in the library ([da4acb9](https://github.com/thebitrock/acme-love/commit/da4acb96f59a64d5c5bd1db68718ab999d1723f5)), closes [#146](https://github.com/thebitrock/acme-love/issues/146)
+
+## [3.14.0](https://github.com/thebitrock/acme-love/compare/v3.13.0...v3.14.0) (2026-11-30)
+
+### Features
+
+- **core:** AbortSignal cancels requests in flight and retry waits ([1e00739](https://github.com/thebitrock/acme-love/commit/1e00739b5bd11aabeef6a384b3c0093a776f9520)), closes [#147](https://github.com/thebitrock/acme-love/issues/147)
+
+## [3.13.0](https://github.com/thebitrock/acme-love/compare/v3.12.11...v3.13.0) (2026-11-30)
+
+### Features
+
+- **cli:** read EAB credentials from ACME_EAB_KID and ACME_EAB_HMAC_KEY ([6d38e07](https://github.com/thebitrock/acme-love/commit/6d38e0780a1373cb132a0a6fa302b37e0bf5da2e)), closes [#142](https://github.com/thebitrock/acme-love/issues/142)
+
+## [3.12.11](https://github.com/thebitrock/acme-love/compare/v3.12.10...v3.12.11) (2026-11-30)
+
+### Bug Fixes
+
+- **challenges:** DNS-01 pre-check follows a CNAME-delegated _acme-challenge ([9222c21](https://github.com/thebitrock/acme-love/commit/9222c21a0e708872f348c1dfed92753882eeaec2)), closes [#131](https://github.com/thebitrock/acme-love/issues/131)
+
+## [3.12.10](https://github.com/thebitrock/acme-love/compare/v3.12.9...v3.12.10) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** write the certificate, key and account key file atomically ([ab07109](https://github.com/thebitrock/acme-love/commit/ab071098911ea7160d86ae680dcbc3134190f23a)), closes [#134](https://github.com/thebitrock/acme-love/issues/134)
+
+## [3.12.9](https://github.com/thebitrock/acme-love/compare/v3.12.8...v3.12.9) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** no CA menu under --yes, --json or without a terminal ([a7b8964](https://github.com/thebitrock/acme-love/commit/a7b89642706f800be0c440da57feb54fbff3e83b)), closes [#129](https://github.com/thebitrock/acme-love/issues/129)
+
+## [3.12.8](https://github.com/thebitrock/acme-love/compare/v3.12.7...v3.12.8) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** hook output and local check failures keep the --json and exit-code contract ([aae97fd](https://github.com/thebitrock/acme-love/commit/aae97fd6e8ff499c5e1a78b16dc2c698b9f6c068)), closes [#138](https://github.com/thebitrock/acme-love/issues/138)
+
 ## [3.12.7](https://github.com/thebitrock/acme-love/compare/v3.12.6...v3.12.7) (2026-11-30)
 
 ### Bug Fixes

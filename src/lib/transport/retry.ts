@@ -19,6 +19,8 @@ export interface RetryConfig {
   respectRetryAfter: boolean;
   /** Decide whether an error is retried (default: {@link isRetryableError}) */
   shouldRetry?: (error: unknown) => boolean;
+  /** Stop retrying: the wait between attempts rejects with `signal.reason` */
+  signal?: AbortSignal;
 }
 
 /**
@@ -123,6 +125,27 @@ export function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * Resolve after `ms`, or reject with `signal.reason` as soon as it aborts.
+ */
+export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
  * Retry wrapper for async functions
  */
 export async function withRetry<T>(
@@ -134,6 +157,7 @@ export async function withRetry<T>(
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= finalConfig.maxRetries; attempt++) {
+    finalConfig.signal?.throwIfAborted();
     try {
       const result = await operation();
 
@@ -186,7 +210,7 @@ export async function withRetry<T>(
       );
 
       // Wait before retry
-      await sleep(delayMs);
+      await abortableSleep(delayMs, finalConfig.signal);
     }
   }
 

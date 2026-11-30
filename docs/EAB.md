@@ -4,20 +4,20 @@ This library supports External Account Binding as specified in [RFC 8555 Section
 
 ## CLI Usage
 
-When using a CA that requires EAB (like some commercial CAs), provide the EAB parameters:
+When a CA requires EAB (ZeroSSL, Google Trust Services), pass both values. Prefer the environment variables: a command-line flag shows the HMAC key in `ps` and in shell history.
 
 ```bash
-# Using EAB with cert command
-acme-love cert \
- --domain example.com \
- --eab-hmac-key "your-base64url-encoded-hmac-key"
+export ACME_EAB_KID="your-key-identifier"
+export ACME_EAB_HMAC_KEY="your-base64url-encoded-hmac-key"
+acme-love cert --provider zerossl --domain example.com --yes
 
-# With both kid and hmac key (optional, kid can be auto-detected)
-acme-love cert \
- --domain example.com \
- --eab-kid "your-key-identifier" \
- --eab-hmac-key "your-base64url-encoded-hmac-key"
+# or with flags (they win over the variables)
+acme-love cert --provider zerossl --domain example.com \
+  --eab-kid "your-key-identifier" \
+  --eab-hmac-key "your-base64url-encoded-hmac-key"
 ```
+
+Giving only one of the two is an error (exit code 2). EAB is used only when a new account is registered.
 
 ## Programmatic Usage
 
@@ -65,7 +65,7 @@ These credentials are typically provided by your CA when you purchase or request
 
 The binding is sent in the `newAccount` payload as a flattened JWS object, `{ "protected", "payload", "signature" }`, as RFC 8555 §7.3.4 requires. It is MAC'd with HS256 over the account public key. Versions before 2.6.8 sent a compact JWS string, which CAs reject.
 
-`AcmeRequestSigner.createExternalAccountBindingJws()` builds it. The older `createExternalAccountBinding()` returns the compact string, is deprecated, and will be removed in 3.0.
+`AcmeRequestSigner.createExternalAccountBindingJws()` builds it. The older `createExternalAccountBinding()` returns the compact string, which CAs reject. It is deprecated and will be removed in 4.0.
 
 ## Supported CAs with EAB
 

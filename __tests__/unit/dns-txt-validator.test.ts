@@ -7,10 +7,12 @@ const mockResolveTxt = jest.fn<(name: string) => Promise<string[][]>>();
 const mockResolve4 = jest.fn<(name: string) => Promise<string[]>>();
 const mockResolve6 = jest.fn<(name: string) => Promise<string[]>>();
 const mockResolverResolveTxt = jest.fn<(name: string) => Promise<string[][]>>();
+const mockResolverResolveCname = jest.fn<(name: string) => Promise<string[]>>();
 
 const MockResolver = jest.fn().mockImplementation(() => ({
   setServers: jest.fn(),
   resolveTxt: mockResolverResolveTxt,
+  resolveCname: mockResolverResolveCname,
 }));
 
 jest.unstable_mockModule('dns/promises', () => ({
@@ -272,6 +274,10 @@ describe('resolveAndValidateAcmeTxtAuthoritative', () => {
     mockResolve4.mockReset();
     mockResolve6.mockReset();
     mockResolverResolveTxt.mockReset();
+    mockResolverResolveCname.mockReset();
+    mockResolverResolveCname.mockRejectedValue(
+      Object.assign(new Error('ENODATA'), { code: 'ENODATA' }),
+    );
     MockResolver.mockClear();
   });
 
@@ -341,6 +347,53 @@ describe('resolveAndValidateAcmeTxtAuthoritative', () => {
     const result = await resolveAndValidateAcmeTxtAuthoritative('_acme-challenge.example.com');
     expect(result.ok).toBe(false);
     expect(result.reasons![0]).toContain('Failed to resolve TXT');
+  });
+});
+
+describe('CNAME-delegated _acme-challenge (#131)', () => {
+  const token = makeValidToken(7);
+  const noData = () => Object.assign(new Error('queryTxt ENODATA'), { code: 'ENODATA' });
+  beforeEach(() => {
+    mockResolveNs.mockReset();
+    mockResolverResolveTxt.mockReset();
+    mockResolverResolveCname.mockReset();
+    mockResolveNs.mockImplementation(async (zone) => {
+      if (zone === 'example.com') return ['ns1.example.com'];
+      if (zone === 'acme-dns.test') return ['ns.acme-dns.test'];
+      throw noData();
+    });
+    mockResolve4.mockResolvedValue(['192.0.2.53']);
+    mockResolve6.mockRejectedValue(noData());
+    mockResolverResolveTxt.mockImplementation(async (name) => {
+      if (name === 'x.acme-dns.test') return [[token]];
+      throw noData();
+    });
+    mockResolverResolveCname.mockImplementation(async (name) => {
+      if (name === '_acme-challenge.example.com') return ['x.acme-dns.test'];
+      throw noData();
+    });
+  });
+
+  it('follows the CNAME to the TXT record at the target zone', async () => {
+    const r = await resolveAndValidateAcmeTxtAuthoritative('_acme-challenge.example.com', token);
+    expect(r.ok).toBe(true);
+    expect(r.zone).toBe('acme-dns.test');
+    expect(mockResolverResolveTxt).toHaveBeenLastCalledWith('x.acme-dns.test');
+  });
+
+  it('followCname: false keeps checking the name only', async () => {
+    const r = await resolveAndValidateAcmeTxtAuthoritative('_acme-challenge.example.com', token, {
+      followCname: false,
+    });
+    expect(r.ok).toBe(false);
+    expect(mockResolverResolveCname).not.toHaveBeenCalled();
+  });
+
+  it('stops after 3 hops', async () => {
+    mockResolverResolveCname.mockImplementation(async () => ['loop.example.com']);
+    const r = await resolveAndValidateAcmeTxtAuthoritative('_acme-challenge.example.com', token);
+    expect(r.ok).toBe(false);
+    expect(mockResolverResolveCname).toHaveBeenCalledTimes(3);
   });
 });
 
