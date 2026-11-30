@@ -143,6 +143,13 @@ export class OrderError extends AcmeOperationError {
     );
   }
 
+  /** An order identifier is neither an IP address nor a valid DNS name. */
+  public static invalidIdentifier(value: string): OrderError {
+    return new OrderError(`Invalid identifier "${value}": not a DNS name or IP address`, {
+      value,
+    });
+  }
+
   public static invalidCertificate(certificateUrl: string): OrderError {
     return new OrderError('Certificate download did not return a PEM certificate chain', {
       certificateUrl,

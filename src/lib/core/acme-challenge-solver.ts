@@ -8,6 +8,7 @@
  * @see https://datatracker.ietf.org/doc/html/rfc8555#section-8
  */
 
+import { isIP } from 'node:net';
 import type {
   AcmeOrder,
   AcmeAuthorization,
@@ -172,7 +173,9 @@ export class AcmeChallengeSolver {
       ) => {
         const { createHash } = await import('crypto');
         const txtValue = createHash('sha256').update(keyAuth).digest('base64url');
-        const fqdn = `_acme-challenge.${authorization.identifier.value}`;
+        // RFC 8555 §7.1.4: a wildcard authorization carries the base name; strip a
+        // leaked `*.` anyway so the record is never `_acme-challenge.*.example.com`
+        const fqdn = `_acme-challenge.${authorization.identifier.value.replace(/^\*\./, '')}`;
         return { target: fqdn, value: txtValue };
       },
       ...opts,
@@ -196,7 +199,10 @@ export class AcmeChallengeSolver {
         keyAuth: string,
         challenge: AcmeChallenge,
       ) => {
-        const url = `http://${authorization.identifier.value}/.well-known/acme-challenge/${challenge.token}`;
+        // RFC 8738 §6 / RFC 3986 §3.2.2: an IPv6 literal goes in brackets
+        const { value } = authorization.identifier;
+        const host = isIP(value) === 6 ? `[${value}]` : value;
+        const url = `http://${host}/.well-known/acme-challenge/${challenge.token}`;
         return { target: url, value: keyAuth, additional: { token: challenge.token } };
       },
       ...opts,
