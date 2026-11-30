@@ -1,3 +1,9 @@
+## [3.12.3](https://github.com/thebitrock/acme-love/compare/v3.12.2...v3.12.3) (2026-11-30)
+
+### Bug Fixes
+
+- **utils:** debug output goes to stderr and only acme-love DEBUG entries enable it ([5575b8d](https://github.com/thebitrock/acme-love/commit/5575b8d39026449847319b2bb84c9cec42f1df63)), closes [#137](https://github.com/thebitrock/acme-love/issues/137)
+
 ## [3.12.2](https://github.com/thebitrock/acme-love/compare/v3.12.1...v3.12.2) (2026-11-30)
 
 ### Bug Fixes
