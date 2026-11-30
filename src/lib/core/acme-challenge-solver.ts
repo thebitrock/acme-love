@@ -385,7 +385,7 @@ export class AcmeChallengeSolver {
         if (token === undefined || !/^[A-Za-z0-9_-]+$/.test(token)) {
           throw ChallengeError.invalidToken(String(token));
         }
-        keyAuth = await this.signer.keyAuthorization(challenge.token);
+        keyAuth = await this.signer.keyAuthorization(token);
       }
       const preparation = await opts.prepareChallenge(authorization, keyAuth, challenge);
 

@@ -207,7 +207,7 @@ export class AcmeAccount {
     return this.signer.kid ? asAccountUrl(this.signer.kid) : undefined;
   }
 
-  public set kid(value: string) {
+  public set kid(value: AccountUrl) {
     this.signer.kid = value;
   }
 
@@ -322,6 +322,7 @@ export class AcmeAccount {
       throw AccountError.notRegistered();
     }
     const { keyChange } = await this.getDirectory();
+    if (!keyChange) throw AccountError.notSupported('keyChange');
     const inner = await this.signer.createKeyChangeJws(newKeys, keyChange);
     expectStatus(await this.signer.signedPost(keyChange, { ...inner }), [200]);
     this.signer.replaceKeys(newKeys);
@@ -497,9 +498,10 @@ export class AcmeAccount {
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.6
    */
   public async revokeCertificate(certificatePem: string, reason?: number): Promise<void> {
-    const directory = await this.getDirectory();
+    const { revokeCert } = await this.getDirectory();
+    if (!revokeCert) throw AccountError.notSupported('revokeCert');
     expectStatus(
-      await this.signer.signedPost(directory.revokeCert, revocationPayload(certificatePem, reason)),
+      await this.signer.signedPost(revokeCert, revocationPayload(certificatePem, reason)),
     );
   }
 
@@ -522,7 +524,8 @@ export class AcmeAccount {
     if (!privateKey) {
       throw AccountError.missingPrivateKey();
     }
-    const directory = await this.getDirectory();
+    const { revokeCert } = await this.getDirectory();
+    if (!revokeCert) throw AccountError.notSupported('revokeCert');
     const signer = new AcmeRequestSigner(
       this.client,
       { privateKey, publicKey },
@@ -531,11 +534,7 @@ export class AcmeAccount {
       },
     );
     expectStatus(
-      await signer.signedPost(
-        directory.revokeCert,
-        revocationPayload(certificatePem, reason),
-        true,
-      ),
+      await signer.signedPost(revokeCert, revocationPayload(certificatePem, reason), true),
     );
   }
 

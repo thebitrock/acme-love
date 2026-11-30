@@ -1,5 +1,5 @@
 import { describe, test, expect, jest, beforeEach } from '@jest/globals';
-import { asBase64Url } from '../../src/lib/types/branded.js';
+import { asAccountUrl, asBase64Url } from '../../src/lib/types/branded.js';
 import { accountWith } from './account-with.js';
 import * as jose from 'jose';
 // Updated to import from public entrypoint
@@ -352,6 +352,20 @@ describe('AcmeAccount', () => {
       });
     });
 
+    describe('optional directory URLs (#150)', () => {
+      test('rolloverKey without keyChange rejects with AccountError', async () => {
+        (mockSigner as { kid: string }).kid = 'https://acme.test/acct/1';
+        await expect(diAccount.rolloverKey(diAccount.keys)).rejects.toThrow(/no keyChange URL/);
+        await expect(diAccount.rolloverKey(diAccount.keys)).rejects.toBeInstanceOf(AccountError);
+        expect(mockSigner.signedPost).not.toHaveBeenCalled();
+      });
+
+      test('revokeCertificate without revokeCert rejects with AccountError', async () => {
+        (mockSigner.getDirectory as jest.Mock<AnyFn>).mockResolvedValueOnce({});
+        await expect(diAccount.revokeCertificate('pem')).rejects.toThrow(/no revokeCert URL/);
+      });
+    });
+
     describe('revokeCertificate', () => {
       test('succeeds on 200 response', async () => {
         (mockSigner.signedPost as jest.Mock<AnyFn>).mockResolvedValueOnce({
@@ -476,7 +490,7 @@ describe('AcmeAccount', () => {
       });
 
       test('kid setter updates signer kid', () => {
-        diAccount.kid = 'https://acme.test/acct/2';
+        diAccount.kid = asAccountUrl('https://acme.test/acct/2');
         expect(mockSigner.kid).toBe('https://acme.test/acct/2');
       });
 
