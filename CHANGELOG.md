@@ -1,3 +1,9 @@
+## [3.12.10](https://github.com/thebitrock/acme-love/compare/v3.12.9...v3.12.10) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** write the certificate, key and account key file atomically ([ab07109](https://github.com/thebitrock/acme-love/commit/ab071098911ea7160d86ae680dcbc3134190f23a)), closes [#134](https://github.com/thebitrock/acme-love/issues/134)
+
 ## [3.12.9](https://github.com/thebitrock/acme-love/compare/v3.12.8...v3.12.9) (2026-11-30)
 
 ### Bug Fixes
