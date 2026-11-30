@@ -12,6 +12,7 @@ import * as jose from 'jose';
 
 import type { webcrypto } from 'crypto';
 import type { AcmeClient } from './acme-client.js';
+import type { AccountUrl } from '../types/branded.js';
 import { NonceManager, type NonceOptions } from '../managers/nonce-manager.js';
 import type { AcmeDirectory } from '../types/directory.js';
 import type { ParsedResponseData } from '../transport/http-client.js';
@@ -121,8 +122,17 @@ function jwsAlgorithmFromJwk(jwk: jose.JWK, publicKey: webcrypto.CryptoKey): str
  * Low-level signing layer that produces JWS-authenticated POST requests
  * with automatic nonce management, algorithm detection, and EAB support.
  */
+/** Options of {@link AcmeRequestSigner.signedPost}. */
+export interface SignedPostOptions {
+  /** Sign with a `jwk` header instead of `kid` (newAccount, revocation with the certificate key) */
+  forceJwk?: boolean;
+  /** Aborts the request in flight and any rate-limit wait; rejects with `signal.reason` */
+  signal?: AbortSignal;
+}
+
 export class AcmeRequestSigner {
-  public kid: string;
+  /** Account URL used as the JWS `kid`; undefined until the account is known */
+  public kid: AccountUrl | undefined;
 
   private readonly client: AcmeClient;
   private nonce: NonceManager | null = null;
@@ -137,15 +147,16 @@ export class AcmeRequestSigner {
     client: AcmeClient,
     keys: AccountKeys,
     opts: {
-      kid?: string;
+      kid?: AccountUrl;
       nonce?: NonceOptions;
+      /** @internal Test injection; not part of the public API. */
       nonceManager?: NonceManager;
       retry?: RateLimitRetryOptions;
     },
   ) {
     this.client = client;
     this.accountKeys = keys;
-    this.kid = opts.kid || '';
+    this.kid = opts.kid;
     this.nonceOptions = opts.nonce || {};
     this.retry = opts.retry;
     if (opts.nonceManager) {
@@ -196,18 +207,16 @@ export class AcmeRequestSigner {
    *
    * @param url - Target ACME resource URL
    * @param payload - Request payload (object, string, Uint8Array, or null for POST-as-GET)
-   * @param forceJwk - Force use of jwk header instead of kid (required for newAccount)
-   * @param signal - Aborts the request in flight and any rate-limit wait; rejects
-   *   with `signal.reason`
+   * @param options - `forceJwk` (newAccount) and `signal`
    *
    * @see https://datatracker.ietf.org/doc/html/rfc8555#section-6.2
    */
   public async signedPost(
     url: string,
     payload: string | Record<string, unknown> | Uint8Array | null | undefined,
-    forceJwk = false,
-    signal?: AbortSignal,
+    options: SignedPostOptions = {},
   ): Promise<ParsedResponseData> {
+    const { forceJwk = false, signal } = options;
     const nonceManager = await this.ensureNonceManager();
     const namespace = new URL(this.client.directoryUrl).host;
     const alg = await this.getAlgorithm();

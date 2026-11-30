@@ -1,3 +1,4 @@
+import { asAccountUrl } from '../../src/lib/types/branded.js';
 import { describe, it, expect, jest } from '@jest/globals';
 import { accountWith } from './account-with.js';
 import * as jose from 'jose';
@@ -62,7 +63,7 @@ async function setup(responses: ParsedResponseData[]) {
   } as unknown as NonceManager;
   const signer = (retry?: RateLimitRetryOptions) =>
     new AcmeRequestSigner(client, keys, {
-      kid: 'https://acme.test/acct/1',
+      kid: asAccountUrl('https://acme.test/acct/1'),
       nonceManager,
       ...(retry && { retry }),
     });

@@ -204,7 +204,7 @@ export class AcmeAccount {
 
   /** Account key identifier (set after registration) */
   public get kid(): AccountUrl | undefined {
-    return this.signer.kid ? asAccountUrl(this.signer.kid) : undefined;
+    return this.signer.kid;
   }
 
   public set kid(value: AccountUrl) {
@@ -246,7 +246,7 @@ export class AcmeAccount {
     }
 
     const response = expectStatus(
-      await this.signer.signedPost(directory.newAccount, payload, true),
+      await this.signer.signedPost(directory.newAccount, payload, { forceJwk: true }),
       [200, 201],
     );
 
@@ -255,10 +255,10 @@ export class AcmeAccount {
       throw AccountError.noAccountUrl();
     }
 
-    this.signer.kid = accountUrl;
+    this.signer.kid = asAccountUrl(accountUrl);
 
     return {
-      accountUrl: asAccountUrl(accountUrl),
+      accountUrl: this.signer.kid,
       account: response.body as AcmeAccountObject,
     };
   }
@@ -273,15 +273,19 @@ export class AcmeAccount {
   public async findAccount(): Promise<{ accountUrl: AccountUrl; account: AcmeAccountObject }> {
     const directory = await this.getDirectory();
     const response = expectStatus(
-      await this.signer.signedPost(directory.newAccount, { onlyReturnExisting: true }, true),
+      await this.signer.signedPost(
+        directory.newAccount,
+        { onlyReturnExisting: true },
+        { forceJwk: true },
+      ),
       [200],
     );
     const accountUrl = httpsLocation(response, AccountError.invalidAccountUrl);
     if (!accountUrl) {
       throw AccountError.noAccountUrl();
     }
-    this.signer.kid = accountUrl;
-    return { accountUrl: asAccountUrl(accountUrl), account: response.body as AcmeAccountObject };
+    this.signer.kid = asAccountUrl(accountUrl);
+    return { accountUrl: this.signer.kid, account: response.body as AcmeAccountObject };
   }
 
   /**
@@ -534,7 +538,9 @@ export class AcmeAccount {
       },
     );
     expectStatus(
-      await signer.signedPost(revokeCert, revocationPayload(certificatePem, reason), true),
+      await signer.signedPost(revokeCert, revocationPayload(certificatePem, reason), {
+        forceJwk: true,
+      }),
     );
   }
 
