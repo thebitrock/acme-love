@@ -1,3 +1,9 @@
+## [3.17.2](https://github.com/thebitrock/acme-love/compare/v3.17.1...v3.17.2) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** ask for --email only when a new account is registered ([70d9b9f](https://github.com/thebitrock/acme-love/commit/70d9b9f7a57031112bf099cb4e86dd37062458f5)), closes [#130](https://github.com/thebitrock/acme-love/issues/130)
+
 ## [3.17.1](https://github.com/thebitrock/acme-love/compare/v3.17.0...v3.17.1) (2026-11-30)
 
 ### Performance Improvements
