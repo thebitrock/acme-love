@@ -62,6 +62,10 @@ export interface CertCommandOptions {
   deployHook?: string;
   /** Non-interactive: never prompt; missing required values are an error */
   yes?: boolean;
+  /** --dns-timeout: seconds to wait for the TXT record (default 120) */
+  dnsTimeout?: string;
+  /** false with --no-precheck: answer without the local DNS/HTTP check */
+  precheck?: boolean;
   /** ARI identifier of the certificate being renewed (set by `renew`) */
   replaces?: string;
   /** Preset directory: letsencrypt, google, zerossl (with `env`) */
@@ -88,6 +92,22 @@ interface ChallengeHooks {
   httpWebroot?: string | undefined;
   cleanupHook?: string | undefined;
   yes?: boolean | undefined;
+  /** Seconds to wait for the TXT record on the authoritative servers (default 120) */
+  dnsTimeout?: string | number | undefined;
+  /** false (--no-precheck): answer the challenge without checking the record or file */
+  precheck?: boolean | undefined;
+}
+
+/** Seconds between local DNS/HTTP checks. */
+const CHECK_INTERVAL_MS = 5_000;
+
+/** Number of DNS checks for --dns-timeout (seconds, default 120). */
+export function dnsCheckAttempts(dnsTimeout: string | number | undefined): number {
+  const seconds = dnsTimeout === undefined ? 120 : Number(dnsTimeout);
+  if (!Number.isInteger(seconds) || seconds < 1) {
+    throw new UsageError(`--dns-timeout must be a whole number of seconds, got "${dnsTimeout}"`);
+  }
+  return Math.max(1, Math.ceil((seconds * 1000) / CHECK_INTERVAL_MS));
 }
 
 /** Let the user pick one of the CA's certificate profiles; undefined = CA default. */
@@ -142,6 +162,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
           await required(undefined, '--domain', 'Domain name(s), comma-separated:', options.yes),
         );
   const domain = domains[0] as string;
+  dnsCheckAttempts(options.dnsTimeout); // a bad value fails before any request
   const eab = externalAccountBinding(options);
   // Validated before any ACME request: the first name becomes the output file name.
   const defaults = certificateFilePaths(options.output || './certificates', domain);
@@ -301,7 +322,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
 type Spinner = ReturnType<typeof createSpinner>;
 
 /** Challenge callbacks for the chosen type. */
-function challengeFor(
+export function challengeFor(
   challengeType: string,
   spin: Spinner,
   hooks: ChallengeHooks,
@@ -314,9 +335,11 @@ function challengeFor(
         : undefined;
   if (!base) throw new UsageError(`Unsupported challenge type: ${challengeType}`);
   const { httpWebroot, cleanupHook } = hooks;
-  if (!cleanupHook && !(challengeType === 'http-01' && httpWebroot)) return base;
+  // --no-precheck: split-horizon DNS or a private CA cannot be checked from here
+  const checked = hooks.precheck === false ? { ...base, waitFor: async () => {} } : base;
+  if (!cleanupHook && !(challengeType === 'http-01' && httpWebroot)) return checked;
   return {
-    ...base,
+    ...checked,
     cleanup: async (prep) => {
       if (challengeType === 'http-01' && httpWebroot) await removeWebrootFile(httpWebroot, prep);
       if (cleanupHook) await runHook(cleanupHook, hookEnv(prep), challengeType);
@@ -332,8 +355,8 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
       heading('DNS TXT Record');
       kv('Name', prep.target);
       kv('Value (expected)', prep.value);
-      const maxAttempts = 24;
-      const delayMs = 5_000;
+      const maxAttempts = dnsCheckAttempts(hooks.dnsTimeout);
+      const delayMs = CHECK_INTERVAL_MS;
       const started = Date.now();
       let ok = false;
       let firstMetaPrinted = false;
@@ -466,7 +489,7 @@ function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateC
       const { validateHttp01ChallengeByUrl } =
         await import('../../lib/challenges/http-validator.js');
       const maxAttempts = 12;
-      const delayMs = 5000;
+      const delayMs = CHECK_INTERVAL_MS;
       let ok = false;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         console.log(`Checking HTTP (${attempt}/${maxAttempts})...`);

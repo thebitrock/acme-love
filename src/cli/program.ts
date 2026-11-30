@@ -57,6 +57,11 @@ function issuanceOptions(cmd: Command): Command {
     .option('--http-webroot <dir>', 'Write HTTP-01 files under <dir>/.well-known/acme-challenge/')
     .option('--cleanup-hook <cmd>', 'Command that removes a challenge after validation')
     .option(
+      '--dns-timeout <seconds>',
+      'How long to wait for the TXT record to appear (default 120)',
+    )
+    .option('--no-precheck', 'Answer the challenge without checking the record or file locally')
+    .option(
       '--deploy-hook <cmd>',
       'Command run after a new certificate was written (ACME_CERT_FILE, ACME_KEY_FILE, ACME_DOMAINS)',
     )
