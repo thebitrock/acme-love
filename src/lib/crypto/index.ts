@@ -15,4 +15,9 @@ export {
   type AcmeAccountKeyPair,
   type CreateCsrResult,
 } from './csr.js';
+export {
+  createTlsAlpn01Certificate,
+  ACME_IDENTIFIER_OID,
+  type TlsAlpn01Certificate,
+} from './tls-alpn.js';
 export { inspectCertificate, splitPemChain, type CertificateInfo } from './certificate.js';

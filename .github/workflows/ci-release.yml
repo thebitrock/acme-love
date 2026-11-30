@@ -142,6 +142,8 @@ jobs:
         run: npm run test:pebble
         env:
           PEBBLE_DIRECTORY: https://localhost:14000/dir
+          # TLS-ALPN-01: Pebble reaches a TLS server on the runner via the Docker gateway
+          PEBBLE_TLS_ALPN: '1'
 
       - name: Pebble logs
         if: failure()
