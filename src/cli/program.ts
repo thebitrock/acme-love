@@ -41,6 +41,7 @@ export function createCli(): Command {
     .option('--cert-algo <algo>', 'Certificate key algorithm', 'ec-p256')
     .option('--eab-kid <kid>', 'External Account Binding key identifier')
     .option('--eab-hmac-key <key>', 'External Account Binding HMAC key (base64url)')
+    .option('--profile <name>', "Certificate profile from the CA's directory (e.g. shortlived)")
     .action(async (opts) => {
       try {
         await handleCertCommand({
@@ -57,6 +58,7 @@ export function createCli(): Command {
           certAlgo: opts.certAlgo,
           eabKid: opts.eabKid,
           eabHmacKey: opts.eabHmacKey,
+          profile: opts.profile,
         });
       } catch (e) {
         handleError(e);
