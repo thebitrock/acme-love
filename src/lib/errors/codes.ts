@@ -90,6 +90,13 @@ export const ACME_ERROR = {
   badRevocationReason: `${prefix}badRevocationReason`,
 
   /**
+   * The order names a predecessor certificate (`replaces`) that is already replaced
+   *
+   * @see {@link https://datatracker.ietf.org/doc/html/rfc9773#section-5 | RFC 9773 Section 5 - Extensions to the Order Object}
+   */
+  alreadyReplaced: `${prefix}alreadyReplaced`,
+
+  /**
    * The JWS was signed with an algorithm the server does not support
    *
    * This error occurs when the signature algorithm specified in the

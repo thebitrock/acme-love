@@ -191,6 +191,26 @@ const account = new AcmeAccount(client, accountKeys, {
 const order = await account.createOrder(['acme-love.com']);
 ```
 
+## Renewal Information (ARI)
+
+[RFC 9773](https://datatracker.ietf.org/doc/html/rfc9773). Available when the CA's directory has `renewalInfo` (all live presets do).
+
+| API                                        | What it does                                                                                                                                                                                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client.getRenewalInfo(certPem)`           | Unauthenticated GET of `renewalInfo/<certificateId>`. Returns `{ suggestedWindow: { start, end }, explanationURL?, retryAfter }`. `retryAfter` is the server's `Retry-After`, limited to 1 minute .. 1 day, or 6 hours if none was sent. |
+| `shouldRenew(info, now?, random?)`         | Picks a uniformly random instant in the window and returns `true` once it has passed. Store one `random` value per certificate to keep the instant stable between checks.                                                                |
+| `certificateId(certPem)`                   | The ARI identifier `base64url(AKI).base64url(serial)`.                                                                                                                                                                                   |
+| `account.createOrder(names, { replaces })` | Marks the order as the renewal of that certificate. The server echoes `order.replaces`.                                                                                                                                                  |
+
+Errors:
+
+- `RenewalInfoError`: the CA has no `renewalInfo`, the certificate has no Authority Key Identifier, or the response has no valid window. RFC 9773 treats an invalid window as no response: try again later.
+- `AlreadyReplacedError` (HTTP 409): another order already replaces that certificate.
+
+Show `explanationURL` to the operator when present: it usually explains an early window, for example before a revocation.
+
+Stop checking once the certificate has expired or was replaced.
+
 <a id="certificate-revocation"></a>
 
 ## Certificate Revocation

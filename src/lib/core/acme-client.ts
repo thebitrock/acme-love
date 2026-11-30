@@ -4,7 +4,10 @@ import type { AcmeDirectoryEntry } from '../../directory.js';
 import type { NonceManagerOptions } from '../managers/nonce-manager.js';
 import { asDirectoryUrl, type DirectoryUrl } from '../types/branded.js';
 import { createErrorFromProblem } from '../errors/factory.js';
-import { DirectoryError } from '../errors/acme-operation-errors.js';
+import { DirectoryError, RenewalInfoError } from '../errors/acme-operation-errors.js';
+import { certificateId } from '../crypto/renewal-info.js';
+import type { AcmeRenewalInfo } from '../types/renewal-info.js';
+import { parseRenewalInfo } from './renewal-info.js';
 import { retryIdempotent } from './response.js';
 
 const REQUIRED_DIRECTORY_FIELDS = ['newNonce', 'newAccount', 'newOrder'] as const;
@@ -144,6 +147,30 @@ export class AcmeClient {
       throw error;
     });
     return this.directory;
+  }
+
+  /**
+   * Fetch ACME Renewal Information for a certificate: the window in which the
+   * CA suggests renewing it. Unauthenticated GET of `renewalInfo/<certificateId>`.
+   * Pass the result to `shouldRenew()`, and fetch again after `retryAfter`.
+   *
+   * @param certPem - The certificate to renew (PEM; the first certificate of a chain)
+   * @throws {RenewalInfoError} The CA has no `renewalInfo`, the certificate has no
+   *   AKI, or the response has no valid window
+   * @see https://datatracker.ietf.org/doc/html/rfc9773#section-4
+   */
+  public async getRenewalInfo(certPem: string): Promise<AcmeRenewalInfo> {
+    const directory = await this.getDirectory();
+    if (!directory.renewalInfo) {
+      throw RenewalInfoError.notSupported(this.directoryUrl);
+    }
+    // The directory is server-supplied: http.get() rejects a non-HTTPS URL
+    const url = `${directory.renewalInfo}/${certificateId(certPem)}`;
+    const res = await retryIdempotent(() => this.http.get(url), 'renewalInfo');
+    if (res.statusCode !== 200) {
+      throw createErrorFromProblem(res.body, res.headers, res.statusCode);
+    }
+    return parseRenewalInfo(url, res.body, res.headers);
   }
 
   private async fetchDirectory(): Promise<AcmeDirectory> {

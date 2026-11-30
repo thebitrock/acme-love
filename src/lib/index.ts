@@ -6,6 +6,9 @@
 
 // Core ACME client
 export { AcmeClient, type AcmeClientOptions } from './core/acme-client.js';
+export { shouldRenew } from './core/renewal-info.js';
+export { certificateId } from './crypto/renewal-info.js';
+export type { AcmeRenewalInfo } from './types/renewal-info.js';
 export {
   AcmeAccount,
   type AcmeAccountOptions,
@@ -18,7 +21,11 @@ export {
 
 // Internal sub-modules (advanced usage)
 export { AcmeRequestSigner, detectJwsAlgorithm } from './core/acme-request-signer.js';
-export { AcmeOrderManager, type WaitOrderOptions } from './core/acme-order-manager.js';
+export {
+  AcmeOrderManager,
+  type WaitOrderOptions,
+  type CreateOrderOptions,
+} from './core/acme-order-manager.js';
 export {
   AcmeChallengeSolver,
   type SolveChallengeOptions,
@@ -35,6 +42,7 @@ export {
   BadNonceError,
   BadPublicKeyError,
   BadRevocationReasonError,
+  AlreadyReplacedError,
   BadSignatureAlgorithmError,
   CAAError,
   CompoundError,
@@ -68,12 +76,14 @@ export {
   AccountError,
   NonceError,
   DirectoryError,
+  RenewalInfoError,
   isAuthorizationError,
   isChallengeError,
   isOrderError,
   isAccountError,
   isNonceError,
   isDirectoryError,
+  isRenewalInfoError,
   isAcmeOperationError,
   type AcmeOperationErrorType,
 } from './errors/acme-operation-errors.js';

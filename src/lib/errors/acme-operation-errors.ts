@@ -181,6 +181,31 @@ export class DirectoryError extends AcmeOperationError {
 }
 
 /**
+ * Errors related to ACME Renewal Information (RFC 9773)
+ */
+export class RenewalInfoError extends AcmeOperationError {
+  public readonly code = 'RENEWAL_INFO_ERROR';
+  public readonly type = 'renewal-info';
+
+  /** The directory has no `renewalInfo` URL: the CA does not support ARI. */
+  public static notSupported(directoryUrl: string): RenewalInfoError {
+    return new RenewalInfoError(`The ACME server at ${directoryUrl} does not support ARI`, {
+      directoryUrl,
+    });
+  }
+
+  /** The certificate has no Authority Key Identifier, so it has no ARI identifier. */
+  public static noAuthorityKeyIdentifier(): RenewalInfoError {
+    return new RenewalInfoError('Certificate has no Authority Key Identifier extension');
+  }
+
+  /** The renewalInfo response has no valid suggestedWindow (RFC 9773 §4.2). */
+  public static invalid(url: string): RenewalInfoError {
+    return new RenewalInfoError(`Invalid renewal info from ${url}`, { url });
+  }
+}
+
+/**
  * Errors related to account operations
  */
 export class AccountError extends AcmeOperationError {
@@ -210,7 +235,13 @@ export class AccountError extends AcmeOperationError {
  * Union type for all ACME operation errors
  */
 export type AcmeOperationErrorType =
-  AuthorizationError | ChallengeError | OrderError | AccountError | NonceError | DirectoryError;
+  | AuthorizationError
+  | ChallengeError
+  | OrderError
+  | AccountError
+  | NonceError
+  | DirectoryError
+  | RenewalInfoError;
 
 /**
  * Type guards for error type checking
@@ -237,6 +268,10 @@ export function isAccountError(error: unknown): error is AccountError {
 
 export function isNonceError(error: unknown): error is NonceError {
   return error instanceof NonceError;
+}
+
+export function isRenewalInfoError(error: unknown): error is RenewalInfoError {
+  return error instanceof RenewalInfoError;
 }
 
 export function isAcmeOperationError(error: unknown): error is AcmeOperationErrorType {
