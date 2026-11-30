@@ -25,6 +25,33 @@ const ready = await account.solveDns01(order, {
 });
 ```
 
+### TLS-ALPN-01
+
+`solveTlsAlpn01()` answers TLS-ALPN-01 (RFC 8737). For each authorization it creates a self-signed validation certificate for the identifier. The certificate carries the critical acmeIdentifier extension, and `setTls` receives it as PEM in `preparation.additional.certificate` and `.privateKey`.
+
+Serve this certificate on port 443 of `preparation.target` to TLS clients that offer ALPN `acme-tls/1`. Keep serving your normal certificate to everyone else. This is the only challenge type that validates an IP address on port 443. `obtainCertificate()` accepts `{ type: 'tls-alpn-01', setTls, waitFor }`.
+
+```ts
+const ready = await account.solveTlsAlpn01(order, {
+  setTls: (p) =>
+    tlsFrontend.addAcmeCert(p.target, p.additional.certificate, p.additional.privateKey),
+  waitFor: async () => {},
+  cleanup: (p) => tlsFrontend.removeAcmeCert(p.target),
+});
+```
+
+`createTlsAlpn01Certificate(identifier, keyAuthorization)` builds the same certificate on its own.
+
+### Other challenge types
+
+`solveChallenge(order, { challengeType, prepareChallenge, setChallenge, waitFor })` runs the same flow for any type, including one this library does not support yet:
+
+1. It picks that challenge in each authorization.
+2. It publishes what `prepareChallenge(authorization, keyAuthorization, challenge)` returns.
+3. It waits, responds to the challenge and polls the order.
+
+`dns-account-01` and `dns-persist-01` are still IETF drafts and are not built in. Let's Encrypt does not offer either in production yet. Until it does, you can use them through `solveChallenge()`.
+
 <a id="external-account-binding-eab-support"></a>
 
 ## External Account Binding (EAB) Support
