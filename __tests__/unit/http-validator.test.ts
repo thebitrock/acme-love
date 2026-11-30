@@ -185,3 +185,23 @@ describe('redirects and IPv6 (#133)', () => {
     expect(r.ok).toBe(true);
   });
 });
+
+describe('validateHttp01Challenge result contract (#184)', () => {
+  beforeEach(() => {
+    mockRequest.mockReset();
+  });
+
+  it('returns ok: false for an invalid domain instead of throwing', async () => {
+    const r = await validateHttp01Challenge('not valid!', 'token', 'ka');
+    expect(r).toEqual({ ok: false, reasons: ['Invalid domain name: "not valid!"'] });
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('puts an IPv6 identifier in brackets', async () => {
+    mockRequest.mockResolvedValue(mockResponse(200, 'ka'));
+    expect((await validateHttp01Challenge('2001:db8::1', 'tok', 'ka')).ok).toBe(true);
+    expect(mockRequest.mock.calls[0]![0]).toBe(
+      'http://[2001:db8::1]/.well-known/acme-challenge/tok',
+    );
+  });
+});
