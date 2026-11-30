@@ -37,7 +37,11 @@ describe('runHook', () => {
     const dir = tmp();
     const out = join(dir, 'out.txt');
     const value = '$(touch pwned); `touch pwned2` "quoted"';
-    await runHook(`printf '%s' "$ACME_RECORD_VALUE" > "${out}"`, { ACME_RECORD_VALUE: value });
+    // node -e reads the env var: the same command works under sh and cmd.exe
+    await runHook(
+      `node -e "require('fs').writeFileSync(process.env.OUT, process.env.ACME_RECORD_VALUE)"`,
+      { ACME_RECORD_VALUE: value, OUT: out },
+    );
     expect(readFileSync(out, 'utf8')).toBe(value);
     expect(existsSync(join(dir, 'pwned'))).toBe(false);
   });
