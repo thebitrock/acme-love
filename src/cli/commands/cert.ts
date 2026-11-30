@@ -154,7 +154,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
 
   if (options.force) {
-    console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
+    console.log(symbols.warn + ' --force has no effect and will be removed in 4.0');
   }
 
   if (options.yes && !hasDirectoryFlag(options)) {

@@ -36,16 +36,6 @@ DEBUG=acme-love:nonce node your-app.js
 DEBUG=acme-love:* node your-app.js
 ```
 
-```ts
-// Programmatic control for tests or specific environments
-import { disableDebug } from 'acme-love';
-
-// Ensure clean logs in production
-if (process.env.NODE_ENV === 'production') {
-  disableDebug();
-}
-```
-
 **DNS Challenge Validation Timeout**
 
 ```bash

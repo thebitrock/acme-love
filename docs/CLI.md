@@ -380,7 +380,7 @@ acme-love cert \
 5. **Verification**: ACME server will verify the challenge
 6. **Generate CSR**: CLI will create Certificate Signing Request
 7. **Get certificate**: CA will issue the certificate
-8. **Save**: Certificate, key and CSR are saved to specified directory
+8. **Save**: Certificate and private key are saved to the output directory
 
 ## File Structure
 
@@ -390,7 +390,6 @@ After successful certificate obtaining, these files are created:
 certificates/
  acme-love.com.crt # SSL certificate
  acme-love.com.key # Private key
- acme-love.com.csr # Certificate Signing Request
  account-key.json # ACME account key (if created automatically)
 ```
 
@@ -421,32 +420,20 @@ curl -I http://acme-love.com/.well-known/acme-challenge/test-file
 
 ### Script for Automatic Renewal
 
+Run `renew` daily from cron or a systemd timer. It exits 0 and does nothing until the CA's renewal window (ARI) or `--days-before` says the certificate is due, and it writes the new certificate over `--cert`.
+
 ```bash
-#!/bin/bash
-# renew-cert.sh
-
-DOMAIN="acme-love.com"
-EMAIL="admin@acme-love.com"
-CERT_DIR="./certificates"
-ACCOUNT_KEY="./account-key.json"
-
-# Get/renew certificate
-acme-love cert \
- -d "$DOMAIN" \
- -e "$EMAIL" \
- --production \
- --account-key "$ACCOUNT_KEY" \
- -o "$CERT_DIR"
-
-# Restart web server (example for nginx)
-if [ $? -eq 0 ]; then
- sudo systemctl reload nginx
- echo "Certificate renewed and nginx reloaded"
-else
- echo "Certificate renewal failed"
- exit 1
-fi
+#!/bin/sh
+# /etc/cron.daily/acme-love
+set -e
+acme-love renew --cert /etc/ssl/acme/example.com.crt --production --yes \
+  --account-key /etc/ssl/acme/account-key.json \
+  --challenge dns-01 --dns-hook /etc/ssl/acme/dns-add.sh --cleanup-hook /etc/ssl/acme/dns-del.sh \
+  --json > /var/log/acme-love.json
+systemctl reload nginx
 ```
+
+With `--json`, `renewed` in the output tells whether a new certificate was written.
 
 ### CI/CD Integration
 
@@ -455,37 +442,28 @@ fi
 name: Renew SSL Certificate
 
 on:
- schedule:
- - cron: '0 0 1 * *' # Monthly
- workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *' # daily; renew decides whether anything is due
+  workflow_dispatch:
 
 jobs:
- renew:
- runs-on: ubuntu-latest
- steps:
- - uses: actions/checkout@v3
+  renew:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
- - name: Setup Node.js
- uses: actions/setup-node@v3
- with:
- node-version: '20'
-
- - name: Install ACME Love
- run: npm install -g acme-love
-
- - name: Renew Certificate
- run: |
- echo "${{ secrets.ACCOUNT_KEY }}" > account-key.json
- acme-love cert \
- -d ${{ secrets.DOMAIN }} \
- -e ${{ secrets.EMAIL }} \
- --production \
- --account-key ./account-key.json
- env:
- # Add these secrets in GitHub
- DOMAIN: acme-love.com
- EMAIL: admin@acme-love.com
- ACCOUNT_KEY: ${{ secrets.ACME_ACCOUNT_KEY }}
+      - name: Renew certificate
+        run: |
+          echo "$ACCOUNT_KEY" > account-key.json
+          echo "$CERT" > site.crt
+          npx acme-love renew --cert site.crt --production --yes \
+            --account-key account-key.json \
+            --challenge dns-01 --dns-hook ./dns-add.sh --json
+        env:
+          ACCOUNT_KEY: ${{ secrets.ACME_ACCOUNT_KEY }}
+          CERT: ${{ secrets.SITE_CERT }}
 ```
 
 ## Debugging
