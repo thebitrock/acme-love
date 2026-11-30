@@ -122,7 +122,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | Parameter                 | Description                                                                           | Example                                  |
 | ------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `-d, --domain <name>`     | Domain name; repeat or comma-separate for one certificate with several names          | `-d acme-love.com,*.acme-love.com`       |
-| `-e, --email <email>`     | Email for ACME account registration                                                   | `-e admin@acme-love.com`                 |
+| `-e, --email <email>`     | Contact for a new account (optional; not needed once the account exists)              | `-e admin@acme-love.com`                 |
 | `--staging`               | Use Let's Encrypt staging                                                             | `--staging`                              |
 | `--production`            | Use Let's Encrypt production                                                          | `--production`                           |
 | `--directory <url>`       | Custom ACME directory                                                                 | `--directory https://acme.ca.com/dir`    |
@@ -144,7 +144,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | `--deploy-hook <cmd>`     | Command run once after a new certificate and key were written                         | `--deploy-hook 'systemctl reload nginx'` |
 | `--dns-timeout <seconds>` | How long to wait for the TXT record on the authoritative servers (default 120)        | `--dns-timeout 600`                      |
 | `--no-precheck`           | Answer the challenge right after the hook or webroot write, without the local check   | `--no-precheck`                          |
-| `-y, --yes`               | Never prompt. A missing `--domain`, `--email` or directory flag is an error (exit 2). | `--yes`                                  |
+| `-y, --yes`               | Never prompt. A missing `--domain` or directory flag is an error (exit 2).            | `--yes`                                  |
 | `--json`                  | Print one JSON object on stdout; implies `--yes`, logs go to stderr                   | `--json`                                 |
 
 **Output files.** The files are named after the first domain: `<name>.crt` and `<name>.key`. A wildcard name `*.example.com` gives `_wildcard.example.com.crt`. The key file is created with mode `0600`.

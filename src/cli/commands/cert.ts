@@ -167,12 +167,6 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   const defaults = certificateFilePaths(options.output || './certificates', domain);
   const certPath = options.certFile ?? defaults.certPath;
   const keyPath = options.keyFile ?? defaults.keyPath;
-  const email = await required(
-    options.email,
-    '--email',
-    'Contact email for ACME account:',
-    options.yes,
-  );
 
   let challengeType = options.challenge;
   if (!challengeType) {
@@ -217,7 +211,7 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
 
   heading('Configuration');
   kv(domains.length > 1 ? 'Domains' : 'Domain', domains.join(', '));
-  kv('Email', email);
+  if (options.email) kv('Email', options.email);
   kv('Challenge', challengeType);
   if (separateAlgos) {
     kv(
@@ -268,8 +262,16 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
   }
   // Register account if needed
   if (!kid) {
+    // Only a new account needs a contact, and it is optional (RFC 8555 §7.3); with
+    // --yes and no --email the account is registered without one.
+    const email =
+      options.email ??
+      (options.yes
+        ? undefined
+        : (await input({ message: 'Contact email for the new ACME account (optional):' })) ||
+          undefined);
     const registered = await acct.register({
-      contact: [`mailto:${email}`],
+      ...(email && { contact: [`mailto:${email}`] }),
       termsOfServiceAgreed: true,
     });
     kid = registered.accountUrl;
