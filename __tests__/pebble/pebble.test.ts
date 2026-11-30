@@ -5,7 +5,7 @@
  * Skipped unless PEBBLE_DIRECTORY is set.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
-import { X509Certificate } from 'node:crypto';
+import { X509Certificate, createPrivateKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Agent } from 'undici';
 import {
@@ -131,6 +131,22 @@ suite('Pebble integration', () => {
     expect(order.profile).toBe(profile);
     const ready = await account.solveHttp01(order, http01);
     expect(sans(await issue(account, ready, names))).toEqual(names);
+  });
+
+  it('obtainCertificate registers and issues in one call; the key matches the certificate', async () => {
+    const account = new AcmeAccount(newClient(), await generateKeyPair(EC));
+    const names = [name('obtain-a'), name('obtain-b')];
+    const { certificate, privateKey, order } = await account.obtainCertificate({
+      identifiers: names,
+      challenge: { type: 'http-01', ...http01 },
+      register: { contact: 'admin@example.com', termsOfServiceAgreed: true },
+      poll: { intervalMs: 500 },
+    });
+    expect(order.status).toBe('valid');
+    expect(sans(certificate)).toEqual([...names].sort());
+    expect(new X509Certificate(certificate).checkPrivateKey(createPrivateKey(privateKey))).toBe(
+      true,
+    );
   });
 
   it('issues a certificate for several names over HTTP-01 (validation spans several polls)', async () => {

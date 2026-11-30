@@ -191,6 +191,28 @@ const account = new AcmeAccount(client, accountKeys, {
 const order = await account.createOrder(['acme-love.com']);
 ```
 
+## obtainCertificate
+
+`account.obtainCertificate(options)` runs the whole flow in one call: register, create the order, solve the challenges, create a key and CSR, finalize, wait for `valid`, download.
+
+| Option                | Description                                                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identifiers`         | DNS names. The first one becomes the CN when it fits.                                                                                          |
+| `challenge`           | `{ type: 'dns-01', setDns, waitFor, cleanup?, setAllFirst? }` or `{ type: 'http-01', setHttp, waitFor, cleanup?, setAllFirst? }`               |
+| `key`                 | Algorithm of the certificate key. Default: ECDSA P-256.                                                                                        |
+| `register`            | `{ contact, termsOfServiceAgreed: true }`. Used only when the account has no `kid`. Without it, an unregistered account throws `AccountError`. |
+| `profile`, `replaces` | Passed to `createOrder` (see [Certificate Profiles](#certificate-profiles) and [ARI](#renewal-information-ari)).                               |
+| `poll`                | Polling options for the order, after the challenges and after finalize.                                                                        |
+| `signal`              | `AbortSignal` that cancels the solve and the order polls.                                                                                      |
+
+Returns `{ certificate, privateKey, order }`:
+
+- `certificate` is the PEM chain.
+- `privateKey` is a PKCS#8 PEM. Write it with mode `0600`.
+- `order` is the final order.
+
+If you made your own key, `exportPrivateKeyPem(key)` gives you the same PEM format.
+
 ## Certificate Profiles
 
 CAs list the certificate profiles they offer in the directory: `meta.profiles` maps each name to a URL that describes it. Let's Encrypt offers `classic`, `tlsserver` and `shortlived`, and Google Trust Services offers `minimal` and `standard`. Choose one when you create the order:

@@ -32,6 +32,11 @@ import {
   type SolveDns01Options,
   type SolveHttp01Options,
 } from './acme-challenge-solver.js';
+import {
+  createAcmeCsr,
+  exportPrivateKeyPem,
+  type AcmeCertificateAlgorithm,
+} from '../crypto/csr.js';
 import type { NonceManagerOptions } from '../managers/nonce-manager.js';
 import type {
   AcmeOrder,
@@ -63,6 +68,47 @@ export interface AcmeAccountRegistrationPayload {
   /** Explicit ToS agreement (must be true) */
   termsOfServiceAgreed: true;
 }
+
+/** Challenge for `obtainCertificate()`: the type plus that solver's callbacks */
+export type ObtainCertificateChallenge =
+  | ({ type: 'dns-01' } & Omit<SolveDns01Options, 'signal'>)
+  | ({ type: 'http-01' } & Omit<SolveHttp01Options, 'signal'>);
+
+/** Options for {@link AcmeAccount.obtainCertificate} */
+export interface ObtainCertificateOptions {
+  /** DNS names for the certificate; the first becomes the CN when it fits */
+  identifiers: string[];
+  /** How to answer the authorizations */
+  challenge: ObtainCertificateChallenge;
+  /** Certificate key algorithm. Default: ECDSA P-256 */
+  key?: AcmeCertificateAlgorithm;
+  /** Register the account first when it has no `kid` yet */
+  register?: AcmeAccountRegistrationPayload;
+  /** Certificate profile (see `createOrder`) */
+  profile?: string;
+  /** ARI identifier of the certificate being renewed (see `createOrder`) */
+  replaces?: string;
+  /** Polling of the order after the challenges and after finalize */
+  poll?: WaitOrderOptions;
+  /** Cancel: passed to the challenge solve and to every order poll */
+  signal?: AbortSignal;
+}
+
+/** Result of {@link AcmeAccount.obtainCertificate} */
+export interface ObtainCertificateResult {
+  /** Certificate chain (PEM), leaf first */
+  certificate: PemString;
+  /** The certificate's private key, PKCS#8 PEM. Store it with restricted permissions. */
+  privateKey: PemString;
+  /** The final order (status `valid`) */
+  order: AcmeOrder;
+}
+
+const DEFAULT_CERT_KEY: AcmeCertificateAlgorithm = {
+  kind: 'ec',
+  namedCurve: 'P-256',
+  hash: 'SHA-256',
+};
 
 /**
  * Configuration options for ACME account operations
@@ -226,6 +272,63 @@ export class AcmeAccount {
     options: CreateOrderOptions = {},
   ): Promise<AcmeOrder> {
     return this.orders.createOrder(identifiers, options);
+  }
+
+  /**
+   * Issue a certificate in one call: register (if `register` is given and the
+   * account has no `kid`), create the order, solve the challenges, create a
+   * key and CSR, finalize, wait for `valid` and download the chain.
+   *
+   * @example
+   * ```ts
+   * const { certificate, privateKey } = await account.obtainCertificate({
+   *   identifiers: ['example.com', '*.example.com'],
+   *   challenge: { type: 'dns-01', setDns, waitFor, cleanup },
+   *   register: { contact: 'admin@example.com', termsOfServiceAgreed: true },
+   * });
+   * ```
+   * @throws {AccountError} The account has no `kid` and `register` was not given
+   * @see https://datatracker.ietf.org/doc/html/rfc8555#section-7.4
+   */
+  public async obtainCertificate(opts: ObtainCertificateOptions): Promise<ObtainCertificateResult> {
+    const { signal } = opts;
+    if (!this.signer.kid) {
+      if (!opts.register) {
+        throw AccountError.notRegistered();
+      }
+      await this.register(opts.register);
+    }
+
+    const order = await this.createOrder(opts.identifiers, {
+      ...(opts.profile !== undefined && { profile: opts.profile }),
+      ...(opts.replaces !== undefined && { replaces: opts.replaces }),
+    });
+
+    const solveOpts = {
+      ...(opts.poll !== undefined && { poll: opts.poll }),
+      ...(signal !== undefined && { signal }),
+    };
+    const challenge = opts.challenge;
+    const ready =
+      challenge.type === 'dns-01'
+        ? await this.solveDns01(order, { ...challenge, ...solveOpts })
+        : await this.solveHttp01(order, { ...challenge, ...solveOpts });
+
+    signal?.throwIfAborted();
+    const { derBase64Url, keys } = await createAcmeCsr(
+      opts.identifiers,
+      opts.key ?? DEFAULT_CERT_KEY,
+    );
+    const finalized = await this.finalize(ready, derBase64Url);
+    const valid = await this.waitOrder(finalized, ['valid'], {
+      ...opts.poll,
+      ...(signal !== undefined && { signal }),
+    });
+    const certificate = await this.downloadCertificate(valid);
+    if (!keys.privateKey) {
+      throw AccountError.missingPrivateKey();
+    }
+    return { certificate, privateKey: await exportPrivateKeyPem(keys.privateKey), order: valid };
   }
 
   public async finalize(order: AcmeOrder, csrDerBase64Url: Base64UrlString): Promise<AcmeOrder> {

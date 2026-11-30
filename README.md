@@ -27,6 +27,7 @@ A Node.js / TypeScript ACME client for certificate automation with Let's Encrypt
   - [Command Line Mode](#command-line-mode)
 - [Library Usage](#library-usage)
   - [Installation](#installation)
+  - [One call](#one-call)
   - [Modern ACME Client](#modern-acme-client)
   - [Renewal](#renewal)
 - [Supported ACME Providers](#supported-acme-providers)
@@ -137,6 +138,27 @@ More commands and options: [docs/CLI.md](./docs/CLI.md).
 ```bash
 npm install acme-love
 ```
+
+### One call
+
+```ts
+import { AcmeClient, AcmeAccount, generateKeyPair, provider } from 'acme-love';
+
+const client = new AcmeClient(provider.letsencrypt.staging);
+const account = new AcmeAccount(
+  client,
+  await generateKeyPair({ kind: 'ec', namedCurve: 'P-256', hash: 'SHA-256' }),
+);
+
+const { certificate, privateKey } = await account.obtainCertificate({
+  identifiers: ['acme-love.com', '*.acme-love.com'],
+  challenge: { type: 'dns-01', setDns, waitFor, cleanup }, // your DNS provider calls
+  register: { contact: 'admin@acme-love.com', termsOfServiceAgreed: true },
+});
+// certificate: PEM chain; privateKey: PKCS#8 PEM
+```
+
+The step-by-step flow below gives control over each request.
 
 <a id="modern-acme-client"></a>
 

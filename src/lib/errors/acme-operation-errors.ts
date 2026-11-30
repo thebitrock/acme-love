@@ -228,6 +228,11 @@ export class AccountError extends AcmeOperationError {
     });
   }
 
+  /** A generated certificate key pair has no private key (should not happen). */
+  public static missingPrivateKey(): AccountError {
+    return new AccountError('Generated certificate key pair has no private key');
+  }
+
   public static noAccountUrl(): AccountError {
     return new AccountError('No account URL in registration response', {
       missing: 'location_header',
