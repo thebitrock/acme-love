@@ -1,3 +1,9 @@
+## [3.12.9](https://github.com/thebitrock/acme-love/compare/v3.12.8...v3.12.9) (2026-11-30)
+
+### Bug Fixes
+
+- **cli:** no CA menu under --yes, --json or without a terminal ([a7b8964](https://github.com/thebitrock/acme-love/commit/a7b89642706f800be0c440da57feb54fbff3e83b)), closes [#129](https://github.com/thebitrock/acme-love/issues/129)
+
 ## [3.12.8](https://github.com/thebitrock/acme-love/compare/v3.12.7...v3.12.8) (2026-11-30)
 
 ### Bug Fixes
