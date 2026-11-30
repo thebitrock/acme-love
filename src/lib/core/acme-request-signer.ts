@@ -316,7 +316,7 @@ export class AcmeRequestSigner {
    *
    * @deprecated CAs reject this form: RFC 8555 §7.3.4 requires a flattened JWS
    * object. Use {@link createExternalAccountBindingJws}. Kept for compatibility;
-   * removed in 3.0.
+   * removed in 4.0.
    */
   public async createExternalAccountBinding(
     eab: ExternalAccountBinding,
