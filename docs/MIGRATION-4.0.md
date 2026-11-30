@@ -10,6 +10,7 @@
 - [ ] Network failures reject with `TransportError` (code in `context.code`, original error in `cause`)
 - [ ] `validateHttp01Challenge()` returns `{ ok: false, reasons }` for an invalid domain instead of throwing
 - [ ] `AcmeRequestSigner.signedPost(url, payload, { forceJwk, signal })` takes an options object; `signer.kid` is `AccountUrl | undefined`
+- [ ] CLI: `--provider X --staging` now means X's staging (was Let's Encrypt staging); conflicting directory flags exit 2
 - [ ] Removed exports: `createExternalAccountBinding()`, `AcmeAccountKeyPair`, `sleep`, `calculateRetryDelay`, `getRetryAfterMs`, `safeReadBody`
 - [ ] HTTP-01 pre-checks no longer refuse private and loopback hosts: restrict untrusted URLs yourself
 - [ ] Nonce prefetch is off by default: set `prefetchLowWater` if you relied on it
@@ -104,3 +105,9 @@ await signer.signedPost(url, payload, { forceJwk: true, signal });
 ```
 
 `signer.kid` is `AccountUrl | undefined` (3.x used `''` for "no account yet"), and the `kid` constructor option takes an `AccountUrl`.
+
+## CLI: `--staging` / `--production` with `--provider`
+
+In 3.x `--staging` and `--production` always meant Let's Encrypt and silently won over `--provider`: `--provider google --staging` used Let's Encrypt staging. In 4.0 they choose the environment of `--provider`, so that command uses Google's staging directory. Without `--provider` they still mean Let's Encrypt.
+
+These combinations now exit with code 2 instead of picking one flag silently: `--staging --production`, `--staging --env production` (and the reverse), `--directory` with `--provider`, `--env`, `--staging` or `--production`, and an environment a provider lacks (`--provider zerossl --staging`).
