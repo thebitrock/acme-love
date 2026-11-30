@@ -141,7 +141,7 @@ acme-love cert -d acme-love.com -e admin@acme-love.com --directory https://acme.
 | `--dns-hook <cmd>`      | Command that publishes the DNS-01 TXT record instead of prompting                     | `--dns-hook ./dns-add.sh`             |
 | `--http-webroot <dir>`  | Write HTTP-01 files to `<dir>/.well-known/acme-challenge/` and remove them afterwards | `--http-webroot /var/www/html`        |
 | `--cleanup-hook <cmd>`  | Command that removes a challenge after validation                                     | `--cleanup-hook ./dns-del.sh`         |
-| `-y, --yes`             | Never prompt. A missing `--domain` or `--email` is an error.                          | `--yes`                               |
+| `-y, --yes`             | Never prompt. A missing `--domain`, `--email` or directory flag is an error (exit 2). | `--yes`                               |
 | `--json`                | Print one JSON object on stdout; implies `--yes`, logs go to stderr                   | `--json`                              |
 
 **Output files.** The files are named after the first domain: `<name>.crt` and `<name>.key`. A wildcard name `*.example.com` gives `_wildcard.example.com.crt`. The key file is created with mode `0600`.
@@ -201,11 +201,13 @@ All four subcommands read the account key from `--account-key` (default `<output
 - **`rollover`** writes the new key to `<file>.next` before it sends the key change. When the CA confirms the change, `<file>.next` replaces the key file. If the CA refuses, the old file stays and `<file>.next` is deleted.
 - **`deactivate`** asks for confirmation unless you pass `--yes`.
 
+Without a directory flag (`--staging`, `--production`, `--directory`, `--provider`), every command shows a CA menu, but only in a terminal. Under `--yes`, `--json`, cron or CI (stdin is not a TTY) it exits with code 2 instead.
+
 If the account key is lost, revoke with the certificate key instead: `acme-love revoke --cert site.crt --key-file site.key --production`.
 
 ### Scripting: JSON Output and Exit Codes
 
-`cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
+`cert`, `renew`, `revoke` and `status` accept `--json`. With `--json`, stdout holds exactly one JSON object and all progress output goes to stderr, including what hooks print. On success the object is `{"ok": true, ...}`. For `cert` it holds `domains`, `certificate`, `privateKey` and `notAfter`. On failure the object is `{"ok": false, "error": "...", "exitCode": N}`.
 
 | Exit code | Meaning                                                                                                                                                    |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

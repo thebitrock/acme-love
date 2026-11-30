@@ -6,6 +6,7 @@ import { dirname, join } from 'path';
 import {
   AcmeClient,
   AcmeAccount,
+  ChallengeError,
   generateKeyPair,
   resolveAndValidateAcmeTxtAuthoritative,
   type AcmeCertificateAlgorithm,
@@ -14,7 +15,7 @@ import {
 } from '../../index.js';
 import { createSpinner, heading, kv, symbols, render } from '../logger.js';
 import { parseAlgorithm, selectAdvancedOptions } from '../utils/algorithms.js';
-import { hasDirectoryFlag, resolveDirectoryUrl } from '../utils/directories.js';
+import { resolveDirectoryUrl } from '../utils/directories.js';
 import { UsageError } from '../utils/errors.js';
 import { certificateFilePaths, parseDomains, writeFilesAtomic } from '../utils/output.js';
 import { hookEnv, removeWebrootFile, runHook, writeWebrootFile } from '../utils/hooks.js';
@@ -157,11 +158,6 @@ export async function handleCertCommand(options: CertCommandOptions): Promise<Ce
     console.log(symbols.warn + ' --force has no effect and will be removed in 3.0');
   }
 
-  if (options.yes && !hasDirectoryFlag(options)) {
-    throw new UsageError(
-      '--staging, --production, --directory or --provider is required with --yes',
-    );
-  }
   const directoryUrl = await resolveDirectoryUrl(options);
   const outputDir = options.output || './certificates';
   const accountKeyPath = options.accountKey || join(outputDir, 'account-key.json');
@@ -298,7 +294,7 @@ function challengeFor(
     ...base,
     cleanup: async (prep) => {
       if (challengeType === 'http-01' && httpWebroot) await removeWebrootFile(httpWebroot, prep);
-      if (cleanupHook) await runHook(cleanupHook, hookEnv(prep));
+      if (cleanupHook) await runHook(cleanupHook, hookEnv(prep), challengeType);
     },
   };
 }
@@ -383,13 +379,13 @@ function dnsChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateCh
             render.dim(`(+) ${lastReasons.length - 10} more reasons suppressed`);
           }
         }
-        throw new Error('DNS record not verified');
+        throw ChallengeError.preparationFailed('dns-01', `TXT record ${prep.target} not visible`);
       }
     },
     setDns: async (prep) => {
       if (hooks.dnsHook) {
         spin.start(`Publishing ${prep.target} via --dns-hook`);
-        await runHook(hooks.dnsHook, hookEnv(prep));
+        await runHook(hooks.dnsHook, hookEnv(prep), 'dns-01');
         return;
       }
       heading('Add DNS TXT Record');
@@ -467,7 +463,10 @@ function httpChallenge(spin: Spinner, hooks: ChallengeHooks): ObtainCertificateC
       }
       if (!ok) {
         spin.fail('HTTP verification failed');
-        throw new Error('HTTP challenge not verified');
+        throw ChallengeError.preparationFailed(
+          'http-01',
+          `${prep.target} did not serve the key authorization`,
+        );
       }
     },
   };

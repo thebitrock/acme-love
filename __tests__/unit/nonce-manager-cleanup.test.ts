@@ -1,5 +1,5 @@
 import { describe, it, expect, jest } from '@jest/globals';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { NonceManager } from '../../src/lib/managers/nonce-manager.js';
 import type { ParsedResponseData } from '../../src/lib/transport/http-client.js';
@@ -57,7 +57,7 @@ describe('NonceManager cleanup (#55)', () => {
 
   it('never prints nonce values in debug output', () => {
     // The debug helpers read DEBUG at load and print through the process
-    // console, which Jest does not capture: run a separate process.
+    // stderr, which Jest does not capture: run a separate process.
     const script = `
       import { NonceManager } from './src/lib/managers/nonce-manager.ts';
       const reply = (nonce) => ({ statusCode: 200, headers: { 'replay-nonce': nonce }, body: {} });
@@ -72,10 +72,15 @@ describe('NonceManager cleanup (#55)', () => {
     `;
     // node + tsx's CLI directly: no npx, which is npx.cmd on Windows
     const tsx = fileURLToPath(new URL('../../node_modules/tsx/dist/cli.mjs', import.meta.url));
-    const output = execFileSync(process.execPath, [tsx, '--input-type=module', '-e', script], {
-      env: { ...process.env, DEBUG: 'acme-love:nonce' },
-      encoding: 'utf8',
-    });
+    // Debug output goes to stderr (#137)
+    const { stderr: output } = spawnSync(
+      process.execPath,
+      [tsx, '--input-type=module', '-e', script],
+      {
+        env: { ...process.env, DEBUG: 'acme-love:nonce' },
+        encoding: 'utf8',
+      },
+    );
     expect(output).toContain('acme-love:nonce');
     expect(output).not.toContain(SECRET);
     expect(output).not.toContain(FRESH);

@@ -1,7 +1,7 @@
 import { spawn } from 'child_process';
 import { mkdir, rm, writeFile } from 'fs/promises';
 import { join } from 'path';
-import type { ChallengePreparation } from '../../index.js';
+import { ChallengeError, type ChallengePreparation } from '../../index.js';
 
 /**
  * Environment for --dns-hook / --cleanup-hook. Values go through the
@@ -20,18 +20,29 @@ export function hookEnv(prep: ChallengePreparation): Record<string, string> {
   };
 }
 
-/** Run `command` in a shell with `env` added; rejects when it exits non-zero. */
-export function runHook(command: string, env: Record<string, string>): Promise<void> {
+/**
+ * Run `command` in a shell with `env` added; rejects with a `ChallengeError`
+ * (exit code 3) when it exits non-zero. Its stdout goes to stderr, so `--json`
+ * output stays one JSON object.
+ */
+export function runHook(
+  command: string,
+  env: Record<string, string>,
+  challengeType: string,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, {
       shell: true,
-      stdio: 'inherit',
+      stdio: ['inherit', 2, 'inherit'],
       env: { ...process.env, ...env },
     });
     child.on('error', reject);
     child.on('exit', (code, signal) => {
       if (code === 0) resolve();
-      else reject(new Error(`Hook "${command}" failed (${signal ?? `exit code ${code}`})`));
+      else {
+        const why = `hook "${command}" failed (${signal ?? `exit code ${code}`})`;
+        reject(ChallengeError.preparationFailed(challengeType, why));
+      }
     });
   });
 }
