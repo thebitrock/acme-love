@@ -1,3 +1,9 @@
+## [4.0.1](https://github.com/thebitrock/acme-love/compare/v4.0.0...v4.0.1) (2026-12-01)
+
+### Documentation
+
+- **readme:** publish the Ecosystem section with acme-love-spaceship to npm ([7446302](https://github.com/thebitrock/acme-love/commit/744630298c462449068cd5cb801daaef1be3caae))
+
 ## [4.0.0](https://github.com/thebitrock/acme-love/compare/v3.17.2...v4.0.0) (2026-11-30)
 
 ### ⚠ BREAKING CHANGES
