@@ -284,11 +284,14 @@ Official companion packages for automated DNS-01 challenge solving:
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | [acme-love-cloudflare](https://www.npmjs.com/package/acme-love-cloudflare) | Cloudflare DNS-01 solver — create and clean up TXT records via Cloudflare API |
 | [acme-love-route53](https://www.npmjs.com/package/acme-love-route53)       | AWS Route 53 DNS-01 solver — automate TXT records via AWS SDK                 |
+| [acme-love-spaceship](https://www.npmjs.com/package/acme-love-spaceship)   | Spaceship DNS-01 solver — create and clean up TXT records via Spaceship API   |
 
 ```typescript
 import { createCloudflareDns01Solver } from 'acme-love-cloudflare';
 // or
 import { createRoute53Dns01Solver } from 'acme-love-route53';
+// or
+import { createSpaceshipDns01Solver } from 'acme-love-spaceship';
 
 const solver = createCloudflareDns01Solver({ apiToken: process.env.CF_API_TOKEN! });
 const ready = await account.solveDns01(order, solver);
