@@ -161,6 +161,7 @@ Tests in `__tests__/` are exempt.
 - A push to `main` runs semantic-release, which publishes to npm. Commit types decide the version:
   - `fix:` / `perf:` → patch
   - `feat:` → minor
+  - `docs(readme):` → patch: npm shows the README of the latest release, so a README change users should see on npmjs.com needs a release
   - `feat!:` / `fix!:` or a `BREAKING CHANGE:` footer → major
   - `docs:`, `test:`, `refactor:`, `chore:`, `ci:` → no release
 - Use the type that matches the effect on users. A refactor that changes exported behaviour is not `refactor:`.
