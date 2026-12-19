@@ -1,3 +1,9 @@
+## [4.0.3](https://github.com/thebitrock/acme-love/compare/v4.0.2...v4.0.3) (2026-12-19)
+
+### Bug Fixes
+
+- **deps:** bump the npm-minor-patch group with 8 updates ([4ab7d0e](https://github.com/thebitrock/acme-love/commit/4ab7d0ead9ce3969a02e09f52ba1328c4fe01feb))
+
 ## [4.0.2](https://github.com/thebitrock/acme-love/compare/v4.0.1...v4.0.2) (2026-12-11)
 
 ### Bug Fixes
